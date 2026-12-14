@@ -1,17 +1,31 @@
 # Aura Lab — Margonem NI
 
-Wersja 0.2.0. Samodzielny prototyp graficzny: wszystkie efekty są renderowane lokalnie i wyłącznie na własnej postaci. Brak backendu, dodatkowych bibliotek i żądań modyfikujących stan gry.
+Wersja testowa 0.3.0 zawiera 6 aur HD i 10 klasycznych. Efekty widać tylko u siebie, na własnej postaci. Dodatek działa bez serwera i nie wysyła ustawień do gry ani do innych graczy.
 
-## Instalacja
+## Instalacja i porównanie
 
-1. [Zainstaluj lub zaktualizuj Aura Lab w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js).
-2. Odśwież grę na Nowym Interfejsie.
-3. Kliknij **✦ Aury**. Przeciągnij nagłówek otwartego panelu albo sam przycisk, aby zmienić jego położenie.
-4. Wybierz efekt, wielkość (65–145%) oraz stylizację nicku. Zamknięcie panelu nie wyłącza efektu.
+1. [Zainstaluj wersję testową w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/test-aury-hd/aura.user.js). Skrypt ma ten sam identyfikator co Aura Lab 0.2.0. Instalacja aktualizuje lokalną kopię. Wersja testowa pobiera aktualizacje z gałęzi `test-aury-hd`.
+2. Odśwież grę na Nowym Interfejsie i kliknij **✦ Aury**. Poprzedni wybór pozostaje zapisany.
+3. W grupie **Aury HD** wybierz efekt. Zacznij od wielkości **100%**. Zmiana wielkości aury w zakresie 65–145% pozostawia postać w jej naturalnym rozmiarze.
+4. Włącz **Animowany nick** i **Nick na mapie**. Domyślnie ramka HD jest pod aurą. Odznacz **Ramka pod aurą**, aby umieścić ją wyżej. Przy krawędzi obrazu ramka może automatycznie zmienić stronę.
+5. Przeciągnij nagłówek panelu albo przycisk. Krzyżyk zwija panel i pozostawia efekt na mapie. Wybierz **Brak aury**, żeby wyłączyć efekt.
 
-Położenie, otwarcie panelu, wybrana aura, wielkość i ustawienia nicku są zapamiętywane. W menu Tampermonkey dostępne są polecenia otwarcia, ukrycia przycisku i przywrócenia położenia. Panel jest zabezpieczony przed wyjściem poza obszar okna.
+Menu Tampermonkey pozwala otworzyć lub ukryć panel, ukryć przycisk i zresetować jego położenie. Położenie, otwarcie panelu, wybrana aura, wielkość i ustawienia nicku są zapamiętywane.
 
-## Katalog
+[Powrót do wydania z main](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) wymaga ponownej instalacji tej wersji w Tampermonkey.
+
+## Aury HD
+
+| Aura | Ruch i światło | Ramka nicku |
+| --- | --- | --- |
+| Szept Otchłani | Czarne odłamki unoszą się wokół wirującej fioletowej korony | Fioletowe skrzydła |
+| Korona Żywiołów | Unosząca się korona i cztery strumienie światła | Klejnoty żywiołów |
+| Widmowy Rycerz | Błękitna mgła, blask wizjera i refleksy na ostrzach | Srebrne liście |
+| Złoty Strażnik | Rozbłysk w oku lwa i iskry w grzywie | Złote lwy |
+| Kryształowa Pustynia | Ruch kryształów i spirala złotego piasku | Ametysty |
+| Nocny Władca | Nietoperze przelatujące przed księżycem, światła zamku | Czerwone róże |
+
+## Aury klasyczne
 
 | Aura | Animacja |
 | --- | --- |
@@ -26,17 +40,14 @@ Położenie, otwarcie panelu, wybrana aura, wielkość i ustawienia nicku są za
 | Żniwiarz Cieni | Ciemne skrzydła i widmowa czaszka |
 | Pradawny Gaj | Pnącza, liście, kwiaty i magiczne drobiny |
 
-Każdy efekt ma własną paletę animowanego nicku. Stylizacja dymku i HUD-u oraz dodatkowy nick nad postacią są opcjonalne.
+## Jak działa renderowanie
 
-## Integracja
+- `aura.user.js` obsługuje panel, ustawienia, palety nicków i zdarzenia klienta NI. Rozmiar efektu zależy od wysokości postaci i powiększenia mapy. Rysowanie jest wyłączone w czasie walki i po ukryciu postaci.
+- `aura.hd.js` korzysta z przezroczystych tekstur `art/auras.webp` i `art/names.webp`. Tampermonkey pobiera je razem ze skryptem przez `@resource`. Zasoby i moduły mają przypięte rewizje. Podczas gry renderowanie korzysta z lokalnej kopii.
+- Dla wybranej aury powstają dwie warstwy, za i przed postacią. Główna ilustracja jest statyczna. Ruchome części grafiki, cząstki, iskry, refleksy i smugi są rysowane osobno. Warstwy odświeżają się do 30 razy na sekundę. Ramka dopasowuje się do szerokości nicku. Strój i animacje gracza pochodzą z gry.
+- `aura.art.js` zawiera poprzednie efekty. Dwa bufory 144 × 144 px aktualizują się do 24 razy na sekundę.
+- Obie grupy korzystają z `CALL_DRAW_ADD_TO_RENDERER`. Stylizacja dymku korzysta z `AFTER_CHARACTER_TIP_UPDATE`. Dodatek nie uruchamia osobnej pętli animacji.
 
-- `aura.user.js` — instalator, panel, konfiguracja, obsługa renderera i nicku.
-- `aura.art.js` — niezależny moduł graficzny przypięty do konkretnego commita przez @require.
-- Efekty korzystają ze zdarzenia CALL_DRAW_ADD_TO_RENDERER i dwóch warstw przed/za postacią. Bufory 144 × 144 są odświeżane maksymalnie 24 razy na sekundę. Brak osobnej pętli animacji.
-- Stylizacja dymku korzysta z AFTER_CHARACTER_TIP_UPDATE.
+## Zakres weryfikacji
 
-## Weryfikacja
-
-Składnia JS, podgląd dziesięciu efektów w rzeczywistym Chromium, test integracyjny z symulowanym klientem NI: wybór aury, kotwiczenie, renderowanie buforów, style nicku, przeciąganie panelu i przycisku, zamykanie i otwieranie, ukrywanie, przywracanie położenia, małe okno. Oba opublikowane pliki odpowiadają bajt w bajt wersjom testowanym lokalnie.
-
-Nie przeprowadzono testu w zalogowanej sesji Margonem. To proceduralne efekty testowe, nie bezpośrednio użyte tekstury z makiet.
+Sprawdzono moduły i skrypt na symulowanym kliencie NI z lokalnym Canvas 2D. Test objął 16 aur, trzy wielkości i trzy przybliżenia, ruch kamery, kolejność warstw, wyłączanie efektów, panel, ustawienia z 0.2.0 i błąd wczytywania tekstur. Do sprawdzenia w zalogowanej grze pozostają instalacja przez Tampermonkey i wygląd przy konkretnym stroju, tle oraz ustawieniach klienta.

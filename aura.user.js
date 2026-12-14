@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Aura Lab — Margonem NI
 // @namespace    https://github.com/Doiua97/testaura
-// @version      0.2.0
-// @description  Lokalny podgląd dziesięciu animowanych aur i stylizowanych nicków.
+// @version      0.3.0
+// @description  Lokalny podgląd 16 animowanych aur i stylizowanych nicków.
 // @author       Doiua
 // @match        https://*.margonem.pl/*
 // @match        https://*.margonem.com/*
@@ -13,31 +13,36 @@
 // @run-at       document-idle
 // @noframes
 // @require      https://raw.githubusercontent.com/Doiua97/testaura/3aa1856558c04231d1b6a670380679c142daf3a8/aura.art.js
+// @require      https://raw.githubusercontent.com/Doiua97/testaura/5cb509f112cf0389cda23f4da8aaa9a46870a00e/aura.hd.js
+// @resource     auraAtlas https://raw.githubusercontent.com/Doiua97/testaura/5cb509f112cf0389cda23f4da8aaa9a46870a00e/art/auras.webp
+// @resource     auraPlates https://raw.githubusercontent.com/Doiua97/testaura/5cb509f112cf0389cda23f4da8aaa9a46870a00e/art/names.webp
+// @grant        GM_getResourceURL
 // @grant        unsafeWindow
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
 // @grant        GM_unregisterMenuCommand
-// @updateURL    https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js
-// @downloadURL  https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js
+// @updateURL    https://raw.githubusercontent.com/Doiua97/testaura/test-aury-hd/aura.user.js
+// @downloadURL  https://raw.githubusercontent.com/Doiua97/testaura/test-aury-hd/aura.user.js
 // ==/UserScript==
 
 (() => {
     'use strict';
-    const win=unsafeWindow,doc=win.document,art=globalThis.DoiuaAuraArt;
+    const win=unsafeWindow,doc=win.document,art=globalThis.DoiuaAuraArt,hd=globalThis.DoiuaAuraHD;
     if(!art||win.__doiuaAuraLab)return;
     const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-    const presets=art.presets,catalog=new Map(presets.map(p=>[p.id,p]));
+    const presets=[...hd.presets,...art.presets],catalog=new Map(presets.map(p=>[p.id,p]));
     const saved=GM_getValue('aura-lab',{})||{};
     const state={
-        id:saved.id==='none'||catalog.has(saved.id)?saved.id:'abyss',
+        id:saved.id==='none'||catalog.has(saved.id)?saved.id:'whisper',
         scale:clamp(Number(saved.scale)||100,65,145),
-        nick:saved.nick!==false,mapNick:saved.mapNick!==false,
+        nick:saved.nick!==false,mapNick:saved.mapNick!==false,below:saved.below!==false,
         open:saved.open===true,hidden:saved.hidden===true,
         pos:Number.isFinite(saved.pos?.x)&&Number.isFinite(saved.pos?.y)?{x:saved.pos.x,y:saved.pos.y}:null
     };
     const save=()=>{try{GM_setValue('aura-lab',{...state});}catch(error){console.warn('[Aura Lab] Zapis:',error);}};
     const palettes={
+        ...Object.fromEntries(hd.presets.map(p=>[p.id,[p.c,p.light,p.metal,p.alt]])),
         abyss:['#af80f4','#f4e3ff','#9563eb','#c4c6e5'],
         astral:['#efbc4f','#fff9ca','#8eaeff','#f2d36e'],
         blood:['#ff6a62','#ffd4b1','#e83745','#ff9b83'],
@@ -55,14 +60,26 @@
     let engine=null,api=null,event=null,tipEvent=null,frame=null,timer=null,stopped=false,fault=false;
     let ui=null,panel=null,toggle=null,status=null,nickStyle=null,mapCheck=null,scaleInput=null,sizeText=null,select=null,nickCheck=null;
     const menus=[];
+    let belowOption=null,textureError=false;
+    const usesHD=()=>catalog.get(state.id)?.hd===true;
+    function loadTextures(){
+        if(!usesHD()||hd.ready())return;
+        textureError=false;
+        hd.load((...args)=>GM_getResourceURL(...args)).then(setStatus).catch(error=>{
+            textureError=true;
+            console.warn('[Aura Lab] Tekstury:',error);
+            setStatus();
+        });
+    }
 
     function setStatus(){
-        if(status)status.textContent=fault?'Błąd renderowania. Wybierz aurę ponownie.':!engine?'Oczekiwanie na klienta NI…':state.id==='none'?'Aura wyłączona.':'Podgląd aktywny.';
+        if(status)status.textContent=fault?'Błąd renderowania. Wybierz aurę ponownie.':!engine?'Oczekiwanie na klienta NI…':
+            usesHD()&&!hd.ready()?(textureError?'Brak tekstur HD. Wybierz aurę ponownie lub zaktualizuj skrypt.':'Wczytywanie tekstur HD…'):state.id==='none'?'Aura wyłączona.':'Podgląd aktywny.';
     }
     function fail(error){if(fault)return;fault=true;frame=null;console.error('[Aura Lab]',error);setStatus();}
     function prepare(e){
         const h=e.hero,p=catalog.get(state.id),renderer=e.renderer;
-        if(!p||!h||!e.map?.getDrawable?.()||e.battle?.getShow?.()||!h.imgLoaded||h.isHide?.())return null;
+        if(!p||(p.hd&&!hd.ready())||!h||!e.map?.getDrawable?.()||e.battle?.getShow?.()||!h.imgLoaded||h.isHide?.())return null;
         if(!renderer.getList().includes(h))return null;
         if(e.rajCharacterHide?.checkHideObject?.(h)||e.rajMassObjectHide?.checkMassObjectsHide?.(h)||e.rajCharacterImageChangerManager?.checkHideObject?.(h))return null;
         const x=h.getCharacterLeft()+h.fw/2,y=h.getCharacterTop()+h.fh-2,order=h.getOrder(),rx=h.rx,ry=h.ry;
@@ -71,7 +88,7 @@
     }
     const layer=front=>({rx:0,ry:0,order:0,getOrder(){return this.order;},draw(ctx){
         if(!frame||fault||stopped)return;
-        ctx.save();try{ctx.translate(frame.x,frame.y);ctx.scale(frame.scale,frame.scale);art.paint(ctx,frame.p,frame.t,front);}catch(error){fail(error);}finally{ctx.restore();}
+        ctx.save();try{ctx.translate(frame.x,frame.y);ctx.scale(frame.scale,frame.scale);(frame.p.hd?hd:art).paint(ctx,frame.p,frame.t,front,frame);}catch(error){fail(error);}finally{ctx.restore();}
     }});
     const back=layer(false),front=layer(true);
     const nameLayer={rx:0,ry:0,order:20007,getOrder(){return this.order;},draw(ctx){
@@ -79,6 +96,7 @@
         const {x,y,t,p,scale,height,nick}=frame,colors=palettes[p.id];
         const yy=Math.round(y-Math.max(99*scale,height+12));
         ctx.save();try{
+            if(p.hd){hd.drawName(ctx,frame,state.below);return;}
             ctx.font='bold 12px Arimo, Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.lineJoin='round';
             const w=Math.min(180,Math.max(14,ctx.measureText(nick).width)),left=x-w/2,right=x+w/2;
             const phase=.16+((Math.sin(t*1.65)+1)/2)*.68,g=ctx.createLinearGradient(left,0,right,0);
@@ -187,6 +205,9 @@
     function setScale(v,persist=false){state.scale=clamp(Number(v)||100,65,145);sizeText.textContent='Wielkość: '+state.scale+'%';scaleInput.value=String(state.scale);if(persist)save();}
     function controls(){
         select.value=state.id;nickCheck.checked=state.nick;mapCheck.checked=state.mapNick;mapCheck.disabled=!nickEnabled();
+        belowOption.label.hidden=!usesHD()||!nickEnabled()||!state.mapNick;
+        belowOption.input.checked=state.below;
+        loadTextures();
         ui.style.setProperty('--al-accent',catalog.get(state.id)?.c||'#a68a56');setStatus();
     }
     function resetPosition(){if(!ui)return;state.pos=null;setHidden(false);setOpen(true);layout();save();}
@@ -207,25 +228,32 @@
             'button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #d6bd8b;outline-offset:1px}'
         ].join('');
         panel=el('section','panel');const head=el('div','head');head.title='Przeciągnij, aby przesunąć panel';
-        const title=el('strong','','Aura Lab · 0.2.0'),close=button('close','×','Zamknij panel');close.setAttribute('aria-label','Zamknij panel');head.append(title,close);
+        const title=el('strong','','Aura Lab · 0.3.0'),close=button('close','×','Zamknij panel');close.setAttribute('aria-label','Zamknij panel');head.append(title,close);
         const label=el('label','','Aura');label.htmlFor='aura-select';select=el('select');select.id='aura-select';
-        for(const [id,name] of [['none','Brak aury'],...presets.map(p=>[p.id,p.name])]){const opt=el('option','',name);opt.value=id;select.append(opt);}
+        const off=el('option','','Brak aury');off.value='none';select.append(off);
+        for(const [title,items] of [['Aury HD',hd.presets],['Aury klasyczne',art.presets]]){
+            const group=el('optgroup');group.label=title;
+            for(const p of items){const opt=el('option','',p.name);opt.value=p.id;group.append(opt);}
+            select.append(group);
+        }
         const sizeRow=el('div','size');sizeText=el('label');sizeText.htmlFor='aura-size';const scaleReset=button('reset','100%','Przywróć wielkość 100%');sizeRow.append(sizeText,scaleReset);
         scaleInput=el('input');scaleInput.type='range';scaleInput.id='aura-size';scaleInput.min='65';scaleInput.max='145';scaleInput.step='5';
         const check=(text,sub=false)=>{const label=el('label','check'+(sub?' sub':''));const input=el('input');input.type='checkbox';label.append(input,doc.createTextNode(text));return {label,input};};
-        const nick=check('Animowany nick'),map=check('Nick nad postacią',true);nickCheck=nick.input;mapCheck=map.input;
+        const nick=check('Animowany nick'),map=check('Nick na mapie',true);nickCheck=nick.input;mapCheck=map.input;
+        belowOption=check('Ramka pod aurą',true);
+        belowOption.input.addEventListener('change',()=>{state.below=belowOption.input.checked;save();});
         status=el('div','status');status.setAttribute('role','status');const note=el('div','note','Podgląd lokalny • wyłącznie Twoja postać');
         const reset=button('reset','Przywróć pozycję panelu','Przywróć pozycję panelu');
         toggle=button('toggle','✦ Aury','Kliknij, aby otworzyć lub zamknąć. Przeciągnij, aby przesunąć.');
         close.addEventListener('click',()=>setOpen(false));drag(head);const dragged=drag(toggle);
         toggle.addEventListener('click',e=>{if(e.detail!==0&&dragged())return;setOpen(!state.open);});
         reset.addEventListener('click',resetPosition);scaleReset.addEventListener('click',()=>setScale(100,true));
-        select.addEventListener('change',()=>{state.id=catalog.has(select.value)?select.value:'none';fault=false;frame=null;save();controls();refreshNick();});
+        select.addEventListener('change',()=>{state.id=catalog.has(select.value)?select.value:'none';fault=false;frame=null;save();controls();layout();refreshNick();});
         scaleInput.addEventListener('input',()=>setScale(scaleInput.value));scaleInput.addEventListener('change',save);
-        nickCheck.addEventListener('change',()=>{state.nick=nickCheck.checked;save();controls();refreshNick();});
-        mapCheck.addEventListener('change',()=>{state.mapNick=mapCheck.checked;save();});
+        nickCheck.addEventListener('change',()=>{state.nick=nickCheck.checked;save();controls();layout();refreshNick();});
+        mapCheck.addEventListener('change',()=>{state.mapNick=mapCheck.checked;save();controls();layout();});
         for(const ev of ['click','pointerdown','pointermove','pointerup','pointercancel','mousedown','mouseup','dblclick','contextmenu','wheel','keydown','keyup'])shadow.addEventListener(ev,e=>e.stopPropagation());
-        panel.append(head,label,select,sizeRow,scaleInput,nick.label,map.label,status,note,reset);shadow.append(style,toggle,panel);doc.documentElement.append(ui);
+        panel.append(head,label,select,sizeRow,scaleInput,nick.label,map.label,belowOption.label,status,note,reset);shadow.append(style,toggle,panel);doc.documentElement.append(ui);
         setScale(state.scale);controls();ui.hidden=state.hidden;setOpen(state.open&&!state.hidden,false);installNickStyle();layout();
     }
 
