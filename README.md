@@ -1,29 +1,42 @@
 # Aura Lab — Margonem NI
 
-Wersja 0.1.0: samodzielny prototyp graficzny, niezwiązany z produkcyjnym systemem przyznawania aur. Wszystkie efekty są renderowane lokalnie i wyłącznie na własnej postaci. Brak backendu, dodatkowych bibliotek i żądań do serwera gry.
+Wersja 0.2.0. Samodzielny prototyp graficzny: wszystkie efekty są renderowane lokalnie i wyłącznie na własnej postaci. Brak backendu, dodatkowych bibliotek i żądań modyfikujących stan gry.
 
 ## Instalacja
 
-1. Zainstaluj Tampermonkey.
-2. [Zainstaluj Aura Lab](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js).
-3. Odśwież grę na Nowym Interfejsie.
-4. Użyj przycisku **Aury** po lewej stronie, nad dolną belką. Wybierz efekt lub Brak aury i ustaw wielkość (65–145%). Wybór jest zapamiętywany lokalnie. Zamknięcie panelu nie wyłącza efektu.
+1. [Zainstaluj lub zaktualizuj Aura Lab w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js).
+2. Odśwież grę na Nowym Interfejsie.
+3. Kliknij **✦ Aury**. Przeciągnij nagłówek otwartego panelu albo sam przycisk, aby zmienić jego położenie.
+4. Wybierz efekt, wielkość (65–145%) oraz stylizację nicku. Zamknięcie panelu nie wyłącza efektu.
 
-## Efekty
+Położenie, otwarcie panelu, wybrana aura, wielkość i ustawienia nicku są zapamiętywane. W menu Tampermonkey dostępne są polecenia otwarcia, ukrycia przycisku i przywrócenia położenia. Panel jest zabezpieczony przed wyjściem poza obszar okna.
+
+## Katalog
 
 | Aura | Animacja |
 | --- | --- |
-| Relikwiarz Otchłani | Srebrna obręcz, fioletowe kryształy i runy |
-| Astralna Korona | Złota korona, gwiezdny krąg i orbity |
-| Krwawy Księżyc | Czerwony księżyc, półksiężyce i smugi |
+| Relikwiarz Otchłani | Srebrna gotycka obręcz, kryształy i runy |
+| Astralna Korona | Złota korona, konstelacja i orbity |
+| Krwawy Księżyc | Teksturowany księżyc i czerwone smugi |
 | Smocza Pieczęć | Szmaragdowo-złoty smok owijający postać |
 | Lodowy Władca | Fasetowane kryształy i lodowa gwiazda |
 | Zegar Wieczności | Tarcza, wskazówki, koła zębate i klepsydra |
+| Feniks Odrodzenia | Ogniste skrzydła, żar i iskry |
+| Serce Burzy | Chmury, błyskawice i elektryczne orbity |
+| Żniwiarz Cieni | Ciemne skrzydła i widmowa czaszka |
+| Pradawny Gaj | Pnącza, liście, kwiaty i magiczne drobiny |
+
+Każdy efekt ma własną paletę animowanego nicku. Stylizacja dymku i HUD-u oraz dodatkowy nick nad postacią są opcjonalne.
 
 ## Integracja
 
-Moduł korzysta z publicznie dostępnych obiektów klienta NI i zdarzenia CALL_DRAW_ADD_TO_RENDERER. Efekty mają dwie warstwy, sortowane przed i za postacią. Współrzędne pochodzą z getCharacterLeft/getCharacterTop. Animacja nie uruchamia własnej pętli requestAnimationFrame, nie wysyła żądań gry i nie zmienia protokołu. W walce i podczas braku widocznej postaci efekty nie są dodawane do renderera.
+- `aura.user.js` — instalator, panel, konfiguracja, obsługa renderera i nicku.
+- `aura.art.js` — niezależny moduł graficzny przypięty do konkretnego commita przez @require.
+- Efekty korzystają ze zdarzenia CALL_DRAW_ADD_TO_RENDERER i dwóch warstw przed/za postacią. Bufory 144 × 144 są odświeżane maksymalnie 24 razy na sekundę. Brak osobnej pętli animacji.
+- Stylizacja dymku korzysta z AFTER_CHARACTER_TIP_UPDATE.
 
 ## Weryfikacja
 
-Sprawdzono składnię i wszystkie sześć rendererów na obiekcie testowym Canvas 2D (różne czasy animacji, obie warstwy, skończone współrzędne), kolejność warstw, pozycję kotwiczenia, wyłączanie efektu oraz blokadę podczas walki. Wymaga oceny wizualnej i wydajności w prawdziwym kliencie Margonem. Makiety stanowią kierunek artystyczny, a nie użyte tekstury.
+Składnia JS, podgląd dziesięciu efektów w rzeczywistym Chromium, test integracyjny z symulowanym klientem NI: wybór aury, kotwiczenie, renderowanie buforów, style nicku, przeciąganie panelu i przycisku, zamykanie i otwieranie, ukrywanie, przywracanie położenia, małe okno. Oba opublikowane pliki odpowiadają bajt w bajt wersjom testowanym lokalnie.
+
+Nie przeprowadzono testu w zalogowanej sesji Margonem. To proceduralne efekty testowe, nie bezpośrednio użyte tekstury z makiet.
