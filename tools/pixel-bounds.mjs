@@ -1,3 +1,4 @@
+import { configurePose, poseRoles } from '../src/engine/poses.js';
 import { pixelFrame } from '../src/engine/layout.js';
 import { createBrush } from '../src/effects/pixel.js';
 
@@ -57,8 +58,7 @@ export function measure(p, draw, front, steps, role) {
   const brush = createBrush(g, p, front);
   for (const n of steps) {
     const tools = brush(n / 30);
-    tools.profile = role === 'profile';
-    if (role) tools.under = () => {};
+    if (role) configurePose(tools, role);
     draw(tools);
   }
   return { minX, maxX, minY, maxY };
@@ -78,10 +78,9 @@ export function dimensions(p, draw) {
       throw Error('Pixel frame overflow: ' + p.id);
     return [Math.min(w, x + padded(maxX)), Math.min(h, y + padded(maxY))];
   });
-  // The two new poses have no legacy origin. Store their padded bounds
-  // separately so users facing south never pay for a wider side view.
+  // Store independent origins for the poses used only after turning.
   if (p.mount)
-    for (const role of p.mount.profile ? ['mount', 'profile'] : ['mount']) {
+    for (const role of poseRoles(p.mount)) {
       const { minX, maxX, minY, maxY } = measure(p, draw, false, samples(), role);
       const ox = padded(-minX),
         oy = padded(-minY);

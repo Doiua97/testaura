@@ -1,3 +1,4 @@
+import { configurePose, poseRoles } from './poses.js';
 import { orient } from './facing.js';
 import { observe, surface } from './surface.js';
 import { createGeometry } from '../effects/geometry.js';
@@ -27,11 +28,11 @@ export function createRenderer() {
   function setup(p) {
     return { p, layers: [p.mount ? {} : createLayer(p, false), {}] };
   }
-  function createPose(p, profile) {
+  function createPose(p, slot) {
     const sizes = bounds[p.id],
-      i = profile ? 8 : 4;
+      i = slot * 4;
     return {
-      role: profile ? 'profile' : 'mount',
+      role: poseRoles(p.mount)[slot - 1],
       tick: -1,
       x: sizes[i],
       y: sizes[i + 1],
@@ -71,23 +72,19 @@ export function createRenderer() {
         if (p.mount.ground) brush.under(p.mount.ground);
         return;
       }
-      if (layer.role) {
-        brush.profile = layer.role === 'profile';
-        brush.under = skip;
-      }
+      if (layer.role) configurePose(brush, layer.role);
       effects[p.id](brush);
       if (front && head) g.clearRect(-10 * head, -43 * head, 20 * head, 16 * head);
     } finally {
       g.restore();
     }
   }
-  function skip() {}
   function attachment(ctx, active, t, front, frame) {
     const { p } = active,
       dir = frame.facing;
     const poses = (active.poses ??= []);
     const side = dir !== 3;
-    const profile = side && p.mount.profile;
+    const back = p.mount.back;
     let fresh = false;
     if (!front) {
       const base = (poses[0] ??= { g: buffer(88, 88), x: 44, y: 62, tick: -1, role: 'base' });
@@ -96,7 +93,8 @@ export function createRenderer() {
       ctx.drawImage(base.g.canvas, -44, -62);
     }
     if (front && side) return false;
-    const layer = (poses[profile ? 2 : 1] ??= createPose(p, profile));
+    const slot = side && (p.mount.profile || back) ? 2 : front && back ? 3 : 1;
+    const layer = (poses[slot] ??= createPose(p, slot));
     layer.idle = null;
     fresh = updateLayer(active, layer, t, false, frame, render) || fresh;
     const image = layer.g.canvas,
@@ -104,9 +102,13 @@ export function createRenderer() {
       h = image.height;
     ctx.save();
     try {
-      if (!side) {
-        // Looking away: the head remains in front of the upper fan. Only
-        // the roots cross the character's back, never the shadow or ground ring.
+      if (!side && back) {
+        // Anchor both passes to the same point on the wearer at every zoom.
+        const lift = round(frame.height * back.height) / frame.scale;
+        ctx.scale(-1, 1);
+        ctx.drawImage(image, -layer.x, back.pivot - layer.y - lift);
+      } else if (!side) {
+        // Single-piece attachments keep their original shoulder split.
         const split = max(1, min(h - 1, layer.y - round((0.55 * frame.height) / frame.scale)));
         const top = front ? split : 0,
           rows = front ? h - split : split;

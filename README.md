@@ -1,14 +1,14 @@
-# Aura Lab 0.17.0 — Margonem NI
+# Aura Lab 0.17.1 — Margonem NI
 
 Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od panelu Doiua Addons i Cloudflare. Wybór wzoru, symulacja i testy są przeznaczone dla laboratorium. Docelowy panel DA będzie dostarczać przypisania. Dostęp do katalogu zależy od decyzji po stronie panelu.
 
 [Wydanie 0.17.0](docs/optymalizacja-017.md) dodaje obsługę kierunku postaci, usprawnienia pędzla oraz test obrotów, ładowania i WebGL 2. [Poprzednie wydanie](docs/optymalizacja-016.md) opisuje rozmiary warstw pikselowych, współdzielone obrysy i testy spotkań.
 
-Gdy postać patrzy na północ, nasady lisich ogonów widać na plecach. Gdy patrzy na południe, zasłania je postać. W widoku bocznym ogony i skrzydła układają się za plecami. Pozostałe efekty korzystają ze wspólnego rzutu 2D względem stóp. Kierunek zmienia się automatycznie także przy obrocie w miejscu i w symulacji innych graczy.
+**W 0.17.1** przy ruchu na północ lisie ogony wychodzą na wysokości bioder. Pięć środkowych pozostaje za sylwetką, a dwie boczne pary widać na jej tle. Gdy postać patrzy na południe, zasłania nasady ogonów. W widoku bocznym ogony i skrzydła układają się za plecami. Pozostałe efekty korzystają ze wspólnego rzutu 2D względem stóp. Kierunek zmienia się automatycznie także przy obrocie w miejscu i w symulacji innych graczy.
 
 ## Instalacja i ustawienia
 
-**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.17.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
+**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.17.1. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
 
 1. [Zaktualizuj Aura Lab w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). Wybierz aktualizację istniejącego skryptu. Przy przejściu z 0.5.0 Tampermonkey może poprosić o dostęp do `raw.githubusercontent.com`.
 2. Odśwież grę i otwórz **✦ Aury**. Dodatek odczytuje poprzedni wybór, skalę, ustawienia nicku i pozycję panelu z klucza `aura-lab`. Przycisk i nagłówek okna można przeciągać. Menu Tampermonkey pozwala przywrócić przycisk.
@@ -145,6 +145,14 @@ Grafika i ramka leżą w `assets/<id>/aura.webp` oraz `assets/<id>/name.webp`. S
 
 Jeden callback klienta obsługuje wszystkie postacie. Dla tej samej aury silnik współdzieli warstwy animacji przy zgodnych parametrach rysowania. Przelicza je do 30 razy na sekundę. Każda rodzina korzysta z tej samej implementacji puli. Pojemność wynosi co najmniej 24 zestawy. Przy większym katalogu rośnie do liczby potrzebnych wzorów danej rodziny z czterema dodatkowymi miejscami. Liczba wyświetlanych postaci pozostaje niezależna od pojemności puli. Podczas rysowania silnik okresowo zwalnia zestawy nieużywane od około 5 sekund i usuwa nieużywane poświaty po 1,6 s od wykrycia bezczynności. Gdy poświaty w danej puli przekroczą 512 KiB, ten czas skraca się do 0,8 s. Gdy wielkość puli przekroczy 3 MiB dla HD lub 4 MiB dla efektów pikselowych, może zwalniać nieużywane zestawy już po około 2 sekundach. Same progi pamięci nie usuwają aktywnych efektów. Kolejka obsługuje do trzech kompletów grafik jednocześnie, anuluje zbędne pobrania i trzyma maksymalnie trzy nieaktywne komplety w zapasie. Po 4,8 s od wykrycia bezczynności silnik usuwa także ostatnie zapasowe grafiki i nieużywaną teksturę ramki aktywnej aury. Dodatkowy wariant przedniej warstwy dla różnego wzrostu znika po 2,4 s bez użycia. Kontrola odbywa się co około 0,8 s. Po odejściu tłumu kurczy się też tablica wpisów sceny. Przy zmianie mapy lub ukryciu karty silnik zwalnia bufory oraz zasoby tłumu. Może zachować pobrane tekstury własnej postaci.
 
+### Mocowanie z osobnymi warstwami
+
+Od 0.17.1 wzór pikselowy może opcjonalnie rozdzielić elementy na całe części widoczne przed i za postacią zwróconą na północ. Przykład w `src/auras/pixel/p01.js` używa `mount.back = { pivot: 14, height: 0.25 }`. Pole `pivot` określa wysokość nasady w lokalnych pikselach wzoru od podstawy. Pole `height` określa docelową wysokość od stóp jako część wysokości postaci. Dzięki temu punkt mocowania pozostaje na biodrach niezależnie od skali efektu.
+
+W funkcji rysującej sprawdź `backLayer`. Dla `far` rysuj elementy zasłaniane przez postać, dla `near` pozostałe. Każdy element przypisz do jednej warstwy. W profilu i przy patrzeniu na południe `backLayer` jest puste. Cząsteczki na pierwszym planie nadal korzystają z `front`. Wzory bez `mount.back` zachowują dotychczasowe zasady z 0.17.0. Generator i silnik używają tej samej kolejności ujęć w `src/engine/poses.js`.
+
+Przy czterech kierunkach jednocześnie bufory Dziewięciu ogonów zajmują 406 016 B zamiast 370 176 B w 0.17.0. Po wygaśnięciu nieużywanych ujęć i powrocie do widoku przodem pozostaje 220 416 B. Pomiar dotyczy wspólnego zestawu bez obrysu postaci. Zmiana nie dodaje plików graficznych. Test kierunków obejmuje 120 chwil animacji, trzy skale aur i trzy wysokości postaci.
+
 ### Późniejsze przeniesienie do panelu DA
 
 `createAssignedScene` tworzy scenę mapy bez panelu wyboru i symulatora. Parametr `assignments` to dostarczana przez hosta mapa z jednym obiektem wzoru pod tekstowym ID konta. Host przekazuje już rozpoznane definicje aur z danych PA i aktualizuje mapę poza pętlą renderowania. Zmiana wpisu zastępuje efekt przy kolejnym rysowaniu, usunięcie go wyłącza. Gdy ID konta lub wpisu brakuje, postać pozostaje bez aury. Domyślny odczyt `actor.d.account` można zastąpić przez `accountOf`. Nie ma dopasowania po nicku ani ID postaci.
@@ -175,20 +183,20 @@ python tests/suite.py
 
 Skrypt budujący generuje `src/catalog.js`, rejestry `src/auras/hd.js` i `src/auras/pixel.js`, wymiary warstw w `src/auras/pixel-bounds.js` oraz moduły w `dist`. Nową aurę dodaj w pliku o nazwie zgodnej z jej unikatowym ID i wybierz wolny numer `order` w grupie. Dla HD rozmiary obrazów i segmentów ramek określa `src/engine/layout.js` zgodnie z tabelą powyżej. Po zmianie liczby aur zaktualizuj testy katalogu i oczekiwaną listę w teście przeglądarkowym.
 
-Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.16.0 obejmuje cztery klatki każdej aury na mapie, obie warstwy każdego wzoru oddzielnie przez 120 chwil animacji, ramki, złożone klatki pikselowe, koszty pojedynczych wzorów i symulację tłumu. Polecenia w Bashu wykorzystują osobny katalog wersji odniesienia.
+Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.17.0 obejmuje cztery klatki każdej aury na mapie, obie warstwy każdego wzoru oddzielnie przez 120 chwil animacji, ramki, złożone klatki pikselowe, koszty pojedynczych wzorów i symulację tłumu. Polecenia w Bashu wykorzystują osobny katalog wersji odniesienia.
 
 ```sh
-git worktree add --detach ../testaura-0160 100a2ea8eb124b3979904858b5b78e44f6ed6297
+git worktree add --detach ../testaura-0170 1b5bec0f2dc5441ce6092b9a2b3521ab6798fbdd
 python -m pip install numpy pillow
-BASELINE=../testaura-0160 python tests/browser.py
-BASELINE=../testaura-0160 python tests/visual.py
-BASELINE=../testaura-0160 TRIALS=8 python tests/encounters.py
-BASELINE=../testaura-0160 python tests/pixel_frames.py
-BASELINE=../testaura-0160 python tests/memory.py
-BASELINE=../testaura-0160 TRIALS=7 python tests/profile.py
-BASELINE=../testaura-0160 TRIALS=4 FRAMES=120 CASES="mixed-200 sizes-200 pixel-17 hd-17 mixed-100 same-200" python tests/crowd.py
-BASELINE=../testaura-0160 PLAY=1 TRIALS=4 FRAMES=120 CASES="same-200 mixed-200" python tests/crowd.py
-BASELINE=../testaura-0160 TRIALS=6 FRAMES=180 CASES="pixel-17 hd-17 sizes-200" python tests/crowd.py
+BASELINE=../testaura-0170 python tests/browser.py
+BASELINE=../testaura-0170 python tests/visual.py
+BASELINE=../testaura-0170 TRIALS=8 python tests/encounters.py
+BASELINE=../testaura-0170 python tests/pixel_frames.py
+BASELINE=../testaura-0170 python tests/memory.py
+BASELINE=../testaura-0170 TRIALS=7 python tests/profile.py
+BASELINE=../testaura-0170 TRIALS=4 FRAMES=120 CASES="mixed-200 sizes-200 pixel-17 hd-17 mixed-100 same-200" python tests/crowd.py
+BASELINE=../testaura-0170 PLAY=1 TRIALS=4 FRAMES=120 CASES="same-200 mixed-200" python tests/crowd.py
+BASELINE=../testaura-0170 TRIALS=6 FRAMES=180 CASES="pixel-17 hd-17 sizes-200" python tests/crowd.py
 REAL=1 python tests/suite.py
 ```
 

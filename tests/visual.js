@@ -5,7 +5,16 @@ window.compareLayers = async (ticks) => {
   const labels = await Promise.all(
     versions.map(async (prefix) => (await import(prefix + '/src/engine/labels.js')).createLabels),
   );
-  const result = { count: 0, layers: 0, native: 0, maps: 0, labels: 0, mismatches: 0, examples: [] };
+  const result = {
+    count: 0,
+    layers: 0,
+    native: 0,
+    maps: 0,
+    turned: 0,
+    labels: 0,
+    mismatches: 0,
+    examples: [],
+  };
   function same(a, b, id, step, layer) {
     for (let i = 0; i < a.length; i++) {
       if (a[i] !== b[i]) {
@@ -74,6 +83,25 @@ window.compareLayers = async (ticks) => {
           );
           same(a, b, p.id, j, front ? 'front' : 'back');
           result.layers++;
+        }
+      }
+      // 0.17.1 deliberately changes only the north-facing fan.
+      for (const facing of [1, 2, 3]) {
+        if (p.id === 'p01' && facing === 3) continue;
+        for (let j = 0; j < 12; j++) {
+          const height = [40, 48, 64][j % 3];
+          const scale = (height / 48) * (kind === 'hd' ? 0.7 : [0.65, 1, 1.45, 1][j % 4]);
+          const ratio = scale * [1, 0.8, 1.2][j % 3];
+          for (const front of [false, true]) {
+            const [a, b] = renderers.map((r) =>
+              aura((g) => {
+                g.setTransform(ratio, 0, 0, ratio, 192, 238);
+                r.paint(g, p, (j * 10 + 0.001) / 30, front, { height, scale, self: true, facing });
+              }),
+            );
+            same(a, b, p.id, j, 'direction ' + facing + ' ' + front);
+            result.turned++;
+          }
         }
       }
       for (const size of [40, 48, 64])

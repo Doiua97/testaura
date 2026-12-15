@@ -15,5 +15,5 @@ if __name__ == "__main__":
         result = page.evaluate("verifyDirections()")
         print(result)
         assert not errors, errors
-        assert result["count"] == 37
+        assert result["count"] == 37 and result["poses"] == 1080
         browser.close()

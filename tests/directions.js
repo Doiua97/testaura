@@ -72,7 +72,8 @@ window.verifyDirections = async () => {
   const one = pix.bytes();
   for (const dir of [1, 2, 3]) paint(p, dir);
   const up = paint(p, 3, 1, true);
-  check(count(up, -9, -26, 18, 14, 145) > count(down, -9, -26, 18, 14, 145) + 100, 'tail roots missing');
+  check(count(up, -5, -15, 10, 5, 145) > count(down, -5, -15, 10, 5, 145) + 15, 'tail roots missing');
+  check(!count(up, -4, -26, 8, 5, 145), 'solid band on upper back');
   check(!count(up, -9, -42, 18, 14), 'tail covers head');
   const all = pix.bytes();
   check(all > one, 'profile bytes not counted');
@@ -82,6 +83,42 @@ window.verifyDirections = async () => {
   paint(p, 0, 1, true);
   pix.prune(2500);
   check(pix.bytes() === one, 'stale profile memory ' + pix.bytes() + ' / ' + one);
+  // Particle positions are the same in both views. Only compare pixels
+  // added by the attachment. Use mixed wearer sizes at each shared tick.
+  const crop = (f, t) => {
+    g.resetTransform();
+    g.clearRect(0, 0, 320, 320);
+    g.setTransform(f.scale, 0, 0, f.scale, 160, 192);
+    pix.paint(g, p, t, true, f);
+    return g.getImageData(140, 192 - f.height, 40, f.height).data;
+  };
+  let poses = 0;
+  for (let i = 0; i < 120; i++) {
+    const t = (i + 0.001) / 30;
+    for (const height of [40, 48, 64])
+      for (const scale of [0.65, 1, 1.45]) {
+        const f = { height, scale: (height * scale) / 48, self: false, facing: 0, group };
+        const dust = crop(f, t);
+        f.facing = 3;
+        const tails = crop(f, t);
+        let hips = 0,
+          covered = 0,
+          total = 0;
+        for (let j = 3; j < tails.length; j += 4) {
+          const x = (Math.abs(((j >> 2) % 40) - 19.5) * 48) / height;
+          const y = ((height - Math.floor(j / 160) - 0.5) * 48) / height;
+          if (x < 8.5 && y >= 10 && y < 28) total++;
+          if (tails[j] < 150 || tails[j] <= dust[j] + 10) continue;
+          if (x < 8.5 && y >= 10 && y < 28) covered++;
+          if (x < 3 && y >= 10 && y < 15) hips++;
+          check(!(x < 8.5 && y >= 27 && y < 43), 'tail above shoulders');
+          check(!(x < 4 && y >= 22 && y < 27), 'band across middle of back');
+        }
+        check(hips > 5 && covered < 0.65 * total, 'hip anchor ' + [height, scale, i, hips, covered, total]);
+        poses++;
+      }
+  }
+  pix.reset();
   // Use real installed renderer callbacks and sprite-relative screen coordinates.
   let now = performance.now();
   performance.now = () => now;
@@ -94,28 +131,30 @@ window.verifyDirections = async () => {
     let body = 0,
       left = 0,
       right = 0,
-      head = 0;
+      head = 0,
+      upper = 0;
     for (let i = 0; i < a.length; i += 4) {
       const x = ((i / 4) % 160) - 80,
         y = Math.floor(i / 640) - 90;
       if (a[i] < 200 || a[i + 3] < 160) continue;
       if (x < -10) left++;
       if (x > 10) right++;
-      if (Math.abs(x) < 9 && y >= -26 && y < -12) body++;
+      if (Math.abs(x) < 6 && y >= -16 && y < -9) body++;
+      if (Math.abs(x) < 4 && y >= -26 && y < -22) upper++;
       if (Math.abs(x) < 9 && y >= -42 && y < -28) head++;
     }
-    return { left, right, body, head };
+    return { left, right, body, head, upper };
   }
   const s = view('S'),
     n = view('N'),
     w = view('W'),
     e = view('E');
-  check(n.body > s.body + 70 && !n.head, 'NI z-order ' + JSON.stringify([s, n]));
+  check(n.body > s.body + 20 && !n.head && !n.upper, 'NI z-order ' + JSON.stringify([s, n]));
   check(w.right > 3 * w.left && e.left > 3 * e.right, 'NI profile');
   check(JSON.stringify(e) === JSON.stringify(view('E', 50)), 'camera turn');
   check(
     requestLog.every((path) => !path.includes('webp')),
     'pixel orientation triggered webp',
   );
-  return { count: presets.length, one, all, s, n, w, e };
+  return { count: presets.length, poses, one, all, s, n, w, e };
 };

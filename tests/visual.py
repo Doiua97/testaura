@@ -27,6 +27,7 @@ if __name__ == "__main__":
         assert not errors and not result["mismatches"], errors
         assert result["native"] == 6 * int(os.getenv("TICKS", "120"))
         assert result["maps"] == 37 * 24
+        assert result["turned"] == (37 * 3 - 1) * 12 * 2
         assert result["walkCopies"][1] == 12, result
         # 0.16 already shares the three walking poses. Keep that budget.
         assert result["walkBytes"][1] <= min(242880, result["walkBytes"][0]), result
