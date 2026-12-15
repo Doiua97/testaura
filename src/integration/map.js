@@ -100,6 +100,7 @@ export function createMapAdapter({
     phase = 0;
   const metrics = {
     ...sample.summary(),
+    outlines: { hits: 0, misses: 0 },
     layerDraws: 0,
     generated: 0,
     painted: 0,
@@ -186,6 +187,7 @@ export function createMapAdapter({
     }
     metrics.paintedGroups = metrics.paintedSignature = metrics.painted = metrics.paintedHD = metrics.own = 0;
     metrics.layerDraws = metrics.generated = 0;
+    if (detailed) metrics.outlines.hits = metrics.outlines.misses = 0;
     metrics.names = 0;
     metrics.selfDrawn = false;
     metrics.hd =
@@ -347,6 +349,7 @@ export function createMapAdapter({
       metrics.visible++;
       if (!runtime.ready(p)) return true;
       f.painted = false;
+      f.outlines = detailed ? metrics.outlines : null;
       f.p = p;
       f.renderer = runtime.renderer(p);
       f.hero = h;

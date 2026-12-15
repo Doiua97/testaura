@@ -3,9 +3,11 @@ import { createGeometry } from '../effects/geometry.js';
 import { pixelFrame } from './layout.js';
 import { updateLayer } from './frame.js';
 import { createBrush } from '../effects/pixel.js';
+import { bounds } from '../auras/pixel-bounds.js';
 import { effects } from '../auras/pixel.js';
 import { TAU, round, max, min, pulse, white } from '../effects/math.js';
-import { createPool, surfaceBytes } from './pool.js';
+import { createPool } from './pool.js';
+import { createOutlines } from './outlines.js';
 export function createRenderer() {
   const geometry = createGeometry();
   const pool = createPool(24, 4 * 1024 * 1024);
@@ -13,12 +15,16 @@ export function createRenderer() {
   function buffer(w, h) {
     return surface(w, h).getContext('2d');
   }
-  // Keys are opaque tokens. No strong references to actors survive a draw.
-  let tokens = new WeakMap();
-  const outlines = new Map();
+  const outlines = createOutlines(buffer);
+  function createLayer(p, front) {
+    const sizes = bounds[p.id],
+      i = front ? 2 : 0;
+    const w = sizes?.[i] ?? (front ? width : pixelFrame.backWidth),
+      h = sizes?.[i + 1] ?? (front ? height : pixelFrame.backHeight);
+    return { g: buffer(w, h), tick: -1 };
+  }
   function setup(p) {
-    const layer = (w, h) => ({ g: buffer(w, h), tick: -1 });
-    return { p, layers: [layer(pixelFrame.backWidth, pixelFrame.backHeight), layer(width, height)] };
+    return { p, layers: [createLayer(p, false), createLayer(p, true)] };
   }
   function render(active, layer, t, front, head) {
     const { p } = active;
@@ -51,78 +57,6 @@ export function createRenderer() {
       g.restore();
     }
   }
-  // Capture only the active sprite frame. Never read pixels from the game canvas.
-  const sprite = { image: null, sx: 0, sy: 0, w: 0, h: 0 };
-  const probe = {
-    globalAlpha: 1,
-    save() {},
-    restore() {},
-    fillRect() {},
-    strokeRect() {},
-    fillText() {},
-    drawImage(image, sx, sy, w, h) {
-      if (arguments.length === 9 && w > 0 && h > 0 && w <= 256 && h <= 256 && sprite.h < h) {
-        sprite.image = image;
-        sprite.sx = sx;
-        sprite.sy = sy;
-        sprite.w = w;
-        sprite.h = h;
-      }
-    },
-  };
-  function spriteOutline(hero, p) {
-    if (!hero?.drawIcon) return null;
-    probe.globalAlpha = 1;
-    let token = tokens.get(hero);
-    let outline = outlines.get(token);
-    if (outline) outline.used = true;
-    try {
-      hero.drawIcon(probe, true);
-      if (!sprite.image) return null;
-      const { image, sx, sy, w, h } = sprite;
-      if (
-        outline?.image === image &&
-        outline.sx === sx &&
-        outline.sy === sy &&
-        outline.w === w &&
-        outline.h === h &&
-        outline.p === p
-      )
-        return outline;
-      const g = outline?.w === w && outline.h === h ? outline.g : buffer(w + 4, h + 4);
-      if (!token) tokens.set(hero, (token = {}));
-      outlines.delete(token);
-      g.clearRect(0, 0, w + 4, h + 4);
-      g.save();
-      try {
-        for (const [x, y] of [
-          [1, 2],
-          [3, 2],
-          [2, 1],
-          [2, 3],
-        ])
-          g.drawImage(image, sx, sy, w, h, x, y, w, h);
-        g.globalCompositeOperation = 'source-in';
-        g.fillStyle = p.c;
-        g.fillRect(0, 0, w + 4, h + 4);
-      } finally {
-        g.restore();
-      }
-      outline = {
-        ...sprite,
-        g,
-        p,
-      };
-      outline.used = true;
-      outlines.set(token, outline);
-      return outline;
-    } catch {
-      return null;
-    } finally {
-      sprite.image = null;
-      sprite.h = 0;
-    }
-  }
   function paint(ctx, p, t, front, frame) {
     const group = frame.group;
     let active = group?.surface;
@@ -136,9 +70,7 @@ export function createRenderer() {
     // Keep an unmasked front for them instead of rebuilding it per actor.
     const clip = front && !frame.self && frame.group && Math.abs(head - frame.group.head) > 1e-8;
     const mask = clip ? 0 : head;
-    const layer = clip
-      ? (active.plain ??= { g: buffer(width, height), tick: -1 })
-      : active.layers[Number(front)];
+    const layer = clip ? (active.plain ??= createLayer(p, true)) : active.layers[Number(front)];
     if (clip) layer.idle = null;
     const generated = updateLayer(active, layer, t, front, frame, render, mask);
     if (!frame.isolated) ctx.save();
@@ -153,7 +85,7 @@ export function createRenderer() {
       }
       ctx.drawImage(layer.g.canvas, -X, -Y);
       if (!front) {
-        const sprite = spriteOutline(frame.hero, p);
+        const sprite = outlines.get(frame.hero, p, frame.outlines);
         if (sprite) {
           ctx.scale(1 / scale, 1 / scale);
           ctx.globalAlpha *= 0.6 + 0.32 * pulse(t * 3);
@@ -212,7 +144,6 @@ export function createRenderer() {
     reset() {
       pool.clear();
       geometry.clear();
-      tokens = new WeakMap();
       outlines.clear();
     },
     observe,
@@ -222,15 +153,10 @@ export function createRenderer() {
     prune(t) {
       pool.prune(t);
       if (!pool.size()) geometry.clear();
-      for (const [key, outline] of outlines) {
-        if (!outline.used) outlines.delete(key);
-        else outline.used = false;
-      }
+      outlines.prune();
     },
     bytes() {
-      let total = pool.bytes();
-      for (const outline of outlines.values()) total += surfaceBytes(outline.g.canvas);
-      return total;
+      return pool.bytes() + outlines.bytes();
     },
   };
 }

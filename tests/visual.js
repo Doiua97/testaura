@@ -90,6 +90,7 @@ window.compareLayers = async (ticks) => {
             };
             const [a, b] = renderers.map((r) =>
               aura((g) => {
+                frame.group.surface = null;
                 for (const front of [false, true]) {
                   g.save();
                   g.setTransform(ratio, skew, -skew, ratio, 191.5, 238.375);
@@ -133,5 +134,46 @@ window.compareLayers = async (ticks) => {
       images.clear();
     }
   }
+  // Repeat a three-pose walk for two wearers of one effect. Only observe private canvases.
+  const { walkingSheet } = await import('/src/lab/encounters.js');
+  const sheet = walkingSheet(document);
+  const p = presets.find((x) => x.id === 'p01');
+  const players = [{}, {}];
+  const copies = [0, 0];
+  const pair = await Promise.all(
+    versions.map(async (prefix) => (await import(prefix + '/dist/pixel.js')).createRenderer()),
+  );
+  const observers = pair.map((_, i) => ({
+    tools() {},
+    canvas(c) {
+      const g = c.getContext('2d'),
+        draw = g.drawImage.bind(g);
+      g.drawImage = (src, ...args) => {
+        if (src === sheet) copies[i]++;
+        return draw(src, ...args);
+      };
+    },
+  }));
+  for (let j = 0; j < 120; j++) {
+    const [a, b] = pair.map((r, i) =>
+      r.observe(observers[i], () =>
+        aura((g) => {
+          for (const [k, hero] of players.entries()) {
+            hero.drawIcon = (ctx) =>
+              ctx.drawImage(sheet, 32 * ((Math.floor(j / 6) + k) % 3), 0, 32, 48, 0, 0, 32, 48);
+            const scale = [1, 0.65, 1.45][j % 3];
+            g.setTransform(scale, 0, 0, scale, 142 + k * 100, 238);
+            const frame = { height: 48, scale, self: k === 0, hero };
+            for (const front of [false, true]) r.paint(g, p, (j + 0.001) / 60, front, frame);
+          }
+        }),
+      ),
+    );
+    same(a, b, p.id, j, 'walk');
+  }
+  result.walkCopies = copies;
+  result.walkBytes = pair.map((r) => r.bytes());
+  pair.forEach((r) => r.reset());
+  sheet.close?.();
   return result;
 };

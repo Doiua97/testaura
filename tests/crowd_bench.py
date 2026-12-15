@@ -54,7 +54,7 @@ def check(browser):
         page.evaluate("showOthers(" + str(19 if run else 0) + ")")
         prior = page.evaluate("saved")
         lab.locator("#crowd-test").click()
-        for i in range(220):
+        for i in range(270):
             if run and i % 25 == 0:
                 page.evaluate("n=>{showOthers(n);Engine.map.d={id:n+1}}", (i + 9) % 18)
             if page.evaluate("""()=>{
@@ -77,6 +77,13 @@ def check(browser):
             k: v for k, v in prior.items() if k != "benchmark"
         }
         entries = saved["benchmark"]["crowd"]["rows"]
+        walk = saved["benchmark"]["crowd"]["encounters"]
+        assert "Ruch i spotkania • 4/4" in report and len(walk) == 4
+        assert "ImageBitmap" in report and " | 0 / 288" in report
+        assert report.count("Spotkanie · dwie pikselowe") == run+1
+        for key, avg, low, high, p95, peak, new in walk:
+            assert key.startswith("walk1.") and 0 < avg <= high and low <= avg
+            assert p95 > 0 and peak > 0 and new in (144, 288)
         assert len(entries) == 15
         for key, avg, low, high, p95, peak, new in entries:
             count, mode = map(int, key.split("-"))
@@ -87,9 +94,9 @@ def check(browser):
             assert [(r[0], r[5], r[6]) for r in entries] == expected
         else:
             expected = [(r[0], r[5], r[6]) for r in entries]
-        assert (
-            page.evaluate("requestLog.filter(s=>s.endsWith('name.webp')).length") <= 2
-        )
+        names = page.evaluate("requestLog.filter(s=>s.endsWith('name.webp'))")
+        # Initial preview, encounter, restored preview. Crowd requires no other nameplate.
+        assert 1 <= len(names) <= 3 and set(names) == {"assets/nocturne/name.webp"}, names
         lab.locator("#crowd-test").click()
         page.evaluate("step()")
         lab.locator("#bench-stop").click()
@@ -118,7 +125,7 @@ def check(browser):
     page.close()
     assert not errors, errors
     print(
-        "PASS 15 scenes, equal workloads solo and on changing maps, comparison, profile retention, stop, battle, invalid WebP, released canvas"
+        "PASS 15 scenes and 4 encounters, equal workloads solo and on changing maps, comparison, profile retention, stop, battle, invalid WebP, released canvas"
     )
 
 

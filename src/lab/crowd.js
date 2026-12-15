@@ -1,4 +1,5 @@
 import { createMapAdapter } from '../integration/map.js';
+import { encounters, walkingSheet } from './encounters.js';
 import { regression } from './operations.js';
 import { number, mib } from './results.js';
 
@@ -28,18 +29,26 @@ export function scenarios(catalog) {
     })),
   );
 }
-function layersFor(test, canvas, runtime) {
+export function layersFor(test, canvas, runtime, sheet) {
   let time = 0;
-  const { count, patterns, mode } = test;
+  const { count, patterns, mode, encounter = false } = test;
+  const pixelWearers = encounter ? patterns.filter((p) => p.kind === 'pixel').length : 0;
+  let probes = 0,
+    pose = 0;
+  function drawIcon(g) {
+    probes++;
+    g.drawImage(sheet, 32 * pose, 0, 32, 48, 0, 0, 32, 48);
+  }
   const columns = Math.ceil(Math.sqrt(count * 1.25)),
     rows = Math.ceil(count / columns);
   const mid = Math.floor(rows / 2) * columns + Math.floor(columns / 2);
   const people = Array.from({ length: count }, (_, i) => {
     const slot = i === 0 ? mid : i === mid ? 0 : i;
-    const x = 88 + ((slot % columns) * 904) / (columns - 1),
-      y = 144 + (Math.floor(slot / columns) * 630) / (rows - 1);
+    const x = encounter ? 508 + 64 * i : 88 + ((slot % columns) * 904) / (columns - 1),
+      y = encounter ? 425 : 144 + (Math.floor(slot / columns) * 630) / (rows - 1);
     return {
-      d: { id: i + 1 },
+      d: { id: i + 1, nick: encounter ? 'Gracz ' + (i + 1) : '' },
+      ...(encounter ? { drawIcon } : {}),
       pattern: patterns[(i * 13) % patterns.length],
       imgLoaded: true,
       fw: 32,
@@ -68,7 +77,8 @@ function layersFor(test, canvas, runtime) {
     renderer: {
       getList: () => people,
       add: (a, b) => {
-        queue.push(a, b);
+        if (b) queue.push(a, b);
+        else queue.push(a);
       },
     },
   };
@@ -77,7 +87,7 @@ function layersFor(test, canvas, runtime) {
     runtime,
     now: () => time,
     getCanvas: () => canvas,
-    settings: { scale: 100, nick: false, mapNick: false },
+    settings: { scale: 100, nick: encounter, mapNick: encounter, below: true },
     resolve: (actor) => actor.pattern,
     onError: () => {
       fault = true;
@@ -87,6 +97,11 @@ function layersFor(test, canvas, runtime) {
     move(tick) {
       time = (600 + tick) / 0.06 + 0.001;
       queue.length = 0;
+      if (encounter) {
+        probes = 0;
+        pose = Math.floor(Math.max(tick, 0) / 6) % 3;
+        if (count === 2) people[1].imgLoaded = tick >= 0;
+      }
       for (let i = 0; i < people.length; i++) {
         const actor = people[i];
         actor.rx = (actor.x + (((tick + 7 * i) % 32) - 16) * 0.75) / 32;
@@ -97,6 +112,8 @@ function layersFor(test, canvas, runtime) {
       scene.draw(source);
       for (const layer of queue) layer.draw(g);
     },
+    outlines: scene.metrics.outlines,
+    pixelWearers,
     verify() {
       const m = scene.metrics;
       if (
@@ -106,7 +123,8 @@ function layersFor(test, canvas, runtime) {
         m.paintedGroups !== patterns.length ||
         m.layerDraws !== 2 * count ||
         m.skipped ||
-        m.level !== 1
+        (encounter && (m.names !== count || probes !== pixelWearers || queue.length !== 3 * count)) ||
+        m.level !== (encounter ? 0 : 1)
       )
         throw Error('Niepełna scena tłumu');
       return m.generated;
@@ -140,6 +158,15 @@ function result(test, passes, generated, peak, geo, lights) {
 }
 export function createCrowd(doc, now, catalog, runtime) {
   const cases = scenarios(catalog);
+  const crowdCount = cases.length;
+  const walk = encounters(catalog);
+  cases.push(...walk);
+  const first = walk[0].patterns[0];
+  let sheet,
+    waiting = null,
+    hits,
+    misses,
+    entry;
   const all = cases.find((s) => s.mode === 3).patterns;
   if (all.some((p) => !p)) throw Error('Brak wzoru w scenariuszu');
   const canvas = doc.createElement('canvas');
@@ -180,24 +207,58 @@ export function createCrowd(doc, now, catalog, runtime) {
       const test = cases[rows.length],
         tick = step % (warm + frames),
         run = Math.floor(step / (warm + frames));
+      if (test.encounter && !sheet) {
+        if (waiting === null) {
+          waiting = now();
+          runtime.request([first], true);
+        }
+        state.label = 'Spotkania · ładowanie ramki';
+        if (runtime.hasErrors() || now() - waiting > 30000) throw Error('Brak ramki do testu spotkań');
+        if (!runtime.nameReady(first) || runtime.loading()) return;
+        sheet = walkingSheet(doc);
+      }
       if (!tick) {
         if (!step) {
           passes = [[], [], []];
           generated = [];
+          entry = [];
+          hits = misses = 0;
           peak = geo = lights = 0;
         }
         // Keep loaded textures, rebuild all layers and the cadence for each identical pass.
         runtime.setTrial(true);
-        scene = layersFor(test, canvas, runtime);
+        scene = layersFor(test, canvas, runtime, sheet);
+        // Warm only the hero before measuring the arrival of another wearer.
+        if (test.encounter && test.count === 2) {
+          scene.move(-1);
+          scene.draw(g);
+        }
       }
       state.label =
-        'Tłum ' + (rows.length + 1) + '/' + cases.length + ' · ' + test.label + ' · ' + (run + 1) + '/3';
+        (test.encounter
+          ? 'Spotkania ' + (rows.length + 1 - crowdCount) + '/4'
+          : 'Tłum ' + (rows.length + 1) + '/' + crowdCount) +
+        ' · ' +
+        test.label +
+        ' · ' +
+        (run + 1) +
+        '/3';
       scene.move(tick);
       g.clearRect(0, 0, canvas.width, canvas.height);
       const start = now();
       scene.draw(g);
       const dt = now() - start;
+      if (!tick && test.encounter) entry.push(dt);
       const count = scene.verify();
+      if (test.encounter) {
+        const o = scene.outlines;
+        const expected = scene.pixelWearers;
+        if (o.hits + o.misses !== expected) throw Error('Niepełny obrys postaci');
+        if (tick >= warm) {
+          hits += o.hits;
+          misses += o.misses;
+        }
+      }
       if (tick >= warm) {
         passes[run].push(dt);
         generated.push(count);
@@ -210,12 +271,24 @@ export function createCrowd(doc, now, catalog, runtime) {
       const part = (rows.length + step / length) / cases.length;
       state.progress = suite ? 0.38 + part * 0.24 : part;
       if (step === length) {
-        rows.push(result(test, passes, generated, peak, geo, lights));
+        const row = result(test, passes, generated, peak, geo, lights);
+        if (test.encounter) {
+          row.encounter = true;
+          row.entry = median(entry);
+          row.hits = hits;
+          row.misses = misses;
+          row.bitmap = !!sheet.close;
+          if (!row.bitmap) row.key += '.canvas';
+        }
+        rows.push(row);
         step = 0;
         if (rows.length === cases.length) return rows;
       }
     },
     dispose() {
+      if (sheet?.close) sheet.close();
+      else if (sheet) sheet.width = 0;
+      sheet = null;
       canvas.width = canvas.height = 0;
       scene = null;
       runtime.setTrial(false);
@@ -223,20 +296,26 @@ export function createCrowd(doc, now, catalog, runtime) {
   };
 }
 export function crowdReference(rows, version) {
+  const main = rows.filter((r) => !r.encounter),
+    walk = rows.filter((r) => r.encounter);
   if (
-    rows.length !== family.length * 3 ||
+    main.length !== family.length * 3 ||
+    (walk.length !== 0 && walk.length !== 4) ||
     rows.some((r) => !(r.ms > 0) || ![r.ms, r.low, r.high, r.p95, r.peak, r.generated].every(Number.isFinite))
   )
     return;
   return {
     protocol,
     version,
-    rows: rows.map((r) => [r.key, r.ms, r.low, r.high, r.p95, r.peak, r.generated]),
+    rows: main.map((r) => [r.key, r.ms, r.low, r.high, r.p95, r.peak, r.generated]),
+    encounters: walk.map((r) => [r.key, r.ms, r.low, r.high, r.p95, r.peak, r.generated]),
   };
 }
 export function crowdDelta(row, previous) {
   if (previous?.protocol !== protocol || !Array.isArray(previous.rows)) return;
-  const ref = previous.rows.find((r) => Array.isArray(r) && r[0] === row.key);
+  const list = row.encounter ? previous.encounters : previous.rows;
+  if (!Array.isArray(list)) return;
+  const ref = list.find((r) => Array.isArray(r) && r[0] === row.key);
   if (ref?.length !== 7 || !ref.slice(1).every(Number.isFinite) || ref[1] <= 0 || row.ms <= 0) return;
   return {
     ms: row.ms - ref[1],
@@ -248,11 +327,13 @@ export function crowdDelta(row, previous) {
 }
 export function crowdReport(lines, rows, previous) {
   const f = (t) => number(t, 2);
+  const walk = rows.filter((r) => r.encounter);
+  const main = rows.filter((r) => !r.encounter);
   const compared = rows.some((r) => crowdDelta(r, previous));
   lines.push(
     '',
     'Tłum syntetyczny • ' +
-      rows.length +
+      main.length +
       '/15 • protokół ' +
       protocol +
       ' • ' +
@@ -266,7 +347,7 @@ export function crowdReport(lines, rows, previous) {
     'Czas JS sceny i warstw w ms. Mediany średnich i P95, maksimum ze 144 klatek. Poświaty zawarte w buforach. Płótno testowe wyłączone z pamięci.',
     'Postacie i tryb | wzory | średnia (zakres) / P95 / maks. | >16,67 ms | nowe / rysowane / P95 nowych | szczyt MiB / geometria KiB / poświaty KiB',
   );
-  for (const r of rows)
+  for (const r of main)
     lines.push(
       [
         r.label,
@@ -277,6 +358,28 @@ export function crowdReport(lines, rows, previous) {
         number(r.peak / 1048576, 3) + ' / ' + number(r.geo / 1024) + ' / ' + number(r.lights / 1024),
       ].join(' | '),
     );
+  if (walk.length) {
+    lines.push(
+      '',
+      'Ruch i spotkania • ' +
+        walk.length +
+        '/4 • ramki nicków i obrysy pikselowe • pełne tempo • ' +
+        (walk[0].bitmap ? 'ImageBitmap' : 'Canvas'),
+      'Wejście to mediana pierwszej klatki z 3 prób po załadowaniu grafik. Przy dwóch graczach własna aura jest już widoczna.',
+      'Scena | wejście ms | średnia / P95 / maks. w ruchu ms | >16,67 ms w ruchu | szczyt MiB | obrysy po rozgrzewce nowe / ponowne',
+    );
+    for (const r of walk)
+      lines.push(
+        [
+          r.label,
+          number(r.entry, 3),
+          [r.ms, r.p95, r.max].map((v) => number(v, 3)).join(' / '),
+          r.over,
+          number(r.peak / 1048576, 3),
+          r.misses + ' / ' + r.hits,
+        ].join(' | '),
+      );
+  }
   if (!compared) {
     lines.push('Brak wcześniejszej porównywalnej serii tłumu.');
     return;

@@ -61,6 +61,7 @@ export function createComparison(now, readMemory) {
         memoryTotal: 0,
         memoryPeak: 0,
         cachedPeak: 0,
+        outlines: { hits: 0, misses: 0, missing: 0 },
         draws: 0,
         generated: 0,
         bursts: [],
@@ -113,6 +114,12 @@ export function createComparison(now, readMemory) {
         a.groupMin = Math.min(a.groupMin, groupsNow);
         a.groupMax = Math.max(a.groupMax, groupsNow);
         a.groupTotal += groupsNow;
+        if (metrics.outlines) {
+          const { hits, misses } = metrics.outlines;
+          a.outlines.hits += hits;
+          a.outlines.misses += misses;
+          a.outlines.missing += Math.max(0, metrics.pixel - hits - misses);
+        }
         a.draws += metrics.layerDraws ?? 0;
         a.generated += metrics.generated ?? 0;
         a.bursts.push(metrics.generated ?? 0);
@@ -147,6 +154,7 @@ export function createComparison(now, readMemory) {
           on,
           average: a.total / on.frames,
           bursts: { p95: a.bursts[Math.ceil(a.bursts.length * 0.95) - 1] ?? 0, max: a.bursts.at(-1) ?? 0 },
+          outlines: a.outlines,
           layers: { draws: a.draws, generated: a.generated, reused: a.draws - a.generated },
           memory: readMemory
             ? { average: a.memoryTotal / on.frames, peak: a.memoryPeak, cachedPeak: a.cachedPeak }

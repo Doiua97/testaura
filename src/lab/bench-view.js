@@ -174,7 +174,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   const suite = button(
     'action primary',
     'Pełny test silnika',
-    'Profil, operacje, tłum i pamięć w jednej serii',
+    'Profil, operacje, tłum, spotkania i pamięć w jednej serii',
   );
   suite.id = 'bench-suite';
   const profile = button(
@@ -184,8 +184,8 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   );
   const crowd = button(
     'action',
-    'Tłum · 50 / 100 / 200',
-    '15 scen poza mapą. Około minuty przy 57 FPS plus ładowanie',
+    'Spotkania i tłum',
+    '1 i 2 postacie w ruchu oraz tłum 50, 100 i 200 osób. Około 72 s przy 57 FPS plus ładowanie',
   );
   crowd.id = 'crowd-test';
   const memory = button('action', 'Test pamięci · 90 s', 'Trzy cykle obciążenia i odpoczynku');
@@ -272,6 +272,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
     if (lastCrowd) {
       const alerts = lastCrowd.filter((r) => crowdDelta(r, reports.priorCrowd)?.slower);
       if (alerts.length) row('Tłum · do sprawdzenia', alerts.length + ' scen');
+      for (const r of lastCrowd) if (r.encounter) row(r.label, number(r.ms, 2) + ' ms');
       row('Tłum · mieszane', 'Śr. / P95');
       for (const r of lastCrowd)
         if (r.key.endsWith('-3'))

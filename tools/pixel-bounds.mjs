@@ -1,0 +1,76 @@
+import { pixelFrame } from '../src/engine/layout.js';
+import { createBrush } from '../src/effects/pixel.js';
+
+// Observe the real brush at build time. Keep the original origin for identical
+// subpixel transforms and gradient sampling on the client.
+export function measure(p, draw, front, steps) {
+  let a = 1,
+    b = 0,
+    c = 0,
+    d = 1,
+    e = 0,
+    f = 0,
+    st = [],
+    minX,
+    maxX,
+    minY,
+    maxY;
+  const g = {
+    save() {
+      st.push([a, b, c, d, e, f]);
+    },
+    restore() {
+      [a, b, c, d, e, f] = st.pop();
+    },
+    translate(x, y) {
+      e += a * x + c * y;
+      f += b * x + d * y;
+    },
+    rotate(t) {
+      let u = Math.cos(t),
+        v = Math.sin(t);
+      [a, b, c, d] = [a * u + c * v, b * u + d * v, c * u - a * v, d * u - b * v];
+    },
+    scale(x, y) {
+      a *= x;
+      b *= x;
+      c *= y;
+      d *= y;
+    },
+    createRadialGradient() {
+      return { addColorStop() {} };
+    },
+    fillRect(x, y, w, h) {
+      const X = e + a * x + c * y,
+        Y = f + b * x + d * y;
+      minX = Math.min(minX, X + Math.min(0, a * w) + Math.min(0, c * h));
+      maxX = Math.max(maxX, X + Math.max(0, a * w) + Math.max(0, c * h));
+      minY = Math.min(minY, Y + Math.min(0, b * w) + Math.min(0, d * h));
+      maxY = Math.max(maxY, Y + Math.max(0, b * w) + Math.max(0, d * h));
+    },
+  };
+
+  minX = front ? 0 : -43;
+  maxX = front ? 0 : 43;
+  minY = front ? 0 : -62;
+  maxY = front ? 0 : 24;
+  const brush = createBrush(g, p, front);
+  for (const n of steps) draw(brush(n / 30));
+  return { minX, maxX, minY, maxY };
+}
+function* samples() {
+  for (let n = 0; n < 3600; n += 2) yield n;
+  for (let n = 1; n <= 600; n++) yield n * 5113;
+}
+export function dimensions(p, draw) {
+  const { x, y, width, height, backWidth, backHeight } = pixelFrame;
+  const padded = (v) => Math.ceil((v + 8) / 4) * 4;
+  return [false, true].flatMap((front) => {
+    const { minX, maxX, minY, maxY } = measure(p, draw, front, samples());
+    const w = front ? width : backWidth,
+      h = front ? height : backHeight;
+    if (!(minX > -x && maxX < w - x && minY > -y && maxY < h - y))
+      throw Error('Pixel frame overflow: ' + p.id);
+    return [Math.min(w, x + padded(maxX)), Math.min(h, y + padded(maxY))];
+  });
+}

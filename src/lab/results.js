@@ -107,6 +107,15 @@ export function formatReport(state, version) {
         ' • maks. z zapasem grafik ' +
         mib(r.memory.cachedPeak),
     );
+    if (r.outlines && (r.outlines.hits || r.outlines.misses || r.outlines.missing))
+      lines.push(
+        'Obrysy pikselowe  nowe ' +
+          r.outlines.misses +
+          ' • użyte ponownie ' +
+          r.outlines.hits +
+          ' • bez obrysu ' +
+          r.outlines.missing,
+      );
     if (r.changed) lines.push('* Zmienił się skład lub tempo aur. Wynik orientacyjny.');
   }
   lines.push('', 'Czas JS nie obejmuje pracy GPU.');

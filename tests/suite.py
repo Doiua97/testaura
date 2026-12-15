@@ -47,7 +47,7 @@ def check(browser, real):
         )
         if not run:
             assert page.evaluate("running()")
-            for _ in range(200):
+            for _ in range(260):
                 done = page.evaluate("""()=>{
                   for(let j=0;j<20&&running()&&!saved.benchmark.crowd;j++)frame();
                   return !running()||!!saved.benchmark.crowd
@@ -58,7 +58,8 @@ def check(browser, real):
             assert done and page.evaluate(
                 "running() && saved.benchmark.crowd.rows.length===15"
             ), (errors, page.evaluate("ui.querySelector('.bench-status').textContent"))
-            print("PASS 15 synthetic scenes", flush=True)
+            assert page.evaluate("saved.benchmark.crowd.encounters.length===4")
+            print("PASS 15 synthetic scenes and 4 encounters", flush=True)
             if real:
                 page.evaluate("window.handle=setInterval(frame,34)")
                 page.wait_for_function("!running()", timeout=101000)

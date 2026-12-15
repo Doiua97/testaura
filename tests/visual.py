@@ -27,6 +27,8 @@ if __name__ == "__main__":
         assert not errors and not result["mismatches"], errors
         assert result["native"] == 6 * int(os.getenv("TICKS", "120"))
         assert result["maps"] == 37 * 24
+        assert result["walkCopies"][1] == 12, result
+        assert result["walkBytes"][1] < result["walkBytes"][0], result
         assert result["count"] == 37 and result["labels"] == 740
         assert result["layers"] == 74 * int(os.getenv("TICKS", "120"))
         browser.close()
