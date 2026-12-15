@@ -87,7 +87,8 @@ export function layersFor(test, canvas, runtime, sheet) {
     runtime,
     now: () => time,
     getCanvas: () => canvas,
-    settings: { scale: 100, nick: encounter, mapNick: encounter, below: true },
+    // Protocol 1 and walk1 always face the camera for cross-version comparisons.
+    settings: { directional: !!test.turn, scale: 100, nick: encounter, mapNick: encounter, below: true },
     resolve: (actor) => actor.pattern,
     onError: () => {
       fault = true;
@@ -104,6 +105,7 @@ export function layersFor(test, canvas, runtime, sheet) {
       }
       for (let i = 0; i < people.length; i++) {
         const actor = people[i];
+        if (test.turn) actor.dir = 'SENW'[(Math.floor(tick / 12) + i) % 4];
         actor.rx = (actor.x + (((tick + 7 * i) % 32) - 16) * 0.75) / 32;
         actor.ry = (actor.y + (((tick + 5 * i) % 24) - 12) * 0.5) / 32;
       }
@@ -124,7 +126,7 @@ export function layersFor(test, canvas, runtime, sheet) {
         m.layerDraws !== 2 * count ||
         m.skipped ||
         (encounter && (m.names !== count || probes !== pixelWearers || queue.length !== 3 * count)) ||
-        m.level !== (encounter ? 0 : 1)
+        m.level !== (encounter || test.compass ? 0 : 1)
       )
         throw Error('Niepełna scena tłumu');
       return m.generated;

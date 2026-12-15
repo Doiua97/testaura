@@ -13,6 +13,14 @@ function* validation() {
 test('independent ticks fit the generated surface including all scaled and rotated shapes', () => {
   const { x, y } = pixelFrame;
   for (const p of presets.filter((p) => p.kind === 'pixel')) {
+    if (p.mount)
+      for (const [i, role] of ['mount', 'profile'].entries()) {
+        if (i && !p.mount.profile) continue;
+        const [ox, oy, w, h] = bounds[p.id].slice(4 + i * 4);
+        const { minX, maxX, minY, maxY } = measure(p, effects[p.id], false, validation(), role);
+        assert.ok(minX > -ox && maxX < w - ox && minY > -oy && maxY < h - oy, p.id + ' ' + role);
+        assert.ok(w <= pixelFrame.width && h <= pixelFrame.height);
+      }
     for (const front of [false, true]) {
       const [w, h] = bounds[p.id].slice(front ? 2 : 0);
       const { minX, maxX, minY, maxY } = measure(p, effects[p.id], front, validation());

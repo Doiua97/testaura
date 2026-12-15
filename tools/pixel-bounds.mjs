@@ -3,7 +3,7 @@ import { createBrush } from '../src/effects/pixel.js';
 
 // Observe the real brush at build time. Keep the original origin for identical
 // subpixel transforms and gradient sampling on the client.
-export function measure(p, draw, front, steps) {
+export function measure(p, draw, front, steps, role) {
   let a = 1,
     b = 0,
     c = 0,
@@ -50,12 +50,17 @@ export function measure(p, draw, front, steps) {
     },
   };
 
-  minX = front ? 0 : -43;
-  maxX = front ? 0 : 43;
-  minY = front ? 0 : -62;
-  maxY = front ? 0 : 24;
+  minX = front || role ? 0 : -43;
+  maxX = front || role ? 0 : 43;
+  minY = front || role ? 0 : -62;
+  maxY = front || role ? 0 : 24;
   const brush = createBrush(g, p, front);
-  for (const n of steps) draw(brush(n / 30));
+  for (const n of steps) {
+    const tools = brush(n / 30);
+    tools.profile = role === 'profile';
+    if (role) tools.under = () => {};
+    draw(tools);
+  }
   return { minX, maxX, minY, maxY };
 }
 function* samples() {
@@ -65,7 +70,7 @@ function* samples() {
 export function dimensions(p, draw) {
   const { x, y, width, height, backWidth, backHeight } = pixelFrame;
   const padded = (v) => Math.ceil((v + 8) / 4) * 4;
-  return [false, true].flatMap((front) => {
+  const sizes = [false, true].flatMap((front) => {
     const { minX, maxX, minY, maxY } = measure(p, draw, front, samples());
     const w = front ? width : backWidth,
       h = front ? height : backHeight;
@@ -73,4 +78,17 @@ export function dimensions(p, draw) {
       throw Error('Pixel frame overflow: ' + p.id);
     return [Math.min(w, x + padded(maxX)), Math.min(h, y + padded(maxY))];
   });
+  // The two new poses have no legacy origin. Store their padded bounds
+  // separately so users facing south never pay for a wider side view.
+  if (p.mount)
+    for (const role of p.mount.profile ? ['mount', 'profile'] : ['mount']) {
+      const { minX, maxX, minY, maxY } = measure(p, draw, false, samples(), role);
+      const ox = padded(-minX),
+        oy = padded(-minY);
+      const w = ox + padded(maxX),
+        h = oy + padded(maxY);
+      if (w > width || h > height) throw Error('Pose overflow: ' + p.id);
+      sizes.push(ox, oy, w, h);
+    }
+  return sizes;
 }

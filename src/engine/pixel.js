@@ -1,3 +1,4 @@
+import { orient } from './facing.js';
 import { observe, surface } from './surface.js';
 import { createGeometry } from '../effects/geometry.js';
 import { pixelFrame } from './layout.js';
@@ -24,7 +25,20 @@ export function createRenderer() {
     return { g: buffer(w, h), tick: -1 };
   }
   function setup(p) {
-    return { p, layers: [createLayer(p, false), createLayer(p, true)] };
+    return { p, layers: [p.mount ? {} : createLayer(p, false), {}] };
+  }
+  function createPose(p, profile) {
+    const sizes = bounds[p.id],
+      i = profile ? 8 : 4;
+    return {
+      role: profile ? 'profile' : 'mount',
+      tick: -1,
+      x: sizes[i],
+      y: sizes[i + 1],
+      // Only these small, command-heavy side/back layers use the software
+      // preference. Keep the map, the default view and HD on their original path.
+      g: surface(sizes[i + 2], sizes[i + 3]).getContext('2d', { willReadFrequently: true }),
+    };
   }
   function render(active, layer, t, front, head) {
     const { p } = active;
@@ -32,9 +46,10 @@ export function createRenderer() {
     g.clearRect(0, 0, g.canvas.width, g.canvas.height);
     g.save();
     try {
-      g.translate(X, Y);
+      const base = layer.role === 'base';
+      g.translate(layer.x ?? X, layer.y ?? Y);
       g.imageSmoothingEnabled = false;
-      if (!front) {
+      if (!front && (!layer.role || base)) {
         g.globalAlpha = 0.55;
         g.fillStyle = '#030612';
         g.beginPath();
@@ -51,11 +66,60 @@ export function createRenderer() {
         g.fillRect(-43, -62, 86, 86);
       }
       layer.brush ??= createBrush(g, p, front, geometry);
-      effects[p.id](layer.brush(t));
+      const brush = layer.brush(t);
+      if (base) {
+        if (p.mount.ground) brush.under(p.mount.ground);
+        return;
+      }
+      if (layer.role) {
+        brush.profile = layer.role === 'profile';
+        brush.under = skip;
+      }
+      effects[p.id](brush);
       if (front && head) g.clearRect(-10 * head, -43 * head, 20 * head, 16 * head);
     } finally {
       g.restore();
     }
+  }
+  function skip() {}
+  function attachment(ctx, active, t, front, frame) {
+    const { p } = active,
+      dir = frame.facing;
+    const poses = (active.poses ??= []);
+    const side = dir !== 3;
+    const profile = side && p.mount.profile;
+    let fresh = false;
+    if (!front) {
+      const base = (poses[0] ??= { g: buffer(88, 88), x: 44, y: 62, tick: -1, role: 'base' });
+      base.idle = null;
+      fresh = updateLayer(active, base, t, false, frame, render);
+      ctx.drawImage(base.g.canvas, -44, -62);
+    }
+    if (front && side) return false;
+    const layer = (poses[profile ? 2 : 1] ??= createPose(p, profile));
+    layer.idle = null;
+    fresh = updateLayer(active, layer, t, false, frame, render) || fresh;
+    const image = layer.g.canvas,
+      w = image.width,
+      h = image.height;
+    ctx.save();
+    try {
+      if (!side) {
+        // Looking away: the head remains in front of the upper fan. Only
+        // the roots cross the character's back, never the shadow or ground ring.
+        const split = max(1, min(h - 1, layer.y - round((0.55 * frame.height) / frame.scale)));
+        const top = front ? split : 0,
+          rows = front ? h - split : split;
+        ctx.scale(-1, 1);
+        ctx.drawImage(image, 0, top, w, rows, -layer.x, top - layer.y, w, rows);
+      } else {
+        if (dir === 2) ctx.scale(-1, 1);
+        ctx.drawImage(image, -layer.x, -layer.y);
+      }
+    } finally {
+      ctx.restore();
+    }
+    return fresh;
   }
   function paint(ctx, p, t, front, frame) {
     const group = frame.group;
@@ -68,22 +132,43 @@ export function createRenderer() {
     const head = front ? frame.height / (48 * frame.scale) : 0;
     // Very tall or short actors may need different cutouts in the same frame.
     // Keep an unmasked front for them instead of rebuilding it per actor.
-    const clip = front && !frame.self && frame.group && Math.abs(head - frame.group.head) > 1e-8;
+    const clip =
+      front &&
+      ((!p.mount && (frame.facing === 1 || frame.facing === 2)) ||
+        (!frame.self && frame.group && Math.abs(head - frame.group.head) > 1e-8));
     const mask = clip ? 0 : head;
-    const layer = clip ? (active.plain ??= createLayer(p, true)) : active.layers[Number(front)];
-    if (clip) layer.idle = null;
-    const generated = updateLayer(active, layer, t, front, frame, render, mask);
+    const mounted = p.mount && frame.facing;
+    let layer = active.layers[Number(front)];
+    if (clip) layer = active.plain ??= createLayer(p, true);
+    else if (!layer.g && (front || !mounted)) layer = active.layers[Number(front)] = createLayer(p, front);
+    if (front || !mounted) layer.idle = null;
+    let generated = (!mounted || front) && updateLayer(active, layer, t, front, frame, render, mask);
     if (!frame.isolated) ctx.save();
     try {
       ctx.imageSmoothingEnabled = false;
       const scale = frame.scale;
       if (clip) {
-        const path = new Path2D();
-        path.rect(-X, -Y, width, height);
-        path.rect(-10 * head, -43 * head, 20 * head, 16 * head);
-        ctx.clip(path, 'evenodd');
+        if (layer.clipHead !== head) {
+          const path = new Path2D();
+          path.rect(-2 * X, -2 * Y, 2 * width, 2 * height);
+          path.rect(-10 * head, -43 * head, 20 * head, 16 * head);
+          layer.clipHead = head;
+          layer.clip = path;
+        }
+        ctx.clip(layer.clip, 'evenodd');
       }
-      ctx.drawImage(layer.g.canvas, -X, -Y);
+      if (mounted) generated = attachment(ctx, active, t, front, frame) || generated;
+      if (!mounted || front) {
+        if (!mounted && frame.facing) {
+          ctx.save();
+          try {
+            orient(ctx, frame.facing);
+            ctx.drawImage(layer.g.canvas, -X, -Y);
+          } finally {
+            ctx.restore();
+          }
+        } else ctx.drawImage(layer.g.canvas, -X, -Y);
+      }
       if (!front) {
         const sprite = outlines.get(frame.hero, p, frame.outlines);
         if (sprite) {

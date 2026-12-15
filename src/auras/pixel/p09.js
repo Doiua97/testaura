@@ -9,12 +9,14 @@ export const preset = {
   above: 67,
   below: 15,
   kind: 'pixel',
+  mount: { profile: true },
   order: 8,
 };
 import { white, ink, pulse } from '../../effects/math.js';
 export function draw({
   t,
   front,
+  profile,
   C,
   H,
   D,
@@ -38,8 +40,8 @@ export function draw({
   const open = 0.59 + 0.41 * pulse(4 * t) + 0.06 * b;
   each((s) => {
     place(
-      0,
-      -24,
+      profile ? 3 : 0,
+      profile && s < 0 ? -29 : -24,
       0,
       () => {
         glow(29, 0, 31, C, 0.26);
@@ -77,7 +79,7 @@ export function draw({
         path([27, 18, 26, 27, 23, 33], C);
         star(23, 34, 2, H);
       },
-      s * open,
+      (profile ? (s < 0 ? 0.68 : 1) : s) * open,
       1,
     );
     path([s * 4, -41, s * 10, -50, s * 17, -54, s * 18, -52], C);

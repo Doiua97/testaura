@@ -1,3 +1,4 @@
+import { createFacing } from '../engine/facing.js';
 import { scaleFor, HD_SCALE } from '../engine/layout.js';
 import { samples } from '../engine/timing.js';
 import { createLabels } from '../engine/labels.js';
@@ -87,6 +88,7 @@ export function createMapAdapter({
     seen = new Set(),
     broken = new Set(),
     anchor = {};
+  const facing = createFacing();
   const cadence = createCadence(),
     labels = createLabels();
   const sample = samples(),
@@ -208,6 +210,7 @@ export function createMapAdapter({
     Object.assign(metrics, sample.summary());
     metrics.level = 0;
     cost.scene = cost.hd = cost.pixel = 0;
+    facing.clear();
     cadence.reset();
     labels.clear();
     metrics.labelBytes = 0;
@@ -345,6 +348,7 @@ export function createMapAdapter({
       f.scale = (factor * scaleFor(p, view.scale)) / 100;
       const distance = hasHero && !self ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
       f.self = self;
+      f.facing = settings.directional === false ? 0 : facing.get(h, f.rx, f.ry);
       f.group = cadence.add(p, distance, self, f);
       metrics.visible++;
       if (!runtime.ready(p)) return true;

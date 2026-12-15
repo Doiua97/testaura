@@ -1,12 +1,14 @@
-# Aura Lab 0.16.0 — Margonem NI
+# Aura Lab 0.17.0 — Margonem NI
 
 Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od panelu Doiua Addons i Cloudflare. Wybór wzoru, symulacja i testy są przeznaczone dla laboratorium. Docelowy panel DA będzie dostarczać przypisania. Dostęp do katalogu zależy od decyzji po stronie panelu.
 
-[Zmiany w 0.16.0 i porównanie z 0.15.0](docs/optymalizacja-016.md) obejmują rozmiary warstw pikselowych, współdzielone obrysy i testy spotkań. Wszystkie 37 wzorów zachowuje dotychczasowe animacje.
+[Wydanie 0.17.0](docs/optymalizacja-017.md) dodaje obsługę kierunku postaci, usprawnienia pędzla oraz test obrotów, ładowania i WebGL 2. [Poprzednie wydanie](docs/optymalizacja-016.md) opisuje rozmiary warstw pikselowych, współdzielone obrysy i testy spotkań.
+
+Gdy postać patrzy na północ, nasady lisich ogonów widać na plecach. Gdy patrzy na południe, zasłania je postać. W widoku bocznym ogony i skrzydła układają się za plecami. Pozostałe efekty korzystają ze wspólnego rzutu 2D względem stóp. Kierunek zmienia się automatycznie także przy obrocie w miejscu i w symulacji innych graczy.
 
 ## Instalacja i ustawienia
 
-**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.16.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
+**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.17.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
 
 1. [Zaktualizuj Aura Lab w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). Wybierz aktualizację istniejącego skryptu. Przy przejściu z 0.5.0 Tampermonkey może poprosić o dostęp do `raw.githubusercontent.com`.
 2. Odśwież grę i otwórz **✦ Aury**. Dodatek odczytuje poprzedni wybór, skalę, ustawienia nicku i pozycję panelu z klucza `aura-lab`. Przycisk i nagłówek okna można przeciągać. Menu Tampermonkey pozwala przywrócić przycisk.
@@ -14,16 +16,17 @@ Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od p
 4. Włącz **Symulację**, aby podejrzeć aury innych graczy. Prawy koniec suwaka oznacza **Wszyscy widoczni gracze**. Pozostałe pozycje pozwalają ręcznie wybrać limit od 1 do 200 innych graczy. Dostępne są aury losowe, tylko HD, tylko pikselowe lub takie jak Twoja. Przypisania są lokalne i nie opisują ustawień tych osób. Po odświeżeniu symulacja jest wyłączona.
 5. W **Diagnostyce** wybierz **Na żywo**, **Pamięć**, **Test A/B** lub **Silnik**. Przełączanie widoków nie zmienia zapisanej konfiguracji.
 
-## Profil aur, tłum syntetyczny i test pamięci
+## Testy silnika
 
-Otwórz **✦ Aury → Diagnostyka → Silnik** i wybierz **Pełny test silnika**. Przy 57 FPS test trwa około 4 minut i 15 sekund plus ładowanie. Po zakończeniu wybierz **Kopiuj raport**. Wystarczy jedna kopia całego raportu. Możesz chodzić. Nie trzeba wybierać wzorów, liczby graczy ani włączać symulacji. Test A/B na mapie pozostaje osobną serią.
+Otwórz **✦ Aury → Diagnostyka → Silnik** i wybierz **Pełny test silnika**. Przy 57 FPS test trwa około 4 minut i 25 sekund plus ładowanie. Po zakończeniu wybierz **Kopiuj raport**. Wystarczy jedna kopia całego raportu. Możesz chodzić. Nie trzeba wybierać wzorów, liczby graczy ani włączać symulacji. Test A/B na mapie pozostaje osobną serią.
 
-Każdą z trzech części możesz też uruchomić oddzielnie.
+Każdą z czterech części możesz też uruchomić oddzielnie.
 
+- **Start, obroty i WebGL 2** zajmuje około 10 s przy 57 FPS plus ładowanie. Mierzy odczyt, kontrolę plików, dekodowanie i pierwsze rysowanie. Porównuje cztery postacie z jednym wzorem ustawione przodem i w czterech różnych kierunkach. Na końcu porównuje prostokąty w Canvas 2D i WebGL 2. Próbę WebGL wykonuje tylko w tym teście na dodatkowym płótnie. Przy braku WebGL reszta testu działa dalej.
 - **Profil wszystkich aur** działa także na pustej mapie. Zastępuje podgląd pomiarem poza mapą. Dla każdej aury pomija ładowanie i 10 rozgrzewkowych klatek, a potem trzy razy mierzy te same 120 chwil animacji i rysowanie gotowych warstw. Raport pokazuje mediany z trzech przebiegów, zakres średnich i najgorszy pojedynczy czas generowania. Panel pokazuje pięć najdroższych wzorów według czasu nowej pary warstw z rysowaniem. Po 10 s bez zasobu test oznacza brak pomiaru dla danego wzoru i przechodzi do następnego. Osobna próba zlicza operacje Canvas i funkcje rysujące. Całość zajmuje około 93 s przy 57 FPS plus ładowanie.
 - **Spotkania i tłum** działa również na pustej mapie. Najpierw wykonuje 15 scen protokołu 1. Dla każdej liczby postaci (50, 100 i 200) sprawdza jedną współdzieloną aurę HD, 17 wzorów HD, 20 pikselowych, 37 mieszanych i 37 mieszanych przy różnych wysokościach postaci. Ta część obejmuje same aury bez postaci, obrysów i ramek. Potem na tym samym niewidocznym płótnie uruchamia cztery sceny z ramkami nicków i syntetycznym krokiem postaci dla obrysów pikselowych. Mierzy osobno pierwszą klatkę po przygotowaniu grafik i koszt podczas marszu. Przy dwóch graczach pierwsza klatka dotyczy dołączenia drugiej osoby do widocznej własnej aury. Łącznie około 72 s przy 57 FPS plus ładowanie. Dodatkowa praca testu może chwilowo spowolnić klienta.
 - **Test pamięci · 90 s** wykonuje trzy cykle. Przez 20 s przydziela lokalnie zmienne aury i ramki wszystkim widocznym postaciom. Co 3 s przesuwa zestaw wzorów. Potem na 10 s zostawia tylko własną aurę z ramką. Przy wyłączonej aurze wybiera na ten czas pierwszy wzór z katalogu. Śledzi zasoby co około 200 ms. Między cyklami korzysta ze zwykłego sprzątania silnika. Można chodzić i zmieniać mapę. Przy zmianie mapy silnik zwalnia zasoby poprzedniej sceny, więc raport zaznacza wynik orientacyjny. W pustej lokacji test dotyczy tylko zmian własnej aury.
-- **Kopiuj raport** zbiera ostatnie ukończone wyniki trzech prób z bieżącej karty. Nie zawiera danych postaci. Przejście do innego widoku, ukrycie karty, walka, rozłączenie i przerwa w rysowaniu dłuższa niż 5 s zatrzymują próbę. Powraca poprzednia konfiguracja. Po ukończeniu profilu w pełnym teście poprzednie raporty pamięci i tłumu znikają, żeby nie połączyć dwóch różnych sesji.
+- **Kopiuj raport** zbiera ostatnie ukończone wyniki czterech prób z bieżącej karty. Nie zawiera danych postaci. Przejście do innego widoku, ukrycie karty, walka, rozłączenie i przerwa w rysowaniu dłuższa niż 5 s zatrzymują próbę. Powraca poprzednia konfiguracja. Rozpoczęcie pełnego testu czyści widok poprzedniej serii. Zapisane wcześniej wyniki do porównań pozostają dostępne.
 
 Od wersji 0.14.0 pierwszy kompletny profil tworzy lokalny punkt odniesienia. Każdy kolejny porównuje wspólne wzory z poprzednim, również po odświeżeniu i aktualizacji. Pole `benchmark` w ustawieniach `aura-lab` przechowuje tylko wersję formatu i dodatku, identyfikatory wzorów oraz liczby dotyczące kosztu, buforów i operacji. Profil z błędem nie zastępuje pełnego. Od 0.15.0 dochodzi osobny zapis ostatniej kompletnej serii tłumu. Wzory i sceny z wyraźnym wzrostem czasu są oznaczone w raporcie. Profil z 0.14.0 pozwala porównać średnie. Pełne porównanie zakresów i tłumu wymaga dwóch przebiegów od 0.15.0. Cztery spotkania mają osobny punkt odniesienia od 0.16.0. Szczegóły i wyniki testów opisuje [porównanie z 0.14.0](docs/optymalizacja-015.md).
 
@@ -161,6 +164,8 @@ npm test
 python -m pip install playwright
 python -m playwright install chromium
 python tests/browser.py
+python tests/directions.py
+python tests/startup.py
 python tests/diagnostics.py
 python tests/memory.py
 python tests/bench.py
@@ -170,20 +175,20 @@ python tests/suite.py
 
 Skrypt budujący generuje `src/catalog.js`, rejestry `src/auras/hd.js` i `src/auras/pixel.js`, wymiary warstw w `src/auras/pixel-bounds.js` oraz moduły w `dist`. Nową aurę dodaj w pliku o nazwie zgodnej z jej unikatowym ID i wybierz wolny numer `order` w grupie. Dla HD rozmiary obrazów i segmentów ramek określa `src/engine/layout.js` zgodnie z tabelą powyżej. Po zmianie liczby aur zaktualizuj testy katalogu i oczekiwaną listę w teście przeglądarkowym.
 
-Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.15.0 obejmuje cztery klatki każdej aury na mapie, obie warstwy każdego wzoru oddzielnie przez 120 chwil animacji, ramki, złożone klatki pikselowe, koszty pojedynczych wzorów i symulację tłumu. Polecenia w Bashu wykorzystują osobny katalog wersji odniesienia.
+Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.16.0 obejmuje cztery klatki każdej aury na mapie, obie warstwy każdego wzoru oddzielnie przez 120 chwil animacji, ramki, złożone klatki pikselowe, koszty pojedynczych wzorów i symulację tłumu. Polecenia w Bashu wykorzystują osobny katalog wersji odniesienia.
 
 ```sh
-git worktree add --detach ../testaura-0150 b49a27fb2250d8ca87763b11e2e2b447cce17d2f
+git worktree add --detach ../testaura-0160 100a2ea8eb124b3979904858b5b78e44f6ed6297
 python -m pip install numpy pillow
-BASELINE=../testaura-0150 python tests/browser.py
-BASELINE=../testaura-0150 python tests/visual.py
-BASELINE=../testaura-0150 TRIALS=8 python tests/encounters.py
-BASELINE=../testaura-0150 python tests/pixel_frames.py
-BASELINE=../testaura-0150 python tests/memory.py
-BASELINE=../testaura-0150 TRIALS=7 python tests/profile.py
-BASELINE=../testaura-0150 TRIALS=4 FRAMES=120 CASES="mixed-200 sizes-200 pixel-17 hd-17 mixed-100 same-200" python tests/crowd.py
-BASELINE=../testaura-0150 PLAY=1 TRIALS=4 FRAMES=120 CASES="same-200 mixed-200" python tests/crowd.py
-BASELINE=../testaura-0150 TRIALS=6 FRAMES=180 CASES="pixel-17 hd-17 sizes-200" python tests/crowd.py
+BASELINE=../testaura-0160 python tests/browser.py
+BASELINE=../testaura-0160 python tests/visual.py
+BASELINE=../testaura-0160 TRIALS=8 python tests/encounters.py
+BASELINE=../testaura-0160 python tests/pixel_frames.py
+BASELINE=../testaura-0160 python tests/memory.py
+BASELINE=../testaura-0160 TRIALS=7 python tests/profile.py
+BASELINE=../testaura-0160 TRIALS=4 FRAMES=120 CASES="mixed-200 sizes-200 pixel-17 hd-17 mixed-100 same-200" python tests/crowd.py
+BASELINE=../testaura-0160 PLAY=1 TRIALS=4 FRAMES=120 CASES="same-200 mixed-200" python tests/crowd.py
+BASELINE=../testaura-0160 TRIALS=6 FRAMES=180 CASES="pixel-17 hd-17 sizes-200" python tests/crowd.py
 REAL=1 python tests/suite.py
 ```
 

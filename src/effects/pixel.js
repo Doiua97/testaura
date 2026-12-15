@@ -45,7 +45,7 @@ export function createBrush(g, p, front, geometry = createGeometry()) {
   function stroke(x, y, X, Y, s, n) {
     // Thick opaque axis runs can overlap. Translucent pixels retain all their original passes.
     const solid = s > 1 && Number.isInteger(s) && alpha >= 1 && colour?.length === 7 && colour[0] === '#';
-    if (placed || (s !== 1 && !solid) || n < 2) {
+    if (placed || (s !== 1 && !solid)) {
       for (let i = 0; i <= n; i++) g.fillRect(round(mix(x, X, i / n)), round(mix(y, Y, i / n)), s, s);
       return;
     }
@@ -89,6 +89,7 @@ export function createBrush(g, p, front, geometry = createGeometry()) {
       opaquePath(g, l, s);
       return;
     }
+    if (!placed && s === 1 && l.length >= 6) return thinPath(g, l);
     for (let i = 2; i < l.length; i += 2) {
       const x = l[i - 2],
         y = l[i - 1],
@@ -316,11 +317,12 @@ export function createBrush(g, p, front, geometry = createGeometry()) {
     g.translate(round(x), round(y));
     if (angle) g.rotate(angle);
     if (sx !== 1 || sy !== 1) g.scale(sx, sy);
-    placed++;
+    const distorted = angle || abs(sx) !== 1 || abs(sy) !== 1;
+    if (distorted) placed++;
     try {
       fn();
     } finally {
-      placed--;
+      if (distorted) placed--;
       colour = alpha = undefined;
       g.restore();
     }
@@ -484,4 +486,51 @@ function rasterArc(g, placed, unit, dots, x, y, r, ry, N, start, len, tilt, ct, 
     g.fillRect(left, top, w, h);
     dots?.push(left, top, w, h);
   }
+}
+// Keep two runs for adjacent translucent edges. A repeated pixel is a separate
+// pass even when it also occurs in the other run. Both use the same ink.
+function thinPath(g, l) {
+  let x1 = 0,
+    y1 = 0,
+    w1 = 0,
+    h1 = 0,
+    x2 = 0,
+    y2 = 0,
+    w2 = 0,
+    h2 = 0;
+  for (let j = 2; j < l.length; j += 2) {
+    const x = l[j - 2],
+      y = l[j - 1],
+      X = l[j],
+      Y = l[j + 1];
+    const n = max(1, Math.ceil(max(abs(X - x), abs(Y - y))));
+    for (let i = 0; i <= n; i++) {
+      const u = round(mix(x, X, i / n)),
+        v = round(mix(y, Y, i / n));
+      if (h1 === 1 && v === y1 && (u === x1 - 1 || u === x1 + w1)) {
+        x1 = min(x1, u);
+        w1++;
+      } else if (w1 === 1 && u === x1 && (v === y1 - 1 || v === y1 + h1)) {
+        y1 = min(y1, v);
+        h1++;
+      } else if (h2 === 1 && v === y2 && (u === x2 - 1 || u === x2 + w2)) {
+        x2 = min(x2, u);
+        w2++;
+      } else if (w2 === 1 && u === x2 && (v === y2 - 1 || v === y2 + h2)) {
+        y2 = min(y2, v);
+        h2++;
+      } else {
+        if (w2) g.fillRect(x2, y2, w2, h2);
+        x2 = x1;
+        y2 = y1;
+        w2 = w1;
+        h2 = h1;
+        x1 = u;
+        y1 = v;
+        w1 = h1 = 1;
+      }
+    }
+  }
+  if (w2) g.fillRect(x2, y2, w2, h2);
+  if (w1) g.fillRect(x1, y1, w1, h1);
 }

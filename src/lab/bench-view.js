@@ -1,3 +1,4 @@
+import { startupReport } from './startup.js';
 import { crowdDelta, crowdReport } from './crowd.js';
 import { traceFrames, differences } from './operations.js';
 import { mib, number } from './results.js';
@@ -87,6 +88,7 @@ function retention(rows) {
 export function benchReport(reports, version) {
   const lines = ['Aura Lab ' + version + ' • Canvas 2D'];
   const { profile, memory } = reports;
+  if (reports.startup) startupReport(lines, reports.startup);
   if (profile) {
     const ranked = ranking(profile);
     lines.push(
@@ -174,9 +176,15 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   const suite = button(
     'action primary',
     'Pełny test silnika',
-    'Profil, operacje, tłum, spotkania i pamięć w jednej serii',
+    'Ładowanie, WebGL 2, profil, operacje, tłum, spotkania i pamięć w jednej serii',
   );
   suite.id = 'bench-suite';
+  const startup = button(
+    'action',
+    'Start, obroty i WebGL 2',
+    'Ładowanie, obroty czterech postaci i próba łączenia WebGL 2 z Canvas 2D poza mapą',
+  );
+  startup.id = 'startup-test';
   const profile = button(
     'action',
     'Profil wszystkich aur (' + state.count + ')',
@@ -206,7 +214,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   manual.readOnly = true;
   manual.hidden = true;
   manual.setAttribute('aria-label', 'Raport silnika');
-  engine.append(help, suite, profile, crowd, memory, info, progress, stop, output, copy, manual);
+  engine.append(help, suite, startup, profile, crowd, memory, info, progress, stop, output, copy, manual);
   function run(kind) {
     manual.hidden = true;
     if (kind) bench.begin(kind);
@@ -215,6 +223,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
     layout();
   }
   suite.onclick = () => run('suite');
+  startup.onclick = () => run('startup');
   profile.onclick = () => run('profile');
   crowd.onclick = () => run('crowd');
   memory.onclick = () => run('memory');
@@ -232,7 +241,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
       layout();
     }
   };
-  let lastProfile, lastMemory, lastCrowd;
+  let lastStartup, lastProfile, lastMemory, lastCrowd;
   function row(name, value) {
     const item = el('div', 'metric');
     item.append(el('span', '', name), el('b', '', value));
@@ -240,21 +249,45 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   }
   return function refresh(d) {
     const { running, reason, reports } = state;
-    const has = !!(reports.profile || reports.memory || reports.crowd);
-    suite.disabled = profile.disabled = crowd.disabled = memory.disabled = !d.connected || d.fault;
-    suite.hidden = profile.hidden = crowd.hidden = memory.hidden = running;
+    const has = !!(reports.startup || reports.profile || reports.memory || reports.crowd);
+    suite.disabled =
+      startup.disabled =
+      profile.disabled =
+      crowd.disabled =
+      memory.disabled =
+        !d.connected || d.fault;
+    suite.hidden = startup.hidden = profile.hidden = crowd.hidden = memory.hidden = running;
     help.hidden = running || has;
     info.hidden = !running && !reason;
     info.textContent = running ? state.label : reason;
     progress.hidden = stop.hidden = !running;
     progress.value = state.progress;
     copy.hidden = output.hidden = running || !has;
-    if (lastProfile === reports.profile && lastMemory === reports.memory && lastCrowd === reports.crowd)
+    if (
+      lastStartup === reports.startup &&
+      lastProfile === reports.profile &&
+      lastMemory === reports.memory &&
+      lastCrowd === reports.crowd
+    )
       return;
+    lastStartup = reports.startup;
     lastCrowd = reports.crowd;
     lastProfile = reports.profile;
     lastMemory = reports.memory;
     output.replaceChildren();
+    if (lastStartup) {
+      for (const r of lastStartup.rows) row(r.warm ? 'Gotowy wzór' : r.title, r.error ?? ms(r.first));
+      for (const r of lastStartup.rotation) if (r.turn) row('Obroty · ' + r.title, ms(r.avg));
+      const h = lastStartup.hybrid;
+      if (h.message) output.append(el('div', 'note', h.message));
+      else {
+        row('Prostokąty · JS', '2D / hybryda');
+        for (const r of h.rows)
+          row(r.count + ' prost.', number(r.plain.avg, 3) + ' / ' + number(r.batch.avg, 3) + ' ms');
+        if (h.rows.some((r) => r.mismatch))
+          output.append(el('div', 'note', 'WebGL 2 dał inny obraz. Szczegóły w raporcie.'));
+      }
+    }
     if (lastProfile) {
       const rows = ranking(lastProfile);
       for (const [name, total] of summary(rows)) row(name + ' · nowa para', ms(total));

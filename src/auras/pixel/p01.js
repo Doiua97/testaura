@@ -9,6 +9,7 @@ export const preset = {
   above: 78,
   below: 11,
   kind: 'pixel',
+  mount: { ground: 24, profile: true },
   order: 0,
 };
 import { PI, sin, cos, pow, white, fract } from '../../effects/math.js';
@@ -16,13 +17,29 @@ const tail = Array.from({ length: 26 }, (_, j) => {
   const f = j / 25;
   return { f, width: 0.6 + 5.1 * pow(sin(f * PI), 0.9) };
 });
-export function draw({ t, front, C, H, D, b, scratch, path, poly, glow, star, dust, under, splash }) {
+export function draw({
+  t,
+  front,
+  profile,
+  C,
+  H,
+  D,
+  b,
+  scratch,
+  path,
+  poly,
+  glow,
+  star,
+  dust,
+  under,
+  splash,
+}) {
   if (front) {
     dust(23, H, 40, 67);
     splash(0, 0, fract((t - 0.97) / 4), H, 53);
     return;
   }
-  under(24);
+  under(preset.mount.ground);
   const outline = scratch(1, 104),
     core = scratch(2, 104),
     edge = scratch(3, 52),
@@ -37,12 +54,15 @@ export function draw({ t, front, C, H, D, b, scratch, path, poly, glow, star, du
     const a = i * (0.373 + 0.036 * b) + 0.064 * sin(3 * t + i),
       r = 43 + 4 * cos(i * 2 + t * 3) + 8 * b;
     const sway = 0.09 * sin(2 * t + i);
+    // In profile the roots sit on the back. Far tails rise higher, near ones
+    // sweep lower. Build the actual curves before outlining each ribbon.
+    const fan = profile ? 0.91 + i * 0.186 + 0.025 * sin(t * 3 + i) : a;
     for (let j = 0; j <= 25; j++) {
       const { f, width } = tail[j];
-      const u = a + 0.104 * sin(f * 6 + 2.7 * t + i) + sway * f,
+      const u = fan + 0.104 * sin(f * 6 + 2.7 * t + i) + sway * f,
         s = sin(u),
         c = cos(u),
-        x = s * r * f,
+        x = (profile ? 7 : 0) + s * r * f,
         y = -14 - c * r * f - 10 * f * f,
         sz = width * (1 + 0.11 * b);
       const k = j * 2;

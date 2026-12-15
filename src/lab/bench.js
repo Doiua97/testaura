@@ -1,3 +1,4 @@
+import { createStartup } from './startup.js';
 import { createCrowd, crowdReference } from './crowd.js';
 import { createProbe } from './probe.js';
 import { createTrace, traceFrames, consolidate, reference } from './operations.js';
@@ -20,6 +21,7 @@ export function createBench({
   version,
   previous,
   persist,
+  monitor,
 }) {
   const all = [...catalog.values()];
   const hd = all.filter((p) => p.kind === 'hd'),
@@ -31,6 +33,7 @@ export function createBench({
   }
   const state = { running: false, progress: 0, count: all.length, reason: '', reports: {} };
   let suite,
+    startup,
     crowd,
     trace,
     profileRow,
@@ -63,14 +66,23 @@ export function createBench({
     if (state.running) return;
     if (!continuation) {
       suite = kind === 'suite';
-      if (suite) kind = 'profile';
+      if (suite) {
+        kind = 'startup';
+        state.reports = {};
+      }
       reset();
     }
     if (kind === 'profile') probe = createProbe(doc, now);
     rows = [];
     started = last = now();
     Object.assign(state, { running: true, kind, reason: '', label: 'Przygotowanie…', progress: 0 });
-    if (kind === 'profile') {
+    if (kind === 'startup') {
+      try {
+        startup = createStartup(doc, now, catalog, runtime, monitor);
+      } catch {
+        cancel('Nie można wykonać próby spotkania.');
+      }
+    } else if (kind === 'profile') {
       waiting = null;
     } else if (kind === 'crowd') {
       try {
@@ -93,6 +105,8 @@ export function createBench({
     if (!state.running) return;
     state.running = false;
     state.reason = reason;
+    startup?.dispose();
+    startup = null;
     trace?.dispose();
     trace = profileRow = null;
     crowd?.dispose();
@@ -103,6 +117,15 @@ export function createBench({
   }
   function complete() {
     state.reports[state.kind] = rows;
+    if (state.kind === 'startup' && suite) {
+      startup.dispose();
+      startup = null;
+      // The profile clears its own surfaces and can reuse the decoded HD files.
+      state.running = false;
+      begin('profile', true);
+      state.progress = 0.02;
+      return;
+    }
     if (state.kind === 'profile') {
       state.reports.previous = previous;
       const next = reference(rows, version);
@@ -176,7 +199,8 @@ export function createBench({
           trace.sample(index - frames);
           index++;
         }
-        state.progress = ((rows.length + index / span) / all.length) * (suite ? 0.38 : 1);
+        state.progress =
+          (suite ? 0.02 : 0) + ((rows.length + index / span) / all.length) * (suite ? 0.36 : 1);
         if (index < span) return;
         rows.push({ ...profileRow, ops: trace.result() });
       } catch (error) {
@@ -267,15 +291,15 @@ export function createBench({
       nextProfile(t);
       return true;
     }
-    if (state.kind === 'crowd') {
+    if (state.kind === 'startup' || state.kind === 'crowd') {
       try {
-        const result = crowd.next(state, suite);
+        const result = (startup ?? crowd).next(state, suite);
         if (result) {
           rows = result;
           complete();
         }
       } catch (error) {
-        cancel('Test tłumu przerwany. ' + error.message);
+        cancel((startup ? 'Test spotkania przerwany. ' : 'Test tłumu przerwany. ') + error.message);
       }
       return true;
     }

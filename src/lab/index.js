@@ -57,9 +57,19 @@ export function start(host) {
   const menus = [];
   const names = clientNames({ win, doc, state, catalog, getEngine: () => engine });
   const lab = simulation(catalog, state);
+  let startupSample = null;
+  const clock = () => win.performance.now();
   const runtime = createEngine({
-    loadModule: host.loadModule,
-    loadPair: host.loadPair ?? githubTextures(host.read),
+    loadModule(kind) {
+      const sample = startupSample;
+      if (!sample) return host.loadModule(kind);
+      const start = clock();
+      return Promise.resolve(host.loadModule(kind)).then((mod) => {
+        sample.module = clock() - start;
+        return mod;
+      });
+    },
+    loadPair: host.loadPair ?? githubTextures(host.read, () => startupSample, clock),
     notify: () => panel?.setStatus(),
   });
   const comparison = createSeries({ now: () => win.performance.now(), catalog, settings: state, runtime });
@@ -75,7 +85,10 @@ export function start(host) {
       }
     },
     doc,
-    now: () => win.performance.now(),
+    now: clock,
+    monitor(sample) {
+      startupSample = sample;
+    },
     catalog,
     settings: state,
     runtime,
@@ -115,11 +128,13 @@ export function start(host) {
     if (bench.state.running)
       return {
         text:
-          bench.state.kind === 'profile'
-            ? 'Trwa profilowanie aur.'
-            : bench.state.kind === 'crowd'
-              ? 'Trwa test tłumu.'
-              : 'Trwa test pamięci.',
+          bench.state.kind === 'startup'
+            ? 'Trwa test startu, obrotów i WebGL 2.'
+            : bench.state.kind === 'profile'
+              ? 'Trwa profilowanie aur.'
+              : bench.state.kind === 'crowd'
+                ? 'Trwa test tłumu.'
+                : 'Trwa test pamięci.',
       };
     if (comparison.state.running) return { text: 'Trwa porównanie wydajności.' };
     if (!engine) return { text: 'Oczekiwanie na klienta NI…' };

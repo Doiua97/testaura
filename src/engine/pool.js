@@ -8,6 +8,7 @@ function layerBytes(item) {
     surfaceBytes(item.sky) +
     surfaceBytes(item.plain?.g.canvas);
   for (const layer of item.layers ?? []) total += surfaceBytes(layer.canvas ?? layer.g?.canvas);
+  for (const layer of item.poses ?? []) total += surfaceBytes(layer?.g.canvas);
   for (const part of item.parts ?? []) total += surfaceBytes(part.tile);
   return total;
 }
@@ -31,6 +32,27 @@ export function createPool(limit, reserve = Infinity) {
         size -= layerBytes(v.item);
         continue;
       }
+      if (v.item.p?.kind === 'pixel')
+        for (let i = v.item.p.mount ? 0 : 1; i < 2; i++) {
+          const layer = v.item.layers[i];
+          if (!layer.g) continue;
+          layer.idle ??= t;
+          if (t - layer.idle >= 2400) {
+            size -= surfaceBytes(layer.g.canvas);
+            v.item.layers[i] = {};
+          }
+        }
+      const poses = v.item.poses;
+      if (poses)
+        for (let i = 0; i < poses.length; i++) {
+          const layer = poses[i];
+          if (!layer) continue;
+          layer.idle ??= t;
+          if (t - layer.idle >= 2400) {
+            size -= surfaceBytes(layer.g.canvas);
+            poses[i] = null;
+          }
+        }
       const plain = v.item.plain;
       if (plain) {
         plain.idle ??= t;

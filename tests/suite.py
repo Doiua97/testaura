@@ -85,6 +85,8 @@ def check(browser, real):
             "undefined" not in report and "NaN" not in report and "Doiua" not in report
         )
         assert ("37 wspólnych wzorów" in report) == bool(run)
+        assert ("Pierwsze spotkanie •" in report) == (not run)
+        assert report.count("| obroty |") == (0 if run else 2)
         assert ("Tłum syntetyczny • 15/15" in report) == (not run)
         if not run:
             print(
