@@ -1,3 +1,4 @@
+import { referenceFrame, drawSurface } from './raster.js';
 import { PI, sin, glow, comet, star, pulse, ground, dust, surface, CELL, WIDTH } from '../effects/pieces.js';
 import { effects } from '../auras/hd.js';
 export function piecesRenderer(images, pool) {
@@ -97,8 +98,13 @@ export function piecesRenderer(images, pool) {
     const m = ctx.getTransform(),
       zoom = Math.hypot(m.a, m.b);
     if (!zoom) return;
-    const px = Math.max(40, Math.min(CELL, Math.round(WIDTH * zoom)));
-    const lift = frame ? Math.round((clearance(frame.scale, frame.height) * px) / (WIDTH * frame.scale)) : 0;
+    const ref = referenceFrame(frame);
+    const target = Math.max(40, Math.min(CELL, Math.round(WIDTH * zoom)));
+    const px =
+      ref === frame
+        ? target
+        : Math.max(40, Math.min(CELL, Math.round((WIDTH * zoom * ref.scale) / frame.scale)));
+    const lift = ref ? Math.round((clearance(ref.scale, ref.height) * px) / (WIDTH * ref.scale)) : 0;
     const active = pool.get([p.id, px, lift].join('/'), () => setup(p, px, lift));
     const layer = active.layers[Number(front)],
       tick = Math.floor(t * 30);
@@ -106,23 +112,23 @@ export function piecesRenderer(images, pool) {
       renderFrame(active, layer, tick / 30, front);
       layer.tick = tick;
     }
-    ctx.save();
-    ctx.scale(1 / zoom, 1 / zoom);
-    ctx.translate(Math.round(m.e) - m.e, Math.round(m.f) - m.f);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(layer.canvas, -active.x, -active.y);
-    ctx.restore();
+    drawSurface(ctx, m, zoom, active, layer.canvas, target);
   }
 
   // Three slices keep the wing, crystal, laurel, lion and rose finials the same size for long names.
   function drawName(ctx, frame, below) {
-    const { p, nick, x, y, t, height, scale } = frame;
+    const { p, x, y, height, scale } = frame;
     const m = ctx.getTransform();
     const top = y - Math.max(((p.y * WIDTH) / CELL) * scale + clearance(scale, height), height) - 15;
     const bottom = y + (((CELL - p.y) * WIDTH) / CELL) * scale + 11;
     const fitsBottom = m.d * (bottom + 14) + m.f <= ctx.canvas.height;
     const fitsTop = m.d * (top - 14) + m.f >= 0;
     const cy = Math.round((below && fitsBottom) || !fitsTop ? bottom : top);
+    if (frame.labels?.paint(ctx, frame, cy, m, paintLabel)) return;
+    paintLabel(ctx, frame, x, cy);
+  }
+  function paintLabel(ctx, frame, x, cy) {
+    const { p, nick, t } = frame;
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     ctx.font = 'bold 12px Arimo, Arial, sans-serif';

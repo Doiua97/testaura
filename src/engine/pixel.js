@@ -39,7 +39,7 @@ export function createRenderer() {
         g.fillRect(-43, -62, 86, 86);
       }
       effects[p.id](brush(g, p, t, front));
-      if (front) g.clearRect(-10 * head, -43 * head, 20 * head, 16 * head);
+      if (front && head) g.clearRect(-10 * head, -43 * head, 20 * head, 16 * head);
     } finally {
       g.restore();
     }
@@ -111,24 +111,36 @@ export function createRenderer() {
   }
   function paint(ctx, p, t, front, frame) {
     const active = pool.get(p.id, () => setup(p));
-    const layer = active.layers[Number(front)],
-      tick = fl(t * 30);
+    const tick = fl(t * 30);
     const head = front ? frame.height / (48 * frame.scale) : 0;
-    if (layer.tick !== tick || layer.head !== head) {
-      render(layer, p, tick / 30, front, head);
-      layer.head = head;
+    // Very tall or short actors may need different cutouts in the same frame.
+    // Keep an unmasked front for them instead of rebuilding it per actor.
+    const clip = front && !frame.self && frame.group && Math.abs(head - frame.group.head) > 1e-8;
+    const mask = clip ? 0 : head;
+    const layer = clip
+      ? (active.plain ??= { g: buffer(X * 2, Y + 68), tick: -1 })
+      : active.layers[Number(front)];
+    if (layer.tick !== tick || Math.abs(layer.head - mask) > 1e-8) {
+      render(layer, p, tick / 30, front, mask);
+      layer.head = mask;
       layer.tick = tick;
     }
     ctx.save();
     try {
       ctx.imageSmoothingEnabled = false;
       const scale = frame.scale;
+      if (clip) {
+        const path = new Path2D();
+        path.rect(-X, -Y, X * 2, Y + 68);
+        path.rect(-10 * head, -43 * head, 20 * head, 16 * head);
+        ctx.clip(path, 'evenodd');
+      }
       ctx.drawImage(layer.g.canvas, -X, -Y);
       if (!front) {
         const sprite = spriteOutline(frame.hero, p);
         if (sprite) {
           ctx.scale(1 / scale, 1 / scale);
-          ctx.globalAlpha = 0.6 + 0.32 * pulse(t * 3);
+          ctx.globalAlpha *= 0.6 + 0.32 * pulse(t * 3);
           ctx.drawImage(sprite.g.canvas, -round(sprite.w / 2) - 2, -sprite.h);
         }
       }
@@ -137,7 +149,7 @@ export function createRenderer() {
     }
   }
   function drawName(g, frame, below) {
-    const { x, y, height, p, scale, nick, t } = frame;
+    const { x, y, height, p, scale } = frame;
     const m = g.getTransform();
     const top = y - max(height, p.above * scale) - 15,
       bottom = y + p.below * scale + 16;
@@ -145,6 +157,11 @@ export function createRenderer() {
     const preferred = below ? bottom : top;
     const alternate = below ? top : bottom;
     const cy = round(fits(preferred) || !fits(alternate) ? preferred : alternate);
+    if (frame.labels?.paint(g, frame, cy, m, paintLabel)) return;
+    paintLabel(g, frame, x, cy);
+  }
+  function paintLabel(g, frame, x, cy) {
+    const { p, nick, t } = frame;
     g.font = 'bold 12px Arimo, Arial, sans-serif';
     g.textBaseline = 'middle';
     g.textAlign = 'center';

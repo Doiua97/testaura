@@ -1,3 +1,6 @@
+import { createLabels } from '../engine/labels.js';
+import { createCadence } from '../engine/cadence.js';
+
 function visible(e, h) {
   return (
     !!h?.imgLoaded &&
@@ -7,12 +10,16 @@ function visible(e, h) {
     !e.rajCharacterImageChangerManager?.checkHideObject?.(h)
   );
 }
-function position(h) {
+
+function position(h, f) {
   let w = h.fw,
     height = h.fh,
     x = h.getCharacterLeft?.(),
     y = h.getCharacterTop?.();
-  if (![x, y, w, height].every(Number.isFinite) && typeof h.drawIcon === 'function') {
+  if (
+    (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(w) || !Number.isFinite(height)) &&
+    typeof h.drawIcon === 'function'
+  ) {
     let best = 0;
     h.drawIcon(
       {
@@ -35,156 +42,240 @@ function position(h) {
       true,
     );
   }
-  const order = h.getOrder?.(),
-    rx = h.rx,
-    ry = h.ry;
-  if (![x, y, w, height, order, rx, ry].every(Number.isFinite) || w <= 0 || height <= 0) return null;
-  return { x: Math.round(x + w / 2), y: Math.round(y + height - 2), height, order, rx, ry };
+  if (!(w > 0 && height > 0)) return false;
+  f.x = Math.round(x + w / 2);
+  f.y = Math.round(y + height - 2);
+  f.height = height;
+  f.order = h.getOrder?.();
+  f.rx = h.rx;
+  f.ry = h.ry;
+  return (
+    Number.isFinite(f.x) &&
+    Number.isFinite(f.y) &&
+    Number.isFinite(f.order) &&
+    Number.isFinite(f.rx) &&
+    Number.isFinite(f.ry)
+  );
 }
-function isOther(e, h) {
+
+function isOther(e, h, actors) {
   const id = h?.d?.id ?? h?.getId?.();
   if (!id || !e.others) return false;
   if (typeof e.others.getById === 'function') return e.others.getById(id) === h;
-  const actors = e.others.getAll?.();
   return actors?.[id] === h || actors?.get?.(id) === h || (Array.isArray(actors) && actors.includes(h));
 }
 
-// The host supplies the selection policy. Only actors present in the native render list qualify.
-export function createMapAdapter({ runtime, now, resolve, settings, onError }) {
-  let slots = [],
-    mapKey = null,
-    metrics = { fps: 0, ms: 0, visible: 0, drawn: 0 },
+export function createMapAdapter({
+  runtime,
+  now,
+  resolve,
+  settings,
+  onError,
+  getCanvas = () => null,
+  maxOthers = () => Infinity,
+}) {
+  let mapKey = null,
     elapsed = 0,
     frames = 0,
-    since = 0;
-  const broken = new Set();
-  function timeJob(job) {
-    const before = now();
-    try {
-      return job();
-    } finally {
-      elapsed += now() - before;
-    }
-  }
+    since = null;
+  const slots = [],
+    wanted = [],
+    seen = new Set(),
+    broken = new Set(),
+    anchor = {};
+  const cadence = createCadence(),
+    labels = createLabels();
+  let cacheNames = false;
+  const metrics = { labelBytes: 0, fps: 0, ms: 0, visible: 0, drawn: 0, groups: 0, level: 0, skipped: 0 };
   function slot() {
-    const item = { frame: null };
+    const f = { hero: null };
     const layer = (kind) => ({
       getOrder() {
         return this.order;
       },
       draw(g) {
-        const f = item.frame;
-        if (!f || broken.has(f.p.id)) return;
-        const r = runtime.renderer(f.p);
-        if (!r) return;
-        timeJob(() => {
-          g.save();
-          try {
-            if (kind === 'name') r.drawName(g, f, settings.below);
-            else {
-              g.translate(f.x, f.y);
-              g.scale(f.scale, f.scale);
-              r.paint(g, f.p, f.t, kind === 'front', f);
-            }
-          } catch (error) {
-            broken.add(f.p.id);
-            onError(error, f.p);
-          } finally {
-            g.restore();
+        if (!f.hero || broken.has(f.p.id)) return;
+        const before = now();
+        g.save();
+        try {
+          if (kind === 'name') f.renderer.drawName(g, f, settings.below);
+          else {
+            g.translate(f.x, f.y);
+            g.scale(f.scale, f.scale);
+            if (f.opacity < 1) g.globalAlpha *= f.opacity;
+            f.renderer.paint(g, f.p, f.t, kind === 'front', f);
           }
-        });
+        } catch (error) {
+          broken.add(f.p.id);
+          onError(error, f.p);
+        } finally {
+          g.restore();
+          elapsed += now() - before;
+        }
       },
     });
-    Object.assign(item, { back: layer('back'), front: layer('front'), name: layer('name') });
-    return item;
+    return { f, back: layer('back'), front: layer('front'), name: layer('name') };
   }
   function clear() {
-    for (const item of slots) item.frame = null;
-    metrics.visible = metrics.drawn = 0;
+    for (let i = 0; i < metrics.drawn; i++) slots[i].f.hero = null;
+    metrics.visible = metrics.drawn = metrics.groups = metrics.skipped = 0;
+    seen.clear();
+    wanted.length = 0;
+    cadence.begin();
+  }
+  function resetClock() {
+    frames = elapsed = metrics.fps = metrics.ms = metrics.level = 0;
+    since = null;
+    cadence.reset();
+    labels.clear();
+    metrics.labelBytes = 0;
+    cacheNames = false;
   }
   function reset(keep) {
     clear();
-    slots = [];
+    resetClock();
+    slots.length = 0;
     broken.clear();
     runtime.reset(keep);
     mapKey = null;
-    frames = elapsed = since = metrics.fps = metrics.ms = 0;
   }
-  function draw(e) {
+  function pause() {
+    clear();
+    resetClock();
+    runtime.request([]);
+  }
+
+  function draw(e, tm) {
     clear();
     const current = resolve(e.hero, true);
     const key = e.map?.d?.id ?? e.map;
     if (mapKey !== null && key !== mapKey) reset(current);
     mapKey = key;
-    const tm = now();
-    if (!since) since = tm;
-    if (tm - since >= 750) {
+    if (current) wanted.push(current);
+    if (!e.map?.getDrawable?.() || e.battle?.getShow?.()) {
+      runtime.request(wanted);
+      if (since !== null) resetClock();
+      return;
+    }
+    if (since === null || tm < since || tm - since > 2500) {
+      resetClock();
+      since = tm;
+    }
+    if (tm - since >= 800) {
+      labels.prune();
       metrics.fps = Math.round((frames * 1000) / (tm - since));
       metrics.ms = elapsed / Math.max(1, frames);
+      cadence.feedback(metrics.fps, metrics.ms);
       since = tm;
       frames = elapsed = 0;
     }
     frames++;
-    const wanted = current ? [current] : [];
-    if (!e.map?.getDrawable?.() || e.battle?.getShow?.()) {
+    const limit = maxOthers();
+    if (!current && !limit) {
       runtime.request(wanted);
+      labels.clear();
+      metrics.labelBytes = 0;
       return;
     }
-    const list = e.renderer.getList();
-    const listLength = list.length;
-    const consider = (h, p) => {
-      if (!p || broken.has(p.id) || !visible(e, h)) return false;
-      const pos = position(h);
-      if (!pos) return false;
-      if (h !== e.hero) wanted.push(p);
+    const list = e.renderer.getList(),
+      length = list.length;
+    const hasHero = e.hero && list.includes(e.hero) && position(e.hero, anchor);
+    const canvas = getCanvas();
+    const zoom = e.zoomManager?.getActualZoom?.() || 1;
+    const width = canvas?.width / zoom || Infinity,
+      height = canvas?.height / zoom || Infinity;
+    const withNames = settings.nick && settings.mapNick;
+    const consider = (h, self) => {
+      if (!visible(e, h)) return false;
+      const item = slots[metrics.drawn] ?? (slots[metrics.drawn] = slot()),
+        f = item.f;
+      if (self) Object.assign(f, anchor);
+      else if (!position(h, f)) return false;
+      f.scale = (Math.max(0.8, Math.min(1.5, f.height / 48)) * settings.scale) / 100;
+      // Retain partially visible rings, ornaments and wide nameplates at the edges.
+      const pad = Math.max(136, Math.ceil(126 * f.scale) + 20);
+      if (
+        f.x + pad < 0 ||
+        f.x - pad > width ||
+        f.y + pad < 0 ||
+        f.y - Math.max(pad, f.height + 60) > height
+      ) {
+        metrics.skipped++;
+        return false;
+      }
+      const p = self ? current : resolve(h, false);
+      if (!p || broken.has(p.id)) return false;
+      const distance = hasHero ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
+      f.self = self;
+      f.group = cadence.add(p, distance, self, f);
       metrics.visible++;
       if (!runtime.ready(p)) return true;
-      const i = metrics.drawn++,
-        item = slots[i] ?? (slots[i] = slot());
-      const nick = String(h.getNick?.() || h.d?.nick || '');
-      item.frame = {
-        ...pos,
-        hero: h,
-        p,
-        t: tm / 1000,
-        scale: (Math.max(0.8, Math.min(1.5, pos.height / 48)) * settings.scale) / 100,
-        nick,
-      };
-      for (const l of [item.back, item.front, item.name]) {
-        l.rx = pos.rx;
-        l.ry = pos.ry;
-      }
-      item.back.order = pos.order - 0.01;
-      item.front.order = pos.order + 0.01;
-      item.name.order =
-        e.nightController?.getNightOpacity?.() === 1
-          ? (e.renderer.getFullBlackNightDataDrawerWithoutSort?.() ?? 20001)
-          : (e.renderer.getHighestOrderWithoutSort?.() ?? 20007);
-      e.renderer.add(item.back, item.front);
-      if (settings.nick && settings.mapNick && nick) e.renderer.add(item.name);
+      f.p = p;
+      f.renderer = runtime.renderer(p);
+      f.hero = h;
+      f.opacity = !self && selfDrawn && distance < 1.25 ? 0.48 + (0.52 * distance) / 1.25 : 1;
+      f.nick = withNames ? String(h.getNick?.() || h.d?.nick || '') : '';
+      metrics.drawn++;
       return true;
     };
-    if (e.hero && list.includes(e.hero)) consider(e.hero, current);
-    if (settings.others > 0) {
+    let selfDrawn = false;
+    if (current && hasHero) {
+      consider(e.hero, true);
+      selfDrawn = metrics.drawn > 0;
+    }
+    if (limit > 0 && e.others) {
+      const actors = typeof e.others.getById === 'function' ? null : e.others.getAll?.();
       let count = 0;
-      const seen = new Set();
-      for (let index = 0; index < listLength && count < settings.others; index++) {
-        const h = list[index];
+      for (let i = 0; i < length && count < limit; i++) {
+        const h = list[i];
         if (h === e.hero || seen.has(h)) continue;
         try {
-          if (!isOther(e, h)) continue;
+          if (!isOther(e, h, actors)) continue;
           seen.add(h);
-          if (consider(h, resolve(h, false))) count++;
+          if (consider(h, false)) count++;
         } catch {
           continue;
         }
       }
     }
+    metrics.groups = cadence.active.length;
+    metrics.level = cadence.schedule(tm, metrics.visible);
+    for (const group of cadence.active) if (group.p !== current) wanted.push(group.p);
     runtime.request(wanted);
+    cacheNames = withNames && metrics.drawn >= (cacheNames ? 12 : 16);
+    if (!cacheNames && labels.size()) labels.clear();
+    metrics.labelBytes = labels.size();
+    const order = withNames
+      ? e.nightController?.getNightOpacity?.() === 1
+        ? (e.renderer.getFullBlackNightDataDrawerWithoutSort?.() ?? 20001)
+        : (e.renderer.getHighestOrderWithoutSort?.() ?? 20007)
+      : 0;
+    for (let i = 0; i < metrics.drawn; i++) {
+      const { f, back, front, name } = slots[i];
+      f.t = f.group.time;
+      f.labels = cacheNames && f.hero !== e.hero ? labels : null;
+      f.labelFrame = Math.floor(tm * 0.06);
+      back.rx = front.rx = name.rx = f.rx;
+      back.ry = front.ry = name.ry = f.ry;
+      back.order = f.order - 0.01;
+      front.order = f.order + 0.01;
+      name.order = order;
+      e.renderer.add(back, front);
+      if (f.nick && f.hero !== e.hero) e.renderer.add(name);
+    }
+    if (selfDrawn && slots[0].f.nick) e.renderer.add(slots[0].name);
   }
   return {
-    draw: (e) => timeJob(() => draw(e)),
+    draw(e) {
+      const start = now();
+      try {
+        draw(e, start);
+      } finally {
+        elapsed += now() - start;
+      }
+    },
     clear,
+    pause,
     reset,
     metrics,
     retry() {

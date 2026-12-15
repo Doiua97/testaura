@@ -14,8 +14,8 @@ export function tabs({ panel, el, button, head, fields, foot, state, layout, shu
   const range = el('input');
   range.type = 'range';
   range.min = '1';
-  range.max = '32';
-  range.value = '8';
+  range.max = '201';
+  range.value = range.max;
   range.id = 'limit';
   const count = el('label');
   count.htmlFor = range.id;
@@ -35,10 +35,12 @@ export function tabs({ panel, el, button, head, fields, foot, state, layout, shu
   }
   const random = button('action', 'Losuj ponownie', 'Zmień lokalne przypisania');
   const update = () => {
-    state.others = check.checked ? Number(range.value) : 0;
+    const all = range.value === range.max;
+    state.others = check.checked ? (all ? Infinity : Number(range.value)) : 0;
     state.mode = mode.value;
     controls.disabled = !check.checked;
-    count.textContent = 'Limit innych graczy: ' + range.value;
+    count.textContent = all ? 'Wszyscy widoczni gracze' : 'Limit innych graczy: ' + range.value;
+    range.setAttribute('aria-valuetext', count.textContent);
     random.disabled = state.mode === 'same';
   };
   const apply = () => {
@@ -69,6 +71,10 @@ export function tabs({ panel, el, button, head, fields, foot, state, layout, shu
     buffers: 'Zestawy buforów',
     loading: 'Wczytywane',
     errors: 'Błędy zasobów',
+    groups: 'Różne aury',
+    level: 'Tempo innych aur',
+    skipped: 'Poza ekranem',
+    labelBytes: 'Pamięć ramek',
   })) {
     const row = el('div', 'metric'),
       value = el('b', '', '—');
@@ -80,7 +86,7 @@ export function tabs({ panel, el, button, head, fields, foot, state, layout, shu
     el(
       'div',
       'note',
-      'Czas CPU obejmuje obsługę rysowania w JS. Rozmiar HD to szacunek samych tekstur po dekodowaniu.',
+      'Czas JS bez kosztu GPU. Tempo własnej aury pozostaje pełne. Rozmiar HD dotyczy tekstur po dekodowaniu.',
     ),
   );
   function refresh() {
@@ -88,8 +94,10 @@ export function tabs({ panel, el, button, head, fields, foot, state, layout, shu
     const data = stats();
     const values = {
       ...data,
+      level: ['Pełne', 'Zrównoważone', 'Oszczędne'][data.level],
       ms: data.ms.toFixed(2) + ' ms',
       drawn: data.drawn + ' / ' + data.visible,
+      labelBytes: (data.labelBytes / 1048576).toFixed(2) + ' MiB',
       decoded: (data.decoded / 1048576).toFixed(2) + ' MiB',
     };
     for (const [key, field] of Object.entries(fieldsByKey)) field.textContent = String(values[key]);

@@ -136,3 +136,23 @@ test('simulation is opt-in and assignment is stable for an actor ID', () => {
   state.mode = 'same';
   assert.equal(sim.resolve(actor, false).id, 'p01');
 });
+
+test('repeating one ID cancels the other pending selection even when the list length is unchanged', async () => {
+  const signals = [];
+  const engine = createEngine({
+    loadModule: async () => fakeModule,
+    loadPair: async (p, signal) => {
+      signals.push(signal);
+      await tick();
+      return pair;
+    },
+  });
+  engine.request([hd[0], hd[1]]);
+  await tick();
+  engine.request([hd[0], hd[0]]);
+  assert.equal(signals[0].aborted, false);
+  assert.equal(signals[1].aborted, true);
+  await tick();
+  assert.equal(engine.stats().textures, 1);
+  engine.dispose();
+});

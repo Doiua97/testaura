@@ -30,8 +30,11 @@ export function brush(g, p, t, front) {
       ya = min(ya, points[i]);
       yb = max(yb, points[i]);
     }
+    const xx = [];
+    g.globalAlpha = sat(a);
+    g.fillStyle = col;
     for (let y = Math.ceil(ya); y <= yb; y++) {
-      let xx = [];
+      xx.length = 0;
       for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
         const x1 = points[j],
           x2 = points[i],
@@ -39,29 +42,41 @@ export function brush(g, p, t, front) {
           y2 = points[i + 1];
         if (y1 > y != y2 > y) xx.push(mix(x1, x2, (y - y1) / (y2 - y1)));
       }
-      xx.sort((a, b) => a - b);
-      for (let n = 0; n < xx.length; n += 2) rect(xx[n], y, round(xx[n + 1]) - round(xx[n]) + 1, 1, col, a);
+      if (xx.length > 2) xx.sort((a, b) => a - b);
+      else if (xx[0] > xx[1]) {
+        const first = xx[0];
+        xx[0] = xx[1];
+        xx[1] = first;
+      }
+      for (let n = 0; n < xx.length; n += 2)
+        g.fillRect(round(xx[n]), y, round(xx[n + 1]) - round(xx[n]) + 1, 1);
     }
   }
   function orb(x, y, r, col = H, a = 1, ry = r) {
     if (a <= 0 || r <= 0 || ry <= 0) return;
+    g.globalAlpha = sat(a);
+    g.fillStyle = col;
     ry = max(1, round(ry));
     for (let j = -ry; j <= ry; j++) {
       const b = round(r * sqrt(max(0, 1 - (j * j) / (ry * ry))));
-      rect(round(x) - b, y + j, 2 * b + 1, 1, col, a);
+      g.fillRect(round(x) - b, round(y + j), 2 * b + 1, 1);
     }
   }
   function ring(x, y, r, ry, col = C, a = 1, start = 0, len = TAU, tilt = 0) {
     if (a <= 0 || r <= 0) return;
     const N = Math.ceil(max(r, ry) * abs(len) * 1.25);
+    const ct = cos(tilt),
+      st = sin(tilt);
+    g.globalAlpha = sat(a);
+    g.fillStyle = col;
     let xx, yy;
     for (let j = 0; j <= N; j++) {
       let v = start + (len * j) / N,
         u = cos(v) * r,
         k = sin(v) * ry,
-        X = round(x + cos(tilt) * u - sin(tilt) * k),
-        Y = round(y + sin(tilt) * u + cos(tilt) * k);
-      if (X !== xx || Y !== yy) pt(X, Y, col, a);
+        X = round(x + ct * u - st * k),
+        Y = round(y + st * u + ct * k);
+      if (X !== xx || Y !== yy) g.fillRect(X, Y, 1, 1);
       xx = X;
       yy = Y;
     }

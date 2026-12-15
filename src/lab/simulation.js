@@ -1,5 +1,6 @@
 export function simulation(catalog, state) {
   let seed = 1;
+  const assignments = new WeakMap();
   const all = [...catalog.values()];
   const groups = {
     mixed: all,
@@ -10,10 +11,16 @@ export function simulation(catalog, state) {
     if (self || state.mode === 'same') return catalog.get(state.id);
     if (!state.others) return;
     const choices = groups[state.mode] || all;
-    const id = String(actor.d?.id ?? actor.getId?.() ?? '');
+    const key = actor.d?.id ?? actor.getId?.();
+    const previous = assignments.get(actor);
+    if (previous && previous.key === key && previous.seed === seed && previous.choices === choices)
+      return previous.p;
+    const id = String(key ?? '');
     let hash = seed;
     for (const char of id) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-    return choices[(hash >>> 0) % choices.length];
+    const p = choices[(hash >>> 0) % choices.length];
+    assignments.set(actor, { key, choices, seed, p });
+    return p;
   }
   return {
     resolve,

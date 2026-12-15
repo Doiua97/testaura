@@ -163,8 +163,8 @@ window.showOthers = (n) => {
     ...hero,
     d: { id: i + 25, nick: 'Tester' + i },
     getNick: () => 'Tester' + i,
-    getCharacterLeft: () => 50 + 80 * i,
-    getCharacterTop: () => 280,
+    getCharacterLeft: () => 35 + 48 * (i % 9),
+    getCharacterTop: () => 235 + 45 * (Math.floor(i / 9) % 5),
   }));
   Engine.others = { getById: (id) => extras.find((p) => p.d.id === id) };
 };

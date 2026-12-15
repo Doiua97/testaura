@@ -66,7 +66,14 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
   }
   function request(presets) {
     if (closed) return;
-    if (presets.length === 1 && wanted.size === 1 && wanted.has(presets[0]?.id)) return;
+    if (presets.length === wanted.size) {
+      let i = 0;
+      for (const p of wanted.values()) {
+        if (p !== presets[i]) break;
+        i++;
+      }
+      if (i === presets.length) return;
+    }
     const next = new Map(presets.filter(Boolean).map((p) => [p.id, p]));
     if (next.size === wanted.size && [...next.keys()].every((id) => wanted.has(id))) return;
     wanted = next;

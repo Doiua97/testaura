@@ -1,0 +1,90 @@
+// Periods in 1/60 s. A reused effect follows its closest wearer.
+const periods = [
+  [2, 3, 4], // 30, 20, 15
+  [3, 4, 6], // 20, 15, 10
+  [4, 6, 8], // 15, 10, 7.5
+];
+
+export function createCadence() {
+  const groups = new Map();
+  const active = [];
+  let serial = 0,
+    pressure = 0,
+    recovery = 0,
+    dense = false;
+  function reset() {
+    groups.clear();
+    active.length = 0;
+    pressure = recovery = serial = 0;
+    dense = false;
+  }
+  function feedback(fps, ms) {
+    if (fps < 48 || ms > 6) {
+      pressure = Math.min(2, pressure + 1);
+      recovery = 0;
+    } else if (fps >= 55 && ms < 4) {
+      if (++recovery >= 3) {
+        pressure = Math.max(0, pressure - 1);
+        recovery = 0;
+      }
+    } else recovery = 0;
+  }
+  function begin() {
+    for (const group of active) {
+      group.closest = Infinity;
+      group.reference = null;
+    }
+    active.length = 0;
+  }
+  function add(p, distance, self, frame) {
+    let group = groups.get(p.id);
+    if (!group) {
+      group = { p, phase: serial++, closest: Infinity, band: 1, time: 0, period: 2 };
+      groups.set(p.id, group);
+    }
+    if (group.closest === Infinity) {
+      group.reference = null;
+      active.push(group);
+    }
+    if (frame) {
+      // A shared HD surface must clear the tallest head after scaling. Prefer
+      // the hero at equal clearance. The hero always keeps its own native size.
+      const head = frame.height / (48 * frame.scale);
+      const ref = group.reference;
+      if (
+        !ref ||
+        (p.kind === 'pixel' ? self : head > group.head + 1e-8) ||
+        (Math.abs(head - group.head) < 1e-8 && (self || (!ref.self && frame.scale > ref.scale)))
+      ) {
+        group.reference = frame;
+        group.head = head;
+      }
+    }
+    group.closest = Math.min(group.closest, self ? -1 : distance);
+    return group;
+  }
+  function schedule(ms, count) {
+    if (!dense && (active.length >= 12 || count >= 40)) dense = true;
+    if (dense && active.length <= 8 && count <= 28) dense = false;
+    const level = Math.max(pressure, dense ? 1 : 0);
+    const frame = Math.floor(ms * 0.06);
+    for (const group of active) {
+      const d = group.closest;
+      // Retain a previous band for half a tile to avoid alternating cadences at a boundary.
+      if (d <= 3) group.band = 0;
+      else if (d > 6.5 || (d > 6 && group.band === 2)) group.band = 2;
+      else if (d > 3.5 || group.band !== 0) group.band = 1;
+      const period = d < 0 || (!level && active.length <= 4) ? 2 : periods[level][group.band];
+      group.period = period;
+      if (d < 0) {
+        group.time = ms / 1000;
+      } else {
+        const tick = Math.max(0, frame - ((frame + group.phase) % period));
+        // Keep both layers on the same instant even when a group changes speed.
+        group.time = Math.max(group.time, (tick + 0.001) / 60);
+      }
+    }
+    return level;
+  }
+  return { begin, add, schedule, active, feedback, reset };
+}

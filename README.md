@@ -1,14 +1,33 @@
-# Aura Lab 0.6.0 — Margonem NI
+# Aura Lab 0.7.0 — Margonem NI
 
 Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od panelu Doiua Addons i Cloudflare.
 
 ## Instalacja i ustawienia
 
+**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.7.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
+
 1. [Zaktualizuj Aura Lab w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). Wybierz aktualizację istniejącego skryptu. Przy przejściu z 0.5.0 Tampermonkey może poprosić o dostęp do `raw.githubusercontent.com`.
 2. Odśwież grę i otwórz **✦ Aury**. Dodatek odczytuje poprzedni wybór, skalę, ustawienia nicku i pozycję panelu z klucza `aura-lab`. Przycisk i nagłówek okna można przeciągać. Menu Tampermonkey pozwala przywrócić przycisk.
 3. W **Aurach** wybierz efekt z grupy HD lub pikselowej, ustaw wielkość od 65 do 145% i położenie ramki. Opcja **Brak aury** wyłącza efekt własnej postaci.
-4. W **Symulacji** możesz przypisać aury maksymalnie 32 innym graczom z listy rysowania klienta. Dostępne są aury losowe, tylko HD, tylko pikselowe lub takie jak Twoja. Przypisania są lokalne i nie opisują ustawień tych osób. Po odświeżeniu symulacja jest wyłączona.
-5. **Diagnostyka** pokazuje częstotliwość klatek klienta, czas obsługi aur w JavaScript, liczbę rysowanych postaci, bufory, ładowanie i błędy. Wartość w MiB szacuje rozmiar zdekodowanych tekstur HD. Pomija dodatkowe bufory przeglądarki i GPU.
+4. Włącz **Symulację**, aby podejrzeć aury innych graczy. Prawy koniec suwaka oznacza **Wszyscy widoczni gracze**. Pozostałe pozycje pozwalają ręcznie wybrać limit od 1 do 200 innych graczy. Dostępne są aury losowe, tylko HD, tylko pikselowe lub takie jak Twoja. Przypisania są lokalne i nie opisują ustawień tych osób. Po odświeżeniu symulacja jest wyłączona.
+5. **Diagnostyka** pokazuje częstotliwość klatek klienta, czas obsługi aur w JavaScript, liczbę rysowanych postaci, bufory, ładowanie i błędy. Panel pokazuje osobno szacowany rozmiar zdekodowanych tekstur HD oraz pamięć ramek nicków. Pomija dodatkowe bufory przeglądarki i GPU.
+
+## Jak działa optymalizacja Canvas 2D
+
+- Twoja aura zachowuje pełną szczegółowość i dotychczasowe tempo do 30 aktualizacji na sekundę. Twój nick na mapie trafia na koniec kolejki naszych ramek. Gdy ktoś stoi bezpośrednio na Tobie, jego efekt płynnie traci część intensywności.
+- Dla jednego wzoru obowiązuje wspólny czas animacji. Wybiera go najbliższa postać z daną aurą. Własny wzór ma zawsze pierwszy priorytet. Zgodne warstwy są używane ponownie. Przy różnicach wzrostu silnik skaluje wspólny obraz HD, a własna postać zachowuje natywny rozmiar bufora.
+- Pozycje postaci zmieniają się w każdej klatce gry. Efekty odświeżają się w różnych chwilach, więc kilka ciężkich animacji rzadziej obciąża tę samą klatkę. Przy krawędzi okna silnik zachowuje margines na częściowo widoczne ozdoby.
+- Silnik sprawdza tempo klienta i czas JS mniej więcej co 0,8 s. Przy spadku poniżej 48 klatek/s lub po przekroczeniu 6 ms na obsługę aur zmniejsza częstotliwość o jeden poziom. Po trzech dobrych pomiarach (od 55 klatek/s i poniżej 4 ms) stopniowo ją przywraca. Ukrycie karty wstrzymuje rysowanie i anuluje zbędne pobrania.
+
+| Tempo innych aur | Do 3 kratek | Do 6 kratek | Dalej |
+|---|---:|---:|---:|
+| Pełne | 30 | 20 | 15 |
+| Zrównoważone | 20 | 15 | 10 |
+| Oszczędne | 15 | 10 | 7,5 |
+
+Wartości oznaczają docelową liczbę aktualizacji na sekundę. Przy maksymalnie czterech wzorach i pełnym tempie wszystkie dostają 30. Od 12 różnych wzorów lub 40 wybranych postaci silnik korzysta z tempa zrównoważonego lub oszczędnego. Niewielki margines przy progach ogranicza przełączanie trybu podczas chodzenia.
+
+Przy co najmniej 16 postaciach pamięć podręczna ramek pozwala odświeżać ozdobę i tekst innych graczy do 10 razy na sekundę. Limit 6 MiB lub 256 wpisów dotyczy tylko tej pamięci. Pozostałe nicki silnik rysuje bezpośrednio. Własny nick zachowuje pełne tempo.
 
 ## Jak ładowane są pliki
 
@@ -55,12 +74,16 @@ python tests/browser.py
 
 Skrypt budujący generuje `src/catalog.js`, rejestry `src/auras/hd.js` i `src/auras/pixel.js` oraz moduły w `dist`. Nową aurę dodaj w pliku o nazwie zgodnej z jej unikatowym ID i wybierz wolny numer `order` w grupie. Dla HD dodaj obraz 512 × 512 i ramkę 512 × 128 dla stylu `layers` lub 512 × 110 dla stylu `pieces`. Po zmianie liczby aur zaktualizuj testy katalogu i oczekiwaną listę w teście przeglądarkowym.
 
-Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Dodatkowe porównanie czterech klatek każdej aury z wersją 0.5.0 można uruchomić w powłoce Bash.
+Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Porównanie czterech klatek każdej aury z wersją 0.6.0 oraz test obciążenia można uruchomić w powłoce Bash.
 
 ```sh
-git worktree add --detach ../testaura-050 9c4e936dd79fcd9498870a084832812dbf004333
-BASELINE=../testaura-050 python tests/browser.py
+git worktree add --detach ../testaura-060 8902ca8a18f4ab03bf47c357e71fd808aff99cdd
+BASELINE=../testaura-060 python tests/browser.py
+BASELINE=../testaura-060 CASES="mixed-100 mixed-200 same-200" python tests/crowd.py
+BASELINE=../testaura-060 CASES="sizes-200" TRIALS=1 FRAMES=60 python tests/crowd.py
 ```
+
+Test obciążenia działa w Chromium bez GPU przy symulowanym zegarze 60 Hz. Mierzy czas rysowania całej uproszczonej sceny po rozgrzaniu buforów. Stały zegar ułatwia porównanie przy takim samym przebiegu animacji. Reakcję na spadek FPS sprawdzają osobne testy jednostkowe. W starszym panelu test rozszerza suwak tylko w przeglądarce testowej. Wyniki w grze zależą od sprzętu, skali oraz pozostałych elementów mapy.
 
 ### Wydanie
 

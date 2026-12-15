@@ -42,7 +42,8 @@ export function start(host) {
 
   state.others = 0;
   state.mode = 'mixed';
-  let engine = null,
+  let gameCanvas = null,
+    engine = null,
     api = null,
     event = null,
     tipEvent = null,
@@ -55,13 +56,15 @@ export function start(host) {
   const lab = simulation(catalog, state);
   const runtime = createEngine({
     loadModule: host.loadModule,
-    loadPair: githubTextures(host.read),
+    loadPair: host.loadPair ?? githubTextures(host.read),
     notify: () => panel?.setStatus(),
   });
   const scene = createMapAdapter({
     runtime,
     now: () => win.performance.now(),
     resolve: lab.resolve,
+    maxOthers: () => state.others,
+    getCanvas: () => gameCanvas,
     settings: state,
     onError: fail,
   });
@@ -81,7 +84,7 @@ export function start(host) {
   }
   function change() {
     scene.clear();
-    runtime.request([catalog.get(state.id)]);
+    if (!doc.hidden && engine) runtime.request([catalog.get(state.id)]);
     panel?.setStatus();
   }
   panel = createPanel({
@@ -160,9 +163,14 @@ export function start(host) {
       fail(error);
     }
   }
+  function visibility() {
+    if (doc.hidden) scene.pause();
+    else poll();
+  }
   function poll() {
-    if (stopped) return;
-    if (!doc.querySelector('#GAME_CANVAS') || !doc.body) {
+    if (stopped || doc.hidden) return;
+    gameCanvas = doc.querySelector('#GAME_CANVAS');
+    if (!gameCanvas || !doc.body) {
       if (engine) detach();
       return;
     }
@@ -181,6 +189,7 @@ export function start(host) {
     if (stopped) return;
     stopped = true;
     win.clearInterval(interval);
+    doc.removeEventListener('visibilitychange', visibility);
     win.removeEventListener('resize', panel.layout);
     win.removeEventListener('pagehide', stop);
     detach();
@@ -197,6 +206,7 @@ export function start(host) {
       menus.push(host.menu('Aura Lab: ukryj / pokaż przycisk', panel.toggleHidden));
       menus.push(host.menu('Aura Lab: przywróć pozycję', panel.reset));
     }
+    doc.addEventListener('visibilitychange', visibility);
     win.addEventListener('resize', panel.layout);
     win.addEventListener('pagehide', stop, { once: true });
     poll();

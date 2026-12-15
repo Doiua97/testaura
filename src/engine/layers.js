@@ -1,3 +1,4 @@
+import { referenceFrame, drawSurface } from './raster.js';
 import { sin, pulse, glow, arcs, dust, W, C, surface } from '../effects/layers.js';
 import { effects } from '../auras/hd.js';
 export function layeredRenderer(images, pool) {
@@ -77,8 +78,11 @@ export function layeredRenderer(images, pool) {
     const m = ctx.getTransform(),
       zoom = Math.hypot(m.a, m.b);
     if (!(zoom > 0)) return;
-    const px = Math.max(40, Math.min(C, Math.round(W * zoom))),
-      lift = Math.min(128, Math.round((liftFor(p, frame) * px) / (W * (frame?.scale || 1))));
+    const ref = referenceFrame(frame);
+    const target = Math.max(40, Math.min(C, Math.round(W * zoom)));
+    const px =
+      ref === frame ? target : Math.max(40, Math.min(C, Math.round((W * zoom * ref.scale) / frame.scale)));
+    const lift = Math.min(128, Math.round((liftFor(p, ref) * px) / (W * (ref?.scale || 1))));
     const active = pool.get([p.id, px, lift].join('/'), () => setup(p, px, lift));
     const l = active.layers[Number(front)],
       tick = Math.floor(t * 30);
@@ -86,23 +90,23 @@ export function layeredRenderer(images, pool) {
       drawLayer(active, l, tick / 30, front);
       l.tick = tick;
     }
-    ctx.save();
-    ctx.scale(1 / zoom, 1 / zoom);
-    ctx.translate(Math.round(m.e) - m.e, Math.round(m.f) - m.f);
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(l.canvas, -active.x, -active.y);
-    ctx.restore();
+    drawSurface(ctx, m, zoom, active, l.canvas, target);
   }
   function drawName(ctx, frame, below) {
-    const { p, x, y, nick, t, height, scale } = frame;
+    const { p, x, y, nick, height, scale } = frame;
     if (!nick) return;
-    const img = images.get(p.id).name,
-      m = ctx.getTransform(),
+    const m = ctx.getTransform(),
       top = y - Math.max((((418 - p.top) * W) / C) * scale + liftFor(p, frame), height) - 17,
       bottom = y + ((94 * W) / C) * scale + 12;
     const fitsBottom = m.d * (bottom + 14) + m.f <= ctx.canvas.height,
       fitsTop = m.d * (top - 14) + m.f >= 0,
       cy = Math.round((below && fitsBottom) || !fitsTop ? bottom : top);
+    if (frame.labels?.paint(ctx, frame, cy, m, paintLabel)) return;
+    paintLabel(ctx, frame, x, cy);
+  }
+  function paintLabel(ctx, frame, x, cy) {
+    const { p, nick, t } = frame;
+    const img = images.get(p.id).name;
     ctx.save();
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
