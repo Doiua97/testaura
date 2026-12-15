@@ -6,59 +6,68 @@ export function createBrush(g, p, front) {
   const gradients = new Map(),
     rings = new Map(),
     ellipses = new Map();
-  const xx = [];
+  const rows = [];
+  let colour, alpha;
+  function ink(col, a) {
+    if (alpha !== a) {
+      g.globalAlpha = sat(a);
+      alpha = a;
+    }
+    if (colour !== col) {
+      g.fillStyle = col;
+      colour = col;
+    }
+  }
 
   const { c: C, light: H, dark: D } = p;
   const pt = (x, y, col = H, a = 1, s = 1) => {
     if (a <= 0 || s <= 0) return;
-    g.globalAlpha = sat(a);
-    g.fillStyle = col;
+    ink(col, a);
     g.fillRect(round(x), round(y), round(s), round(s));
   };
   function rect(x, y, r, h, col = C, a = 1) {
-    g.globalAlpha = sat(a);
-    g.fillStyle = col;
+    ink(col, a);
     g.fillRect(round(x), round(y), round(r), round(h));
   }
   function line(x, y, X, Y, col = H, a = 1, s = 1) {
     if (a <= 0) return;
     let n = max(1, Math.ceil(max(abs(X - x), abs(Y - y))));
-    g.globalAlpha = sat(a);
-    g.fillStyle = col;
+    ink(col, a);
     stroke(x, y, X, Y, s, n);
   }
   function stroke(x, y, X, Y, s, n) {
-    if (placed || s !== 1 || n < 2) {
+    // Thick opaque axis runs can overlap. Translucent pixels retain all their original passes.
+    const solid = s > 1 && Number.isInteger(s) && alpha >= 1 && colour?.length === 7 && colour[0] === '#';
+    if (placed || (s !== 1 && !solid) || n < 2) {
       for (let i = 0; i <= n; i++) g.fillRect(round(mix(x, X, i / n)), round(mix(y, Y, i / n)), s, s);
       return;
     }
     // Merge adjacent pixels only. Repeated translucent points must still be painted twice.
     let left = round(x),
       top = round(y),
-      w = 1,
-      h = 1;
+      w = s,
+      h = s;
     for (let i = 1; i <= n; i++) {
       const u = round(mix(x, X, i / n)),
         v = round(mix(y, Y, i / n));
-      if (h === 1 && v === top && (u === left - 1 || u === left + w)) {
+      if (h === s && v === top && (u === left - 1 || u === left + w - s + 1)) {
         left = min(left, u);
         w++;
-      } else if (w === 1 && u === left && (v === top - 1 || v === top + h)) {
+      } else if (w === s && u === left && (v === top - 1 || v === top + h - s + 1)) {
         top = min(top, v);
         h++;
       } else {
         g.fillRect(left, top, w, h);
         left = u;
         top = v;
-        w = h = 1;
+        w = h = s;
       }
     }
     g.fillRect(left, top, w, h);
   }
   function path(l, col = H, a = 1, s = 1) {
     if (a <= 0) return;
-    g.globalAlpha = sat(a);
-    g.fillStyle = col;
+    ink(col, a);
     for (let i = 2; i < l.length; i += 2) {
       const x = l[i - 2],
         y = l[i - 1],
@@ -69,42 +78,64 @@ export function createBrush(g, p, front) {
   }
   function poly(points, col, a = 1) {
     if (a <= 0) return;
-    let ya = 999,
-      yb = -999;
-    for (let i = 1; i < points.length; i += 2) {
-      ya = min(ya, points[i]);
-      yb = max(yb, points[i]);
+    ink(col, a);
+    let first = Infinity;
+    for (let i = 1; i < points.length; i += 2) first = min(first, points[i]);
+    first = Math.ceil(first);
+    // Visit only the scanlines crossed by each edge. Exclude its high endpoint.
+    let count = 0;
+    for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
+      const x1 = points[j],
+        x2 = points[i],
+        y1 = points[j + 1],
+        y2 = points[i + 1];
+      const end = Math.ceil(max(y1, y2));
+      count = max(count, end - first);
+      for (let y = Math.ceil(min(y1, y2)); y < end; y++) {
+        (rows[y - first] ??= []).push(mix(x1, x2, (y - y1) / (y2 - y1)));
+      }
     }
-
-    g.globalAlpha = sat(a);
-    g.fillStyle = col;
-    for (let y = Math.ceil(ya); y <= yb; y++) {
+    let left,
+      width,
+      height = 0;
+    for (let j = 0; j < count; j++) {
+      const xx = rows[j],
+        y = j + first;
+      if (xx?.length === 2 && !placed) {
+        const x = round(min(xx[0], xx[1])),
+          w = round(max(xx[0], xx[1])) - x + 1;
+        if (left === x && width === w) height++;
+        else {
+          if (height) g.fillRect(left, y - height, width, height);
+          left = x;
+          width = w;
+          height = 1;
+        }
+      } else {
+        if (height) {
+          g.fillRect(left, y - height, width, height);
+          height = 0;
+        }
+        if (!xx) continue;
+        if (xx.length > 2) xx.sort((a, b) => a - b);
+        for (let n = 0; n < xx.length; n += 2) {
+          const x = round(min(xx[n], xx[n + 1]));
+          g.fillRect(x, y, round(max(xx[n], xx[n + 1])) - x + 1, 1);
+        }
+      }
       xx.length = 0;
-      for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
-        const x1 = points[j],
-          x2 = points[i],
-          y1 = points[j + 1],
-          y2 = points[i + 1];
-        if (y1 > y != y2 > y) xx.push(mix(x1, x2, (y - y1) / (y2 - y1)));
-      }
-      if (xx.length > 2) xx.sort((a, b) => a - b);
-      else if (xx[0] > xx[1]) {
-        const first = xx[0];
-        xx[0] = xx[1];
-        xx[1] = first;
-      }
-      for (let n = 0; n < xx.length; n += 2)
-        g.fillRect(round(xx[n]), y, round(xx[n + 1]) - round(xx[n]) + 1, 1);
     }
+    if (height) g.fillRect(left, first + count - height, width, height);
   }
   function orb(x, y, r, col = H, a = 1, ry = r) {
     if (a <= 0 || r <= 0 || ry <= 0) return;
-    g.globalAlpha = sat(a);
-    g.fillStyle = col;
+    ink(col, a);
     ry = max(1, round(ry));
-    const key = Number.isInteger(r) && r < 128 && ry < 128 ? r * 128 + ry : 0;
+    // Many animated orbs translate without changing their fractional radii.
+    const key =
+      r < 128 && ry < 128 ? (Number.isInteger(r) ? r * 128 + ry : ry === max(1, round(r)) ? -r : 0) : 0;
     let widths = key && ellipses.get(key);
-    if (key && !widths && ellipses.size < 32) {
+    if (key && !widths && ellipses.size < 160) {
       widths = new Uint8Array(ry + 1);
       for (let j = 0; j <= ry; j++) widths[j] = round(r * sqrt(max(0, 1 - (j * j) / (ry * ry))));
       ellipses.set(key, widths);
@@ -123,23 +154,33 @@ export function createBrush(g, p, front) {
   function ring(x, y, r, ry, col = C, a = 1, start = 0, len = TAU, tilt = 0) {
     if (a <= 0 || r <= 0) return;
     const key =
-      !start && len === TAU && !tilt && Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(r)
+      !placed &&
+      !start &&
+      len === TAU &&
+      !tilt &&
+      Number.isInteger(x) &&
+      Number.isInteger(y) &&
+      Number.isInteger(r)
         ? [x, y, r, ry].join('/')
         : null;
     const template = key && rings.get(key);
     if (template) {
-      g.globalAlpha = sat(a);
-      g.fillStyle = col;
-      for (let i = 0; i < template.length; i += 2) g.fillRect(template[i], template[i + 1], 1, 1);
+      ink(col, a);
+      for (let i = 0; i < template.length; i += 4)
+        g.fillRect(template[i], template[i + 1], template[i + 2], template[i + 3]);
       return;
     }
     const dots = key && rings.size < 12 ? [] : null;
     const N = Math.ceil(max(r, ry) * abs(len) * 1.25);
     const ct = cos(tilt),
       st = sin(tilt);
-    g.globalAlpha = sat(a);
-    g.fillStyle = col;
-    let xx, yy;
+    ink(col, a);
+    let xx,
+      yy,
+      left,
+      top,
+      w = 0,
+      h = 0;
     for (let j = 0; j <= N; j++) {
       let v = start + (len * j) / N,
         u = cos(v) * r,
@@ -147,11 +188,28 @@ export function createBrush(g, p, front) {
         X = round(x + ct * u - st * k),
         Y = round(y + st * u + ct * k);
       if (X !== xx || Y !== yy) {
-        g.fillRect(X, Y, 1, 1);
-        dots?.push(X, Y);
+        if (!placed && h === 1 && Y === top && (X === left - 1 || X === left + w)) {
+          left = min(X, left);
+          w++;
+        } else if (!placed && w === 1 && X === left && (Y === top - 1 || Y === top + h)) {
+          top = min(Y, top);
+          h++;
+        } else {
+          if (w) {
+            g.fillRect(left, top, w, h);
+            dots?.push(left, top, w, h);
+          }
+          left = X;
+          top = Y;
+          w = h = 1;
+        }
       }
       xx = X;
       yy = Y;
+    }
+    if (w) {
+      g.fillRect(left, top, w, h);
+      dots?.push(left, top, w, h);
     }
     if (dots) rings.set(key, new Int16Array(dots));
   }
@@ -217,6 +275,7 @@ export function createBrush(g, p, front) {
       fn();
     } finally {
       placed--;
+      colour = alpha = undefined;
       g.restore();
     }
   }
@@ -254,6 +313,7 @@ export function createBrush(g, p, front) {
     bolt,
   };
   return (time) => {
+    colour = alpha = undefined;
     tools.t = t = time;
     tools.k = (TAU * t) / 4;
     tools.b = peak(tools.k - 1.6);

@@ -74,6 +74,7 @@ export function createMapAdapter({
   settings,
   onError,
   comparison,
+  testView,
   getCanvas = () => null,
   maxOthers = () => Infinity,
 }) {
@@ -89,7 +90,8 @@ export function createMapAdapter({
     labels = createLabels();
   const sample = samples(),
     cost = { scene: 0, hd: 0, pixel: 0 };
-  let pruneAt = 0,
+  let slotPeak = 0,
+    pruneAt = 0,
     cacheNames = false,
     trial = null;
   const metrics = {
@@ -161,7 +163,12 @@ export function createMapAdapter({
     return { f, back: layer('back'), front: layer('front'), name: layer('name') };
   }
   function clear() {
-    for (let i = 0; i < metrics.drawn; i++) slots[i].f.hero = null;
+    slotPeak = Math.max(slotPeak, metrics.drawn);
+    for (let i = 0; i < metrics.drawn; i++) {
+      const f = slots[i].f;
+      f.hero = f.group = f.renderer = null;
+      f.nick = '';
+    }
     metrics.paintedGroups = metrics.paintedSignature = metrics.painted = metrics.paintedHD = metrics.own = 0;
     metrics.layerDraws = metrics.generated = 0;
     metrics.names = 0;
@@ -187,7 +194,7 @@ export function createMapAdapter({
     cadence.reset();
     labels.clear();
     metrics.labelBytes = 0;
-    pruneAt = 0;
+    slotPeak = pruneAt = 0;
     cacheNames = false;
   }
   function reset(keep) {
@@ -209,9 +216,19 @@ export function createMapAdapter({
     runtime.suspend(hero ? resolve(hero, true) : undefined);
   }
 
+  function prune(tm) {
+    labels.prune();
+    runtime.prune?.(tm);
+    // Let the largest recent crowd keep its slots for a sweep, release an idle tail.
+    const retain = Math.max(slotPeak, metrics.drawn) + 4;
+    if (slots.length > retain) slots.length = retain;
+    slotPeak = 0;
+  }
   function draw(e, tm) {
     const key = e.map?.d?.id ?? e.map;
-    if (mapKey !== null && key !== mapKey) reset(resolve(e.hero, true));
+    const temporary = testView?.();
+    const selected = temporary?.resolve ?? resolve;
+    if (mapKey !== null && key !== mapKey) reset(selected(e.hero, true));
     mapKey = key;
     if (!e.map?.getDrawable?.() || e.battle?.getShow?.()) {
       comparison?.cancel('Mapa jest niedostępna lub trwa walka.');
@@ -220,11 +237,15 @@ export function createMapAdapter({
         runtime.setTrial(false);
         resetClock();
       }
-      const current = resolve(e.hero, true);
+      const current = selected(e.hero, true);
       clear();
       if (current) wanted.push(current);
       runtime.request(wanted);
       if (since !== null || metrics.fps) resetClock();
+      if (tm >= pruneAt) {
+        prune(tm);
+        pruneAt = tm + 800;
+      }
       return;
     }
     const canvas = getCanvas();
@@ -233,8 +254,7 @@ export function createMapAdapter({
     if (comparison?.state.running) {
       enabled = comparison.next(tm, e, canvas, metrics, cost, zoom);
       if (enabled && tm >= pruneAt) {
-        labels.prune();
-        runtime.prune?.(tm);
+        prune(tm);
         pruneAt = tm + 800;
       }
       // A test never feeds its hidden stages into normal adaptation or evicts warm assets.
@@ -246,8 +266,7 @@ export function createMapAdapter({
       previous = tm;
       since ??= tm;
       if (tm - since >= 800) {
-        labels.prune();
-        runtime.prune?.(tm);
+        prune(tm);
         Object.assign(metrics, sample.summary());
         cadence.feedback(metrics.fps, metrics.ms, metrics.p95);
         sample.reset();
@@ -263,11 +282,12 @@ export function createMapAdapter({
       resetClock();
     }
     if (!enabled) return;
-    const view = trial ?? settings;
-    const choose = trial?.resolve ?? resolve;
+    const experiment = trial ?? temporary;
+    const view = experiment ?? settings;
+    const choose = experiment?.resolve ?? resolve;
     const current = choose(e.hero, true);
     if (current) wanted.push(current);
-    const limit = trial ? (trial.crowd ? Infinity : 0) : maxOthers();
+    const limit = experiment ? (experiment.crowd ? Infinity : 0) : maxOthers();
     if (!current && !limit) {
       runtime.request(wanted);
       labels.clear();

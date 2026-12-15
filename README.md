@@ -1,16 +1,26 @@
-# Aura Lab 0.11.0 — Margonem NI
+# Aura Lab 0.12.0 — Margonem NI
 
 Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od panelu Doiua Addons i Cloudflare. Wybór wzoru, symulacja i testy są przeznaczone dla laboratorium. W docelowym panelu PA przydzieli jedną aurę na konto. Gracz nie będzie miał dostępu do katalogu.
 
 ## Instalacja i ustawienia
 
-**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.11.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
+**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.12.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
 
 1. [Zaktualizuj Aura Lab w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). Wybierz aktualizację istniejącego skryptu. Przy przejściu z 0.5.0 Tampermonkey może poprosić o dostęp do `raw.githubusercontent.com`.
 2. Odśwież grę i otwórz **✦ Aury**. Dodatek odczytuje poprzedni wybór, skalę, ustawienia nicku i pozycję panelu z klucza `aura-lab`. Przycisk i nagłówek okna można przeciągać. Menu Tampermonkey pozwala przywrócić przycisk.
 3. W **Aurach** wybierz efekt i położenie ramki. Skala HD zawsze wynosi **70%** dla własnej postaci i pozostałych graczy. Suwak 65–145% dotyczy tylko podglądu aur pikselowych. Wcześniejsza wartość suwaka pozostaje zapisana dla tej grupy. Opcja **Brak aury** wyłącza efekt własnej postaci.
 4. Włącz **Symulację**, aby podejrzeć aury innych graczy. Prawy koniec suwaka oznacza **Wszyscy widoczni gracze**. Pozostałe pozycje pozwalają ręcznie wybrać limit od 1 do 200 innych graczy. Dostępne są aury losowe, tylko HD, tylko pikselowe lub takie jak Twoja. Przypisania są lokalne i nie opisują ustawień tych osób. Po odświeżeniu symulacja jest wyłączona.
-5. W **Diagnostyce** wybierz **Na żywo**, **Pamięć** albo **Test A/B**. Przełączanie widoków nie zmienia zapisanej konfiguracji.
+5. W **Diagnostyce** wybierz **Na żywo**, **Pamięć**, **Test A/B** lub **Silnik**. Przełączanie widoków nie zmienia zapisanej konfiguracji.
+
+## Profil aur i krótki test pamięci
+
+Otwórz **✦ Aury → Diagnostyka → Silnik**. Obie próby uruchamia się jednym kliknięciem, bez wybierania wzorów i bez włączania symulacji.
+
+- **Profil wszystkich aur** przechodzi automatycznie przez cały katalog, także gdy na mapie jesteś sam. Na czas testu zastępuje zwykły podgląd pomiarem poza mapą. Dla każdej aury pomija ładowanie i 10 rozgrzewkowych klatek, a potem mierzy 120 kolejnych chwil animacji i ponowne rysowanie gotowych warstw. Przy 57 FPS to około 85 s plus ładowanie. Pierwsze pięć miejsc w panelu to najdroższe wzory według czasu nowej pary warstw z rysowaniem. Po 10 s bez zasobu oznacza brak pomiaru dla danego wzoru i przechodzi do następnego.
+- **Test pamięci · 90 s** wykonuje trzy cykle. Przez 20 s przydziela lokalnie zmienne aury i ramki wszystkim widocznym postaciom. Co 3 s przesuwa zestaw wzorów. Potem na 10 s zostawia tylko własną aurę z ramką. Przy wyłączonej aurze wybiera na ten czas pierwszy wzór z katalogu. Śledzi zasoby co około 200 ms. Między cyklami korzysta ze zwykłego sprzątania silnika. Można chodzić i zmieniać mapę. Przy zmianie mapy silnik zwalnia zasoby poprzedniej sceny, więc raport zaznacza wynik orientacyjny. W pustej lokacji test dotyczy tylko zmian własnej aury.
+- **Kopiuj raport** zbiera ostatnie ukończone wyniki obu prób z bieżącej karty. Nie zawiera danych postaci. Przejście do innego widoku, ukrycie karty, walka, rozłączenie i przerwa w rysowaniu dłuższa niż 5 s zatrzymują próbę. Powraca poprzednia konfiguracja. Ponowne uruchomienie zastępuje wynik danej próby dopiero po jej ukończeniu.
+
+[Wyniki 37 aur, ograniczenia pomiaru i zasady tworzenia nowych wzorów](docs/profil-aur.md)
 
 ## Automatyczny test wydajności
 
@@ -79,7 +89,9 @@ Wartości oznaczają docelową liczbę aktualizacji na sekundę. Przy maksymalni
 
 Przy 8 postaciach włącza się pamięć podręczna ramek, która pozostaje aktywna do spadku poniżej 6 postaci. Pozwala odświeżać ozdobę i tekst innych graczy do 10 razy na sekundę. Limit 6 MiB lub 256 wpisów dotyczy tylko tej pamięci. Pozostałe nicki silnik rysuje bezpośrednio. Własny nick zachowuje pełne tempo.
 
-Pikselowy renderer przygotowuje raz na warstwę narzędzia rysowania i zachowuje szablony powtarzających się pierścieni, elips oraz gradientów. Łączy sąsiadujące punkty w linie, zachowując ponowne nakładanie półprzezroczystych pikseli. Ruch i cząstki pozostają dynamiczne. Pełne sekwencje klatek nie zajmują pamięci.
+Obie rodziny korzystają z jednego silnika Canvas 2D. Scena, wybór widocznych postaci, zegar, priorytet, reguła odświeżenia warstwy w `src/engine/frame.js`, pula buforów i zasady jej sprzątania są wspólne. Moduły ładowane na żądanie różnią się sposobem tworzenia warstwy. HD animuje fragmenty gotowej grafiki WebP i dorysowuje efekty. Wariant pikselowy oblicza kształty i ruch w chwili tworzenia warstwy. Pozycja postaci na mapie może się zmienić bez przeliczania kształtów.
+
+Pikselowy renderer przygotowuje raz na warstwę narzędzia rysowania i zachowuje szablony powtarzających się pierścieni, elips oraz gradientów. Łączy sąsiadujące punkty w linie, zachowując ponowne nakładanie półprzezroczystych pikseli. Wielokąty są rozkładane na przecięcia krawędzi z wierszami obrazu. Silnik łączy zgodne odcinki pierścieni i wypełnień, unika zbędnego ustawiania koloru i przezroczystości oraz ponownie korzysta z szablonów elips o ułamkowym promieniu. Ruch i cząstki pozostają dynamiczne. Pełne sekwencje klatek nie zajmują pamięci.
 
 ## Jak ładowane są pliki
 
@@ -116,7 +128,7 @@ Grafika i ramka leżą w `assets/<id>/aura.webp` oraz `assets/<id>/name.webp`. S
 | `src/lab` | Panel testowy, symulacja, diagnostyka, podłączenie zdarzeń i ładowanie grafik z GitHuba. |
 | `dist` | Trzy generowane moduły ES do pobrania przez loader. |
 
-Jeden callback klienta obsługuje wszystkie postacie. Dla tej samej aury silnik współdzieli warstwy animacji przy zgodnych parametrach rysowania. Przelicza je do 30 razy na sekundę. Każdy renderer ma limit 24 zestawów buforów. Podczas rysowania silnik okresowo zwalnia zestawy nieużywane od około 5 sekund i kolory poświat nieużywane od ponad 3,2 s. Gdy wielkość puli przekroczy 3 MiB dla HD lub 4 MiB dla efektów pikselowych, może zwalniać nieużywane zestawy już po około 2 sekundach. Same progi pamięci nie usuwają aktywnych efektów. Kolejka obsługuje do trzech kompletów grafik jednocześnie, anuluje zbędne pobrania i trzyma maksymalnie trzy nieaktywne komplety w zapasie. Przy zmianie mapy lub ukryciu karty silnik zwalnia bufory oraz zasoby tłumu. Może zachować pobrane tekstury własnej postaci.
+Jeden callback klienta obsługuje wszystkie postacie. Dla tej samej aury silnik współdzieli warstwy animacji przy zgodnych parametrach rysowania. Przelicza je do 30 razy na sekundę. Każda rodzina korzysta z tej samej implementacji puli. Pojemność wynosi co najmniej 24 zestawy. Przy większym katalogu rośnie do liczby potrzebnych wzorów danej rodziny z czterema dodatkowymi miejscami. Liczba wyświetlanych postaci pozostaje niezależna od pojemności puli. Podczas rysowania silnik okresowo zwalnia zestawy nieużywane od około 5 sekund i kolory poświat nieużywane od ponad 3,2 s. Gdy wielkość puli przekroczy 3 MiB dla HD lub 4 MiB dla efektów pikselowych, może zwalniać nieużywane zestawy już po około 2 sekundach. Same progi pamięci nie usuwają aktywnych efektów. Kolejka obsługuje do trzech kompletów grafik jednocześnie, anuluje zbędne pobrania i trzyma maksymalnie trzy nieaktywne komplety w zapasie. Po 4,8 s od wykrycia bezczynności silnik usuwa także ostatnie zapasowe grafiki i nieużywaną teksturę ramki aktywnej aury. Dodatkowy wariant przedniej warstwy dla różnego wzrostu znika po 2,4 s bez użycia. Kontrola odbywa się co około 0,8 s. Po odejściu tłumu kurczy się też tablica wpisów sceny. Przy zmianie mapy lub ukryciu karty silnik zwalnia bufory oraz zasoby tłumu. Może zachować pobrane tekstury własnej postaci.
 
 ### Późniejsze przeniesienie do panelu DA
 
@@ -139,22 +151,25 @@ python -m playwright install chromium
 python tests/browser.py
 python tests/diagnostics.py
 python tests/memory.py
+python tests/bench.py
 ```
 
 Skrypt budujący generuje `src/catalog.js`, rejestry `src/auras/hd.js` i `src/auras/pixel.js` oraz moduły w `dist`. Nową aurę dodaj w pliku o nazwie zgodnej z jej unikatowym ID i wybierz wolny numer `order` w grupie. Dla HD rozmiary obrazów i segmentów ramek określa `src/engine/layout.js` zgodnie z tabelą powyżej. Po zmianie liczby aur zaktualizuj testy katalogu i oczekiwaną listę w teście przeglądarkowym.
 
-Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie czterech klatek każdej aury z wersją 0.10.0 i test obciążenia można uruchomić w powłoce Bash. Test sprawdza identyczność RGBA dla aur pikselowych. Dla HD porównuje obrazy przy skali 70% w obu wydaniach. Sprawdza różnice kolorów po uwzględnieniu przezroczystości i sumę wartości alfa. Progi błędu rozróżniają powiększenie mapy 80%, 100% i 130%, ponieważ poza 100% przeglądarka ponownie skaluje obraz.
+Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.11.0 obejmuje cztery klatki każdej aury na mapie, pełne porównanie RGBA 120 chwil na wzór pikselowy, test pojedynczych wzorów i symulację tłumu. Polecenia w Bashu wykorzystują osobny katalog wersji odniesienia.
 
 ```sh
-git worktree add --detach ../testaura-0100 e853ddce24d4cd080c832abfe794357eae36f239
+git worktree add --detach ../testaura-0110 15b6c543cd577d845982423daa7e2bbd8e7b38c0
 python -m pip install numpy pillow
-BASELINE=../testaura-0100 python tests/browser.py
-BASELINE=../testaura-0100 python tests/memory.py
-BASELINE=../testaura-0100 CASES="pixel-17 hd-17 same-200" python tests/crowd.py
-CASES="mixed-100 mixed-200 sizes-200" python tests/crowd.py
+BASELINE=../testaura-0110 python tests/browser.py
+BASELINE=../testaura-0110 python tests/pixel_frames.py
+BASELINE=../testaura-0110 python tests/memory.py
+BASELINE=../testaura-0110 TRIALS=5 python tests/profile.py
+BASELINE=../testaura-0110 CASES="pixel-17 mixed-100 mixed-200 sizes-200 same-200" python tests/crowd.py
+REAL=1 python tests/bench.py
 ```
 
-Test pamięci uruchamia 17 różnych aur HD przy 70% bez ramek i sprawdza sprzątanie po wyłączeniu symulacji, trzech zmianach mapy oraz ukryciu karty. W starszej wersji jeden suwak dotyczył obu rodzin, dlatego porównanie czasu przy identycznej skali obejmuje sceny jednolite.
+Test `memory.py` uruchamia 17 różnych aur HD przy 70% bez ramek i sprawdza sprzątanie po wyłączeniu symulacji, trzech zmianach mapy oraz ukryciu karty. Test `bench.py` domyślnie steruje zegarem i sprawdza obie nowe próby. Opcja `REAL=1` uruchamia tylko test pamięci przez rzeczywiste 90 s.
 
 Opcjonalne odtworzenie grafik wymaga ImageMagick 7 z obsługą WebP. Pobierz oryginały przez `git worktree add --detach ../testaura-090 e65405866197a38225513eb6a74191a40e32fc1a`. Uruchom `node tools/pack-assets.mjs ../testaura-090/assets` na oryginałach 512 px, potem ponownie zbuduj wydanie. Polecenie zastępuje pliki w `assets`. Wersje kodeka mogą wpływać na sumy kontrolne.
 

@@ -12,3 +12,6 @@ export const layout = {
   pieces: dimensions(110, 24, 26),
   layers: dimensions(118, 28, 30),
 };
+
+// Integer origin preserves the sampling of gradients and transformed edges.
+export const pixelFrame = { x: 116, y: 120, width: 216, height: 168 };

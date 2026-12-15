@@ -12,6 +12,7 @@ export function tabs({
   change,
   stats,
   comparison,
+  bench,
   version,
   win,
   setStatus,
@@ -78,7 +79,18 @@ export function tabs({
     el('div', 'note', 'Tylko na Twoim ekranie. Po odświeżeniu gry symulacja jest wyłączona.'),
   );
   update();
-  const refresh = diagnostics({ root: diag, el, button, layout, stats, comparison, version, win, setStatus });
+  const refresh = diagnostics({
+    root: diag,
+    el,
+    button,
+    layout,
+    stats,
+    comparison,
+    bench,
+    version,
+    win,
+    setStatus,
+  });
   const pages = [aura, sim, diag];
   const buttons = ['Aury', 'Symulacja', 'Diagnostyka'].map((name, index) => {
     const b = button('tab', name, name);
@@ -90,6 +102,7 @@ export function tabs({
     return b;
   });
   function activate(index) {
+    if (index !== 2) bench.cancel();
     if (index !== 2 && comparison.state.running) {
       comparison.cancel();
       setStatus();

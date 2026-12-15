@@ -1,3 +1,4 @@
+import { updateLayer } from './frame.js';
 import { drawPlate, referenceFrame, drawSurface } from './raster.js';
 import { PI, sin, glow, comet, star, pulse, ground, dust, surface, CELL, WIDTH } from '../effects/pieces.js';
 import { effects } from '../auras/hd.js';
@@ -111,13 +112,8 @@ export function piecesRenderer(images, pool) {
         : Math.max(40, Math.min(CELL, Math.round((WIDTH * zoom * ref.scale) / frame.scale)));
     const lift = ref ? Math.round((clearance(ref.scale, ref.height) * px) / (WIDTH * ref.scale)) : 0;
     const active = pool.get([p.id, px, lift].join('/'), () => setup(p, px, lift));
-    const layer = active.layers[Number(front)],
-      tick = Math.floor(t * 30);
-    const generated = layer.tick !== tick;
-    if (generated) {
-      renderFrame(active, layer, tick / 30, front);
-      layer.tick = tick;
-    }
+    const layer = active.layers[Number(front)];
+    const generated = updateLayer(active, layer, t, front, frame, renderFrame);
     drawSurface(ctx, m, zoom, active, layer.canvas, target);
     return generated;
   }

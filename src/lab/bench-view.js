@@ -1,0 +1,169 @@
+import { mib, number } from './results.js';
+import { HD_SCALE } from '../engine/layout.js';
+
+const ms = (v) => number(v, 3) + ' ms';
+const ranking = (rows) => rows.filter((r) => !r.error).sort((a, b) => b.total - a.total);
+function retention(rows) {
+  const a = rows[0],
+    b = rows.at(-1);
+  if (rows.some((r) => !r.stable || r.errors || r.swaps))
+    return 'Wynik orientacyjny. Sprawdź zmiany map, błędy i zasoby po cyklu.';
+  const diff = b.bytes - a.bytes;
+  if (diff > 0)
+    return 'Po odpoczynku zostało o ' + mib(diff) + ' więcej niż w pierwszym cyklu. Powtórz próbę.';
+  return 'Po trzecim cyklu pamięć nie przekracza wyniku pierwszego cyklu.';
+}
+export function benchReport(reports, version) {
+  const lines = ['Aura Lab ' + version + ' • Canvas 2D'];
+  const { profile, memory } = reports;
+  if (profile) {
+    const ranked = ranking(profile);
+    lines.push(
+      '',
+      'Profil aur • ' + ranked.length + '/' + profile.length + ' • HD ' + HD_SCALE + '% • pikselowe 100%',
+      '120 chwil animacji po rozgrzewce. Czasy JS w ms dla pary warstw, bez postaci i ramek. Kolejność według średniego czasu nowej pary z rysowaniem.',
+      'Wzór | nowa z rysowaniem | samo generowanie (śr. / P95 / maks.) | gotowa | grafiki i bufory',
+    );
+    for (const r of ranked)
+      lines.push(
+        r.name +
+          ' (' +
+          (r.kind === 'hd' ? 'HD' : 'pikselowa') +
+          ') | ' +
+          ms(r.total) +
+          ' | ' +
+          [r.generate, r.p95, r.max].map(ms).join(' / ') +
+          ' | ' +
+          ms(r.ready) +
+          ' | ' +
+          mib(r.bytes),
+      );
+    for (const r of profile) if (r.error) lines.push(r.name + ' • pominięto • ' + r.error);
+  }
+  if (memory) {
+    lines.push('', 'Pamięć • 90 s • 3 × (20 s zmian + 10 s z własną aurą) • próbki co ok. 200 ms');
+    memory.forEach((r, i) => {
+      lines.push(
+        'Cykl ' +
+          (i + 1) +
+          ' • maks. graczy ' +
+          r.players +
+          ' • maks. wzorów ' +
+          r.patterns +
+          ' • szczyt ' +
+          mib(r.peak) +
+          ' • po wyciszeniu ' +
+          mib(r.bytes),
+        'Po cyklu • grafiki ' +
+          mib(r.decoded) +
+          ' (' +
+          r.textures +
+          ') • bufory ' +
+          mib(r.surfaces) +
+          ' (' +
+          r.buffers +
+          ') • ramki ' +
+          mib(r.labels) +
+          ' • wczytywane ' +
+          r.loading +
+          ' • stabilna scena ' +
+          (r.stable ? 'tak' : 'nie'),
+        'W cyklu • zmiany mapy ' + r.swaps + ' • maks. błędów ' + r.errors + ' • próbek ' + r.samples,
+      );
+    });
+    lines.push(retention(memory));
+  }
+  lines.push('', 'Szacunek pamięci grafik i buforów Canvas. Pomiar nie obejmuje sterty JS ani pracy GPU.');
+  return lines.join('\n');
+}
+export function benchView({ el, button, layout, bench, version, win, setStatus, engine }) {
+  const { state } = bench;
+  const help = el(
+    'div',
+    'note',
+    'Profil bada każdy wzór poza mapą (ok. 85 s przy 57 FPS). Test pamięci zmienia aury widocznych graczy. Możesz się poruszać.',
+  );
+  const profile = button(
+    'action primary',
+    'Profil wszystkich aur (' + state.count + ')',
+    'Około 85 s przy 57 FPS plus ładowanie',
+  );
+  const memory = button('action', 'Test pamięci · 90 s', 'Trzy cykle obciążenia i odpoczynku');
+  const stop = button('action', 'Przerwij test', 'Przywróć podgląd');
+  const copy = button('action', 'Kopiuj raport', 'Kopiuj wszystkie ukończone testy silnika');
+  const info = el('div', 'bench-status'),
+    progress = el('progress', 'progress');
+  const output = el('div', 'bench-output'),
+    manual = el('textarea', 'bench-report');
+  profile.id = 'profile-auras';
+  memory.id = 'memory-test';
+  copy.id = 'bench-copy';
+  stop.id = 'bench-stop';
+  progress.max = 1;
+  progress.setAttribute('aria-label', 'Postęp testu silnika');
+  info.setAttribute('role', 'status');
+  manual.rows = 5;
+  manual.readOnly = true;
+  manual.hidden = true;
+  manual.setAttribute('aria-label', 'Raport silnika');
+  engine.append(help, profile, memory, info, progress, stop, output, copy, manual);
+  function run(kind) {
+    manual.hidden = true;
+    if (kind) bench.begin(kind);
+    else bench.cancel();
+    setStatus();
+    layout();
+  }
+  profile.onclick = () => run('profile');
+  memory.onclick = () => run('memory');
+  stop.onclick = () => run(null);
+  copy.onclick = async () => {
+    const report = manual.value;
+    try {
+      await win.navigator.clipboard.writeText(report);
+      if (manual.value === report && !state.running) copy.textContent = 'Skopiowano';
+    } catch {
+      if (manual.value !== report || state.running) return;
+      manual.hidden = false;
+      manual.select();
+      copy.textContent = 'Skopiuj zaznaczenie Ctrl+C';
+      layout();
+    }
+  };
+  let lastProfile, lastMemory;
+  function row(name, value) {
+    const item = el('div', 'metric');
+    item.append(el('span', '', name), el('b', '', value));
+    output.append(item);
+  }
+  return function refresh(d) {
+    const { running, reason, reports } = state;
+    const has = !!(reports.profile || reports.memory);
+    profile.disabled = memory.disabled = !d.connected || d.fault;
+    profile.hidden = memory.hidden = running;
+    help.hidden = running || has;
+    info.hidden = !running && !reason;
+    info.textContent = running ? state.label : reason;
+    progress.hidden = stop.hidden = !running;
+    progress.value = state.progress;
+    copy.hidden = output.hidden = running || !has;
+    if (lastProfile === reports.profile && lastMemory === reports.memory) return;
+    lastProfile = reports.profile;
+    lastMemory = reports.memory;
+    output.replaceChildren();
+    if (lastProfile) {
+      const rows = ranking(lastProfile);
+      row('Najdroższe wzory', rows.length + ' / ' + state.count);
+      for (const r of rows.slice(0, 5)) row(r.name, ms(r.total));
+    }
+    if (lastMemory) {
+      row('Pamięć', 'Szczyt → po cyklu');
+      lastMemory.forEach((r, i) => row('Cykl ' + (i + 1), mib(r.peak) + ' → ' + mib(r.bytes)));
+      output.append(el('div', 'note', retention(lastMemory)));
+    }
+    manual.value = benchReport(reports, version);
+    manual.hidden = true;
+    copy.textContent = 'Kopiuj raport';
+    layout();
+  };
+}

@@ -14,7 +14,8 @@ function layerBytes(item) {
 // The reserve is soft. Never evict active layers just to meet a byte target.
 export function createPool(limit, reserve = Infinity) {
   const entries = new Map();
-  let newest;
+  let newest,
+    capacity = limit;
   function bytes() {
     let n = 0;
     for (const entry of entries.values()) n += layerBytes(entry.item);
@@ -23,16 +24,29 @@ export function createPool(limit, reserve = Infinity) {
   function prune(t) {
     let size = bytes();
     for (const [k, v] of entries) {
-      if (v.used === null) v.used = t;
+      if (v.used === null || t < v.used) v.used = t;
       const idle = t - v.used;
       if (idle > 4800 || (idle > 1800 && size > reserve)) {
         if (newest === v) newest = undefined;
         entries.delete(k);
         size -= layerBytes(v.item);
+        continue;
+      }
+      const plain = v.item.plain;
+      if (plain) {
+        plain.idle ??= t;
+        if (t - plain.idle >= 2400) {
+          size -= surfaceBytes(plain.g.canvas);
+          delete v.item.plain;
+        }
       }
     }
   }
   return {
+    // Allow one reference per visible pattern, plus a native hero variant and short reuse.
+    setActiveCount(count) {
+      capacity = Math.max(limit, count + 4);
+    },
     get(key, create) {
       let entry = entries.get(key);
       if (entry && entry === newest) {
@@ -42,7 +56,7 @@ export function createPool(limit, reserve = Infinity) {
       if (entry) entries.delete(key);
       else {
         entry = { item: create(), used: null };
-        if (entries.size >= limit) entries.delete(entries.keys().next().value);
+        while (entries.size >= capacity) entries.delete(entries.keys().next().value);
       }
       entry.used = null;
       entries.set(key, entry);

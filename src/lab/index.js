@@ -1,3 +1,4 @@
+import { createBench } from './bench.js';
 import { presets } from '../catalog.js';
 import { createEngine } from '../engine/index.js';
 import { createMapAdapter } from '../integration/map.js';
@@ -61,7 +62,25 @@ export function start(host) {
     notify: () => panel?.setStatus(),
   });
   const comparison = createSeries({ now: () => win.performance.now(), catalog, settings: state, runtime });
+  const bench = createBench({
+    doc,
+    now: () => win.performance.now(),
+    catalog,
+    settings: state,
+    runtime,
+    reset() {
+      comparison.cancel();
+      scene.reset();
+    },
+    restore() {
+      scene.reset();
+      if (!stopped && !doc.hidden && engine)
+        runtime.request([catalog.get(state.id)], state.nick && state.mapNick);
+      panel?.setStatus();
+    },
+  });
   const scene = createMapAdapter({
+    testView: () => bench.view,
     comparison,
     runtime,
     now: () => win.performance.now(),
@@ -72,6 +91,7 @@ export function start(host) {
     onError: fail,
   });
   function fail(error, p) {
+    bench.cancel('Błąd renderowania.');
     comparison.cancel('Błąd renderowania. Sprawdź zasoby.');
     if (!fault) console.error('[Aura Lab]', p?.id, error);
     fault = true;
@@ -80,6 +100,8 @@ export function start(host) {
   function readStatus() {
     const p = catalog.get(state.id);
     if (fault) return { error: true, text: 'Błąd renderowania efektu.' };
+    if (bench.state.running)
+      return { text: bench.state.kind === 'profile' ? 'Trwa profilowanie aur.' : 'Trwa test pamięci.' };
     if (comparison.state.running) return { text: 'Trwa porównanie wydajności.' };
     if (!engine) return { text: 'Oczekiwanie na klienta NI…' };
     if (runtime.hasErrors()) return { error: true, text: 'Nie udało się wczytać części efektów.' };
@@ -89,6 +111,7 @@ export function start(host) {
     return { text: state.others ? 'Podgląd i symulacja aktywne.' : 'Podgląd aktywny.' };
   }
   function change() {
+    bench.cancel();
     comparison.cancel('Zmieniono ustawienia. Uruchom test ponownie.');
     scene.clear();
     if (!doc.hidden && engine) runtime.request([catalog.get(state.id)], state.nick && state.mapNick);
@@ -110,6 +133,7 @@ export function start(host) {
     },
     shuffle: lab.shuffle,
     comparison,
+    bench,
     stats: () => ({
       ...scene.metrics,
       ...runtime.stats(),
@@ -124,6 +148,7 @@ export function start(host) {
       return;
     }
     try {
+      if (bench.state.running && bench.step(engine, scene.metrics)) return;
       const testing = comparison.state.running;
       scene.draw(engine);
       if (testing) comparison.confirm(scene.metrics);
@@ -141,6 +166,7 @@ export function start(host) {
     } catch {}
     const old = engine;
     api = event = tipEvent = engine = null;
+    bench.cancel('Rozłączono klienta.');
     names.disconnectChat();
     names.removeNick();
     scene.reset();
@@ -179,12 +205,15 @@ export function start(host) {
     }
   }
   function visibility() {
-    if (doc.hidden) scene.pause(engine?.hero);
-    else poll();
+    if (doc.hidden) {
+      bench.cancel('Ukryto kartę.');
+      scene.pause(engine?.hero);
+    } else poll();
   }
   function poll() {
     if (stopped || doc.hidden) return;
     comparison.check();
+    bench.check();
     gameCanvas = doc.querySelector('#GAME_CANVAS');
     if (!gameCanvas || !doc.body) {
       if (engine) detach();

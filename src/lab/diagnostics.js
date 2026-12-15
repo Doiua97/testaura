@@ -1,10 +1,11 @@
+import { benchView } from './bench-view.js';
 import { results, ms, mib, number } from './results.js';
 const levels = ['Pełne', 'Zrównoważone', 'Oszczędne'];
 
-export function diagnostics({ root, el, button, layout, stats, comparison, version, win, setStatus }) {
+export function diagnostics({ root, el, button, layout, stats, comparison, bench, version, win, setStatus }) {
   const state = comparison.state;
-  const pages = [el('div'), el('div'), el('div')],
-    [live, memory, test] = pages;
+  const pages = [el('div'), el('div'), el('div'), el('div')],
+    [live, memory, test, engine] = pages;
   const fields = {};
   function rows(container, items) {
     for (const [key, name] of Object.entries(items)) {
@@ -57,6 +58,7 @@ export function diagnostics({ root, el, button, layout, stats, comparison, versi
     ),
   );
   const refreshTest = results({ el, button, layout, comparison, version, win, setStatus, test });
+  const refreshBench = benchView({ el, button, layout, bench, version, win, setStatus, engine });
   function totalBytes(d) {
     return d.decoded + d.hdBytes + d.pixelBytes + d.labelBytes;
   }
@@ -64,6 +66,7 @@ export function diagnostics({ root, el, button, layout, stats, comparison, versi
   function refresh() {
     if (root.hidden || root.closest('.panel')?.hidden) return;
     const d = stats();
+    if (section === 3) return refreshBench(d);
     if (section === 2) {
       refreshTest(d);
       return;
@@ -107,9 +110,10 @@ export function diagnostics({ root, el, button, layout, stats, comparison, versi
     }
   }
   const nav = el('div', 'diagnostic-nav');
-  const buttons = ['Na żywo', 'Pamięć', 'Test A/B'].map((name, i) => {
+  const buttons = ['Na żywo', 'Pamięć', 'Test A/B', 'Silnik'].map((name, i) => {
     const b = button('section-button', name, name);
     b.addEventListener('click', () => {
+      if (i !== 3) bench.cancel();
       if (i !== 2 && state.running) {
         comparison.cancel();
         setStatus();

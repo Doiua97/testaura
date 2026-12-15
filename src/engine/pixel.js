@@ -1,11 +1,12 @@
+import { pixelFrame } from './layout.js';
+import { updateLayer } from './frame.js';
 import { createBrush } from '../effects/pixel.js';
 import { effects } from '../auras/pixel.js';
-import { TAU, round, fl, max, min, pulse, white } from '../effects/math.js';
+import { TAU, round, max, min, pulse, white } from '../effects/math.js';
 import { createPool, surfaceBytes } from './pool.js';
 export function createRenderer() {
   const pool = createPool(24, 4 * 1024 * 1024);
-  const X = 116,
-    Y = 120;
+  const { x: X, y: Y, width, height } = pixelFrame;
   function buffer(w, h) {
     const canvas = document.createElement('canvas');
     canvas.width = w;
@@ -16,10 +17,11 @@ export function createRenderer() {
   let tokens = new WeakMap();
   const outlines = new Map();
   function setup(p) {
-    const layer = () => ({ g: buffer(X * 2, Y + 68), tick: -1 });
+    const layer = () => ({ g: buffer(width, height), tick: -1 });
     return { p, layers: [layer(), layer()] };
   }
-  function render(layer, p, t, front, head) {
+  function render(active, layer, t, front, head) {
+    const { p } = active;
     const g = layer.g;
     g.clearRect(0, 0, g.canvas.width, g.canvas.height);
     g.save();
@@ -50,30 +52,31 @@ export function createRenderer() {
     }
   }
   // Capture only the active sprite frame. Never read pixels from the game canvas.
+  let sprite = null;
+  const probe = {
+    globalAlpha: 1,
+    save() {},
+    restore() {},
+    fillRect() {},
+    strokeRect() {},
+    fillText() {},
+    drawImage(image, sx, sy, w, h) {
+      if (arguments.length === 9 && w > 0 && h > 0 && w <= 256 && h <= 256 && (!sprite || sprite.h < h))
+        sprite = {
+          image,
+          sx,
+          sy,
+          w,
+          h,
+        };
+    },
+  };
   function spriteOutline(hero, p) {
     if (!hero?.drawIcon) return null;
-    let sprite = null;
+    probe.globalAlpha = 1;
     let token = tokens.get(hero);
     let outline = outlines.get(token);
     if (outline) outline.used = true;
-    const probe = {
-      globalAlpha: 1,
-      save() {},
-      restore() {},
-      fillRect() {},
-      strokeRect() {},
-      fillText() {},
-      drawImage(image, sx, sy, w, h) {
-        if (arguments.length === 9 && w > 0 && h > 0 && w <= 256 && h <= 256 && (!sprite || sprite.h < h))
-          sprite = {
-            image,
-            sx,
-            sy,
-            w,
-            h,
-          };
-      },
-    };
     try {
       hero.drawIcon(probe, true);
       if (!sprite) return null;
@@ -116,32 +119,30 @@ export function createRenderer() {
       return outline;
     } catch {
       return null;
+    } finally {
+      sprite = null;
     }
   }
   function paint(ctx, p, t, front, frame) {
     const active = pool.get(p.id, () => setup(p));
-    const tick = fl(t * 30);
+
     const head = front ? frame.height / (48 * frame.scale) : 0;
     // Very tall or short actors may need different cutouts in the same frame.
     // Keep an unmasked front for them instead of rebuilding it per actor.
     const clip = front && !frame.self && frame.group && Math.abs(head - frame.group.head) > 1e-8;
     const mask = clip ? 0 : head;
     const layer = clip
-      ? (active.plain ??= { g: buffer(X * 2, Y + 68), tick: -1 })
+      ? (active.plain ??= { g: buffer(width, height), tick: -1 })
       : active.layers[Number(front)];
-    const generated = layer.tick !== tick || Math.abs(layer.head - mask) > 1e-8;
-    if (generated) {
-      render(layer, p, tick / 30, front, mask);
-      layer.head = mask;
-      layer.tick = tick;
-    }
+    if (clip) layer.idle = null;
+    const generated = updateLayer(active, layer, t, front, frame, render, mask);
     ctx.save();
     try {
       ctx.imageSmoothingEnabled = false;
       const scale = frame.scale;
       if (clip) {
         const path = new Path2D();
-        path.rect(-X, -Y, X * 2, Y + 68);
+        path.rect(-X, -Y, width, height);
         path.rect(-10 * head, -43 * head, 20 * head, 16 * head);
         ctx.clip(path, 'evenodd');
       }
@@ -209,6 +210,7 @@ export function createRenderer() {
       outlines.clear();
     },
     layers: pool.size,
+    setActiveCount: pool.setActiveCount,
     prune(t) {
       pool.prune(t);
       for (const [key, outline] of outlines) {

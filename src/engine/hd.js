@@ -15,6 +15,7 @@ export function createRenderer(images) {
       styles[frame.p.style].drawName(ctx, frame, below);
     },
     layers: pool.size,
+    setActiveCount: pool.setActiveCount,
     prune(t) {
       pool.prune(t);
       lights.prune(t);

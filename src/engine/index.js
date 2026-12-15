@@ -3,6 +3,7 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
   const modules = new Map(),
     renderers = new Map(),
     images = new Map(),
+    idle = new Map(),
     pending = new Map(),
     failed = new Map();
   let needNames = true,
@@ -13,12 +14,26 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
   const ready = (p) => !!p && renderers.has(p.kind) && (p.kind === 'pixel' || images.has(p.id));
   const renderer = (p) => renderers.get(p.kind);
   const nameReady = (p) => p.kind === 'pixel' || !!images.get(p.id)?.name;
+  function capacity(kind) {
+    const renderer = renderers.get(kind);
+    if (!renderer?.setActiveCount) return;
+    let count = 0;
+    for (const p of wanted.values()) if (p.kind === kind) count++;
+    renderer.setActiveCount(count);
+  }
+  function drop(key) {
+    images.delete(key);
+    idle.delete(key);
+  }
   function ensure(kind) {
     if (!modules.has(kind)) {
       const task = Promise.resolve()
         .then(() => loadModule(kind))
         .then((mod) => {
-          if (!closed) renderers.set(kind, mod.createRenderer(images));
+          if (!closed) {
+            renderers.set(kind, mod.createRenderer(images));
+            capacity(kind);
+          }
         })
         .catch((err) => {
           modules.delete(kind);
@@ -32,7 +47,7 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     if (testing) return;
     let spare = 0;
     for (const key of [...images.keys()].reverse()) {
-      if (!wanted.has(key) && ++spare > 3) images.delete(key);
+      if (!wanted.has(key) && ++spare > 3) drop(key);
     }
   }
   function pump() {
@@ -87,6 +102,7 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     const next = new Map(presets.filter(Boolean).map((p) => [p.id, p]));
     if (!modeChanged && next.size === wanted.size && [...next.keys()].every((id) => wanted.has(id))) return;
     wanted = next;
+    for (const kind of renderers.keys()) capacity(kind);
     for (const [id, controller] of pending)
       if (!wanted.has(id)) {
         pending.delete(id);
@@ -95,6 +111,7 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     for (const id of failed.keys()) if (!wanted.has(id)) failed.delete(id);
     for (const id of wanted.keys())
       if (images.has(id)) {
+        if (needNames || idle.get(id)?.spare) idle.delete(id);
         const value = images.get(id);
         images.delete(id);
         images.set(id, value);
@@ -105,6 +122,7 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
   // Keep the hero's texture across maps, but drop the previous crowd and all frame buffers.
   function reset(keep) {
     testing = trimNext = false;
+    idle.clear();
     request(keep ? [keep] : []);
     for (const id of images.keys()) if (id !== keep?.id) images.delete(id);
     for (const r of renderers.values()) r.reset();
@@ -122,6 +140,26 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     modules.clear();
   }
   function prune(t) {
+    // Limit both count and lifetime of spare assets. A live aura may lose just its unused plate.
+    if (!testing)
+      for (const [id, pair] of images) {
+        const spare = !wanted.has(id);
+        if (!spare && (needNames || !pair.name)) {
+          idle.delete(id);
+          continue;
+        }
+        const since = idle.get(id);
+        if (!since || since.spare !== spare || t < since.t) {
+          idle.set(id, { spare, t });
+          continue;
+        }
+        if (t - since.t < 4800) continue;
+        if (spare) drop(id);
+        else {
+          images.set(id, { art: pair.art, name: null });
+          idle.delete(id);
+        }
+      }
     for (const renderer of renderers.values()) renderer.prune?.(t);
   }
   function setTrial(value) {

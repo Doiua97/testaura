@@ -151,3 +151,25 @@ fieldset:disabled {
 .results span {
   overflow-wrap: anywhere;
 }
+.bench-status {
+  color: #ffe4a3;
+  text-align: center;
+  font-size: 11px;
+  padding: 6px 0;
+}
+.bench-output {
+  margin: 6px 0;
+}
+.bench-output b {
+  white-space: nowrap;
+}
+.bench-report {
+  width: 100%;
+  resize: vertical;
+  background: #101117;
+  border: 1px solid #484550;
+  font:
+    11px/1.45 Arial,
+    sans-serif;
+  color: #d5d5df;
+}

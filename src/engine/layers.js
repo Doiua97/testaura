@@ -1,3 +1,4 @@
+import { updateLayer } from './frame.js';
 import { drawPlate, referenceFrame, drawSurface } from './raster.js';
 import { sin, pulse, glow, arcs, dust, W, C, surface } from '../effects/layers.js';
 import { effects } from '../auras/hd.js';
@@ -84,13 +85,8 @@ export function layeredRenderer(images, pool) {
       ref === frame ? target : Math.max(40, Math.min(C, Math.round((W * zoom * ref.scale) / frame.scale)));
     const lift = Math.min(128, Math.round((liftFor(p, ref) * px) / (W * (ref?.scale || 1))));
     const active = pool.get([p.id, px, lift].join('/'), () => setup(p, px, lift));
-    const l = active.layers[Number(front)],
-      tick = Math.floor(t * 30);
-    const generated = l.tick !== tick;
-    if (generated) {
-      drawLayer(active, l, tick / 30, front);
-      l.tick = tick;
-    }
+    const l = active.layers[Number(front)];
+    const generated = updateLayer(active, l, t, front, frame, drawLayer);
     drawSurface(ctx, m, zoom, active, l.canvas, target);
     return generated;
   }
