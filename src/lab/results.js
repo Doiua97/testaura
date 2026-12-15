@@ -1,3 +1,4 @@
+import { HD_SCALE } from '../engine/layout.js';
 const levels = ['pełne', 'zrównoważone', 'oszczędne'];
 export const number = (v, places = 1) => v.toFixed(places).replace('.', ',');
 export const ms = (v) => number(v, 2) + ' ms';
@@ -51,8 +52,8 @@ export function formatReport(state, version) {
     lines.push(
       c.hero +
         ' • skala ' +
-        c.scale +
-        '% • mapa ' +
+        (c.mixed ? 'HD ' + HD_SCALE + '% i pikselowe 100%' : c.scale + '%') +
+        ' • mapa ' +
         Math.round(r.zoom * 100) +
         '% • ramki ' +
         (c.mapLabels ? 'wł. (' + c.frames + ')' : 'wył.'),
@@ -80,12 +81,25 @@ export function formatReport(state, version) {
         ms(a.pixelMs) +
         ' • scena ' +
         ms(a.sceneMs),
-      'Pamięć aktywnych grafik i buforów (szacunek)  ' +
+      'Warstwy aur  rysowania ' +
+        r.layers.draws +
+        ' • wygenerowane ' +
+        r.layers.generated +
+        ' • użyte ponownie ' +
+        r.layers.reused +
+        (r.layers.draws ? ' (' + number((100 * r.layers.reused) / r.layers.draws) + '%)' : ''),
+      'Pamięć na starcie (szacunek)  ' +
         mib(c.total) +
         ' • zestawy ' +
         c.buffers +
         ' • ramki ' +
         mib(c.labelBytes),
+      'Aktywne grafiki i bufory  średnio ' +
+        mib(r.memory.average) +
+        ' • maks. ' +
+        mib(r.memory.peak) +
+        ' • maks. z zapasem grafik ' +
+        mib(r.memory.cachedPeak),
     );
     if (r.changed) lines.push('* Zmienił się skład lub tempo aur. Wynik orientacyjny.');
   }
@@ -98,7 +112,7 @@ export function results({ el, button, layout, comparison, version, win, setStatu
   const help = el('div', 'test-help');
   help.append(
     el('strong', '', '8 automatycznych prób'),
-    el('div', '', '1–3   Twoja aura HD 65%, HD 145% i pikselowa 100%'),
+    el('div', '', '1–3   HD ' + HD_SCALE + '% bez ramki i z ramką, potem pikselowa 100%'),
     el('div', '', '4–5   Wszyscy gracze z aurami HD, potem pikselowymi'),
     el('div', '', '6–8   Aury mieszane, identyczne i mieszane z ramkami'),
     el(

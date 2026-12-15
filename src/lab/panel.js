@@ -1,3 +1,4 @@
+import { HD_SCALE } from '../engine/layout.js';
 import panelCss from './panel.css';
 import tabsCss from './tabs.css';
 import { tabs } from './tabs.js';
@@ -24,6 +25,8 @@ export function createPanel({
     toggle,
     status,
     mapCheck,
+    sizeRow,
+    scaleReset,
     scaleInput,
     sizeText,
     select,
@@ -139,6 +142,15 @@ export function createPanel({
     };
   }
   function setScale(v, persist = false) {
+    const hd = catalog.get(state.id)?.kind === 'hd';
+    sizeRow.hidden = !catalog.has(state.id);
+    scaleInput.hidden = scaleInput.disabled = scaleReset.hidden = scaleReset.disabled = hd || sizeRow.hidden;
+    if (hd) {
+      sizeText.textContent = 'Stała wielkość HD · ' + HD_SCALE + '%';
+      scaleInput.value = String(HD_SCALE);
+      return;
+    }
+    if (sizeRow.hidden) return;
     state.scale = clamp(Number(v) || 100, 65, 145);
     sizeText.textContent = 'Wielkość: ' + state.scale + '%';
     scaleInput.value = String(state.scale);
@@ -146,6 +158,7 @@ export function createPanel({
   }
   function controls() {
     select.value = state.id;
+    setScale(state.scale);
     nickCheck.checked = state.nick;
     mapCheck.checked = state.mapNick;
     mapCheck.disabled = !nickEnabled();
@@ -196,10 +209,10 @@ export function createPanel({
       }
       select.append(group);
     }
-    const sizeRow = el('div', 'size');
+    sizeRow = el('div', 'size');
     sizeText = el('label');
     sizeText.htmlFor = 'aura-size';
-    const scaleReset = button('reset', '100%', 'Przywróć wielkość 100%');
+    scaleReset = button('reset', '100%', 'Przywróć wielkość 100%');
     sizeRow.append(sizeText, scaleReset);
     scaleInput = el('input');
     scaleInput.type = 'range';
@@ -300,7 +313,6 @@ export function createPanel({
     });
     shadow.append(style, toggle, panel);
     doc.documentElement.append(ui);
-    setScale(state.scale);
     controls();
     ui.hidden = state.hidden;
     setOpen(state.open && !state.hidden, false);

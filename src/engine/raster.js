@@ -1,3 +1,14 @@
+import { layout } from './layout.js';
+
+export function drawPlate(ctx, img, style, x, cy, half) {
+  const { cap, centre, height } = layout[style];
+  const left = x - half,
+    top = cy - height / 2;
+  ctx.drawImage(img, 0, 0, cap, height, left, top, cap, height);
+  ctx.drawImage(img, cap, 0, centre, height, left + cap, top, 2 * (half - cap), height);
+  ctx.drawImage(img, cap + centre, 0, cap, height, x + half - cap, top, cap, height);
+}
+
 export function referenceFrame(frame) {
   if (!frame || frame.self) return frame;
   return frame.group?.reference ?? frame;

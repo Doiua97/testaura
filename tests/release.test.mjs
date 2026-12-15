@@ -40,5 +40,22 @@ test('release lists only the required bundles and one WebP pair per HD aura', as
 test('the 34 runtime WebP textures stay within the release budget', () => {
   const files = Object.keys(manifest.files).filter((f) => f.endsWith('.webp'));
   assert.equal(files.length, 34);
-  assert.ok(files.reduce((bytes, f) => bytes + read(f).length, 0) < 1200000);
+  assert.ok(files.reduce((bytes, f) => bytes + read(f).length, 0) < 400000);
+});
+
+test('native 70% lossless WebP files match both Canvas styles, including the three name slices', () => {
+  for (const p of presets.filter((p) => p.kind === 'hd')) {
+    const [size, width, height] = p.style === 'pieces' ? [77, 160, 26] : [83, 168, 30];
+    for (const [part, w, h] of [
+      ['aura', size, size],
+      ['name', width, height],
+    ]) {
+      const data = read('assets/' + p.id + '/' + part + '.webp');
+      assert.equal(data.toString('ascii', 12, 16), 'VP8L');
+      assert.equal(data[20], 0x2f);
+      const bits = data.readUInt32LE(21);
+      assert.equal((bits & 16383) + 1, w);
+      assert.equal(((bits >>> 14) & 16383) + 1, h);
+    }
+  }
 });

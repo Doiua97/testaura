@@ -1,4 +1,4 @@
-import { referenceFrame, drawSurface } from './raster.js';
+import { drawPlate, referenceFrame, drawSurface } from './raster.js';
 import { sin, pulse, glow, arcs, dust, W, C, surface } from '../effects/layers.js';
 import { effects } from '../auras/hd.js';
 export function layeredRenderer(images, pool) {
@@ -86,11 +86,13 @@ export function layeredRenderer(images, pool) {
     const active = pool.get([p.id, px, lift].join('/'), () => setup(p, px, lift));
     const l = active.layers[Number(front)],
       tick = Math.floor(t * 30);
-    if (l.tick !== tick) {
+    const generated = l.tick !== tick;
+    if (generated) {
       drawLayer(active, l, tick / 30, front);
       l.tick = tick;
     }
     drawSurface(ctx, m, zoom, active, l.canvas, target);
+    return generated;
   }
   function drawName(ctx, frame, below) {
     const { p, x, y, nick, height, scale } = frame;
@@ -114,13 +116,10 @@ export function layeredRenderer(images, pool) {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
-    const half = Math.max(39, Math.ceil(Math.min(180, ctx.measureText(nick).width) / 2) + 24),
-      left = x - half;
+    const half = Math.max(39, Math.ceil(Math.min(180, ctx.measureText(nick).width) / 2) + 24);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, 72, 64, left, cy - 15, 28, 30);
-    ctx.drawImage(img, 72, 0, 112, 64, left + 28, cy - 15, half * 2 - 56, 30);
-    ctx.drawImage(img, 184, 0, 72, 64, x + half - 28, cy - 15, 28, 30);
+    drawPlate(ctx, img, p.style, x, cy, half);
     const g = ctx.createLinearGradient(x - half + 22, 0, x + half - 22, 0),
       u = 0.18 + 0.64 * pulse(t * 2);
     g.addColorStop(0, p.metal);

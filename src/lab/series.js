@@ -1,13 +1,14 @@
+import { HD_SCALE, scaleFor } from '../engine/layout.js';
 import { createComparison } from './comparison.js';
 
 export const scenarios = [
-  ['HD 65%', 'hd', 65],
-  ['HD 145%', 'hd', 145],
+  ['HD ' + HD_SCALE + '%', 'hd', HD_SCALE],
+  ['HD z ramką', 'hd', HD_SCALE, false, true],
   ['Pikselowa 100%', 'pixel', 100],
-  ['Grupa HD', 'hd', 100, true],
+  ['Grupa HD', 'hd', HD_SCALE, true],
   ['Grupa pikselowa', 'pixel', 100, true],
   ['Mieszane', 'mixed', 100, true],
-  ['Ta sama HD', 'same', 100, true],
+  ['Ta sama HD', 'same', HD_SCALE, true],
   ['Mix z ramkami', 'mixed', 100, true, true],
 ];
 
@@ -76,7 +77,16 @@ function unavailable(p, m) {
 }
 
 export function createSeries({ now, catalog, settings, runtime }) {
-  const pair = createComparison(now);
+  function memory(m) {
+    const stats = runtime.stats();
+    const surfaces = stats.pixelBytes + stats.hdBytes + m.labelBytes;
+    return {
+      total: stats.activeDecoded + surfaces,
+      cached: (stats.decoded ?? stats.activeDecoded) + surfaces,
+      buffers: stats.buffers,
+    };
+  }
+  const pair = createComparison(now, memory);
   const state = { running: false, rows: [], reason: '', progress: 0, total: scenarios.length };
   let roster, lastChange;
   let profiles, profile, anchor, previous, started, readySince, pending, retries, missingSince;
@@ -180,16 +190,17 @@ export function createSeries({ now, catalog, settings, runtime }) {
       readySince ??= t;
       state.phase = 'Rozgrzewanie buforów';
       if (t - readySince < 1200) return true;
-      const stats = runtime.stats();
+      const stats = memory(m);
       pair.begin(
         {
           crowd: profile.crowd,
-          scale: profile.scale,
+          scale: scaleFor(profile.hero, profile.scale),
+          mixed: profile.mode === 'mixed',
           mapLabels: profile.mapNick,
           frames: m.names,
           hero: profile.hero.name,
           buffers: stats.buffers,
-          total: stats.activeDecoded + stats.pixelBytes + stats.hdBytes + m.labelBytes,
+          total: stats.total,
           labelBytes: m.labelBytes,
         },
         t,

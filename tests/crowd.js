@@ -101,6 +101,12 @@ window.setupCrowd = ([mode, N, run]) => {
     };
   };
   const ui = document.querySelector('#doiua-aura-lab').shadowRoot;
+  // Compare HD runs at the same physical size even if the baseline still has an HD slider.
+  const scale = ui.querySelector('#aura-size');
+  if ((same || onlyHD) && scale && !scale.disabled) {
+    scale.value = 70;
+    scale.dispatchEvent(new Event('input'));
+  }
   ui.querySelector('#simulate').click();
   const range = ui.querySelector('#limit');
   // The old release has a 32-person UI limit. Only extend that slider on the test page.

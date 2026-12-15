@@ -5,7 +5,7 @@ import { samples } from '../engine/timing.js';
 const phases = [false, true, true, false];
 const block = 6000,
   warmup = 1000;
-export function createComparison(now) {
+export function createComparison(now, readMemory) {
   const state = { running: false, reason: '', result: null };
   let first, previous, since, index, enabled, baseline, count;
   // Only aggregated intervals leave the sampler. Never export positions.
@@ -58,6 +58,11 @@ export function createComparison(now) {
         min: Infinity,
         max: 0,
         total: 0,
+        memoryTotal: 0,
+        memoryPeak: 0,
+        cachedPeak: 0,
+        draws: 0,
+        generated: 0,
         groups: groupsNow,
         groupMin: Infinity,
         groupMax: 0,
@@ -107,6 +112,14 @@ export function createComparison(now) {
         a.groupMin = Math.min(a.groupMin, groupsNow);
         a.groupMax = Math.max(a.groupMax, groupsNow);
         a.groupTotal += groupsNow;
+        a.draws += metrics.layerDraws ?? 0;
+        a.generated += metrics.generated ?? 0;
+        if (readMemory) {
+          const { total, cached } = readMemory(metrics);
+          a.memoryTotal += total;
+          a.memoryPeak = Math.max(a.memoryPeak, total);
+          a.cachedPeak = Math.max(a.cachedPeak, cached);
+        }
       }
       (moved ? moving : still)[Number(state.on)].add(t - previous, state.on ? cost : null);
       (state.on ? enabled : baseline).add(t - previous, state.on ? cost : null);
@@ -130,6 +143,10 @@ export function createComparison(now) {
           off: baseline.summary(),
           on,
           average: a.total / on.frames,
+          layers: { draws: a.draws, generated: a.generated, reused: a.draws - a.generated },
+          memory: readMemory
+            ? { average: a.memoryTotal / on.frames, peak: a.memoryPeak, cachedPeak: a.cachedPeak }
+            : null,
           patterns: { min: a.groupMin, max: a.groupMax, average: a.groupTotal / on.frames },
           moving: { off: moving[0].summary(), on: moving[1].summary() },
           still: { off: still[0].summary(), on: still[1].summary() },

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { samples } from '../src/engine/timing.js';
-import { createPool } from '../src/engine/pool.js';
+import { createPool, createLightPool } from '../src/engine/pool.js';
 import { createCadence } from '../src/engine/cadence.js';
 import { createComparison } from '../src/lab/comparison.js';
 
@@ -158,4 +158,46 @@ test('movement is sampled in both conditions and pattern counts use only painted
   assert.equal(r.moving.on.ms, 1.5);
   assert.equal(r.still.off.ms, 0);
   assert.equal(r.changed, true);
+});
+
+test('memory and reuse include only measured intervals with effects', () => {
+  let calls = 0;
+  const compare = createComparison(
+    () => 0,
+    () => {
+      calls++;
+      return { total: calls % 2 ? 100 : 150, cached: calls % 2 ? 120 : 190 };
+    },
+  );
+  const e = { hero: { d: { id: 5 }, rx: 1, ry: 1 } };
+  const m = {
+    hd: 1,
+    pixel: 0,
+    visible: 1,
+    drawn: 1,
+    signature: 7,
+    groups: 1,
+    level: 0,
+    layerDraws: 2,
+    generated: 1,
+  };
+  compare.begin();
+  for (let t = 0; t <= 24000; t += 20) compare.next(t, e, {}, m, { hd: 0, pixel: 0, scene: 0 }, 1);
+  assert.equal(calls, 500);
+  assert.deepEqual(compare.state.result.memory, { average: 125, peak: 150, cachedPeak: 190 });
+  assert.deepEqual(compare.state.result.layers, { draws: 1000, generated: 500, reused: 500 });
+});
+
+test('light colours being drawn are retained while inactive colours expire', () => {
+  const lights = createLightPool(() => ({ width: 10, height: 20 }));
+  const active = lights.get('a');
+  lights.get('b');
+  lights.prune(100);
+  assert.equal(lights.bytes(), 1600);
+  lights.get('a');
+  lights.prune(3400);
+  assert.equal(lights.bytes(), 800);
+  assert.equal(lights.get('a'), active);
+  lights.clear();
+  assert.equal(lights.bytes(), 0);
 });

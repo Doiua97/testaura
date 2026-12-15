@@ -97,16 +97,25 @@ def check(browser):
     assert report.count("Ruch  bez aur ") == 8
     assert report.count("Bez zmiany pozycji  bez aur ") == 8
     assert "bez aur –" not in report and "z aurami –" not in report
+    assert report.count("Aktywne grafiki i bufory  średnio ") == 8
+    assert report.count("Warstwy aur  rysowania ") == 8
+    assert "rysowania 0 " not in report and "wygenerowane 0 " not in report
     assert "Pamięć" in report and "100%" in report
     assert "NaN" not in report and "undefined" not in report
     parts = report.split("\n\n")[1:9]
     assert (
-        "65%" in parts[0] and "145%" in parts[1] and "Relikwiarz Otchłani" in parts[1]
+        "70%" in parts[0]
+        and "70%" in parts[1]
+        and "ramki wł. (1)" in parts[1]
+        and "Relikwiarz Otchłani" in parts[1]
     )
     assert "HD 0 • pikselowe 1" in parts[2]
     assert "HD 3 • pikselowe 0" in parts[3]
     assert "HD 0 • pikselowe 3" in parts[4]
     assert "HD 2 • pikselowe 1" in parts[5]
+    assert (
+        "HD 70% i pikselowe 100%" in parts[5] and "HD 70% i pikselowe 100%" in parts[7]
+    )
     assert "HD 3 • pikselowe 0" in parts[6] and "wzory 1 " in parts[6]
     assert "Różne wzory w pomiarze  1 • średnio 1,00" in parts[6]
     assert "Różne wzory w pomiarze  3 • średnio 3,00" in parts[3]

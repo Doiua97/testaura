@@ -1,5 +1,7 @@
+import { createLightPool } from '../engine/pool.js';
+import { layout } from '../engine/layout.js';
 const C = 512,
-  W = 118,
+  W = layout.layers.width,
   TAU = Math.PI * 2,
   { sin, cos, PI } = Math;
 function surface(w, h) {
@@ -11,22 +13,21 @@ function surface(w, h) {
 const fract = (x) => x - Math.floor(x),
   rnd = (n) => fract(sin(n * 134.41 + 4.1) * 47531.4),
   pulse = (x) => 0.5 + 0.5 * cos(x);
-const glows = new Map();
+const glows = createLightPool((c) => {
+  const img = surface(64, 64);
+  const h = img.getContext('2d'),
+    v = h.createRadialGradient(32, 32, 0, 32, 32, 32);
+  v.addColorStop(0, c + 'df');
+  v.addColorStop(0.24, c + '7a');
+  v.addColorStop(0.65, c + '24');
+  v.addColorStop(1, c + '00');
+  h.fillStyle = v;
+  h.fillRect(0, 0, 64, 64);
+  return img;
+});
 function glow(g, x, y, w, h, c, a) {
   if (a <= 0 || w <= 0 || h <= 0) return;
-  let img = glows.get(c);
-  if (!img) {
-    img = surface(64, 64);
-    const h = img.getContext('2d'),
-      v = h.createRadialGradient(32, 32, 0, 32, 32, 32);
-    v.addColorStop(0, c + 'df');
-    v.addColorStop(0.24, c + '7a');
-    v.addColorStop(0.65, c + '24');
-    v.addColorStop(1, c + '00');
-    h.fillStyle = v;
-    h.fillRect(0, 0, 64, 64);
-    glows.set(c, img);
-  }
+  const img = glows.get(c);
   const old = g.globalAlpha;
   g.globalAlpha *= Math.min(1, a);
   g.drawImage(img, x - w, y - h, w * 2, h * 2);

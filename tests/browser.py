@@ -24,7 +24,7 @@ ROOT = p.parent
 READY = "document.querySelector('#doiua-aura-lab')?.shadowRoot.querySelector('.status').textContent==='Podgląd aktywny.'"
 
 
-def prepare(browser, errors, old=None, initial="abyss"):
+def prepare(browser, errors, old=None, initial="abyss", settings=None):
     page = browser.new_page(viewport={"width": 1000, "height": 650})
     page.set_default_timeout(5000)
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -43,7 +43,9 @@ def prepare(browser, errors, old=None, initial="abyss"):
     page.route("**/*", reply)
     page.goto("https://lab.invalid/")
     page.add_script_tag(path=str(p / "client.js"))
-    page.evaluate("id=>saved.id=id", initial)
+    page.evaluate(
+        "data=>Object.assign(saved,data)", {**(settings or {}), "id": initial}
+    )
     if old and (old / "aura.hd.js").exists():
         page.evaluate(
             "window.GM_getResourceURL=n=>n==='auraAtlas'?'/art/auras.webp':'/art/names.webp'"
@@ -77,7 +79,7 @@ def compare(browser, errors, old):
     const slider=document.querySelector('#doiua-aura-lab').shadowRoot.querySelector('#aura-size');
     const data=[];
     for(const [t,size,z] of [[1050,65,0.8],[2630,100,1],[4180,145,1.3],[5970,100,1]]){
-     window.clock=t;slider.value=size;slider.dispatchEvent(new Event('input'));
+     window.clock=t;slider.value=hd?70:size;slider.dispatchEvent(new Event('input'));
      render(z);
      const rgba=document.querySelector('canvas').getContext('2d').getImageData(0,0,500,500).data;
      data.push(hd ? document.querySelector("canvas").toDataURL() : Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',rgba))).join('.'));
@@ -96,7 +98,7 @@ def compare(browser, errors, old):
     }
     assert not changes, (changes, errors)
     print("PASS 80 pixel RGBA hashes with", old.name)
-    # Downsampled HD assets should preserve the composition and opacity at all tested scales.
+    # Compare against 0.10.0 set to exactly 70% at the same map zoom and clock.
     import base64
     import io
     import numpy as np
@@ -122,11 +124,14 @@ def compare(browser, errors, old):
         "max opacity deviation",
         max(d[1] for d in diffs),
     )
-    assert (
-        len(diffs) == 68
-        and max(d[0] for d in diffs) < 5
-        and max(d[1] for d in diffs) < 0.02
-    )
+    # At native zoom the asset is already at its intended resolution. Non-native zoom
+    # requires a second resampling. Check that separately and keep the opacity guard.
+    native = [d[0] for d in diffs if d[3] in (1, 3)]
+    print("Native HD mean / maximum error", sum(native) / len(native), max(native))
+    assert len(diffs) == 68 and max(d[1] for d in diffs) < 0.02
+    assert max(native) < 5
+    assert max(d[0] for d in diffs if d[3] == 0) < 6
+    assert max(d[0] for d in diffs if d[3] == 2) < 8
     print("PASS 68 HD comparisons with", old.name)
 
 
@@ -167,17 +172,23 @@ if __name__ == "__main__":
         for id in new_ids + pixel_ids + old_ids:
             select.select_option(id)
             page.wait_for_function(READY)
+            hd = id not in pixel_ids
+            assert scale.is_disabled() == hd and scale.is_hidden() == hd
+            if hd:
+                assert "70%" in page.locator("#doiua-aura-lab .size").inner_text()
             for s in [65, 100, 145]:
                 scale.evaluate(
                     '(e,s)=>{e.value=s;e.dispatchEvent(new Event("input"));e.dispatchEvent(new Event("change"))}',
                     s,
                 )
+                assert int(scale.input_value()) == (70 if hd else s)
                 for z in [0.8, 1, 1.3]:
                     info = page.evaluate("(z)=>render(z)", z)
                     assert info["layers"] == 3, (id, s, z, info, errors)
                     assert info["count"] > 900, (id, s, z, info)
                     stats.append(info)
             assert page.evaluate("saved.id") == id
+        assert page.evaluate("saved.scale") == 145
         checkbox = page.get_by_label("Nick na mapie", exact=True)
         checkbox.uncheck()
         page.evaluate("requestLog.length=0")

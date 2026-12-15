@@ -1,3 +1,4 @@
+import { scaleFor, HD_SCALE } from '../engine/layout.js';
 import { samples } from '../engine/timing.js';
 import { createLabels } from '../engine/labels.js';
 import { createCadence } from '../engine/cadence.js';
@@ -88,10 +89,13 @@ export function createMapAdapter({
     labels = createLabels();
   const sample = samples(),
     cost = { scene: 0, hd: 0, pixel: 0 };
-  let cacheNames = false,
+  let pruneAt = 0,
+    cacheNames = false,
     trial = null;
   const metrics = {
     ...sample.summary(),
+    layerDraws: 0,
+    generated: 0,
     painted: 0,
     paintedGroups: 0,
     paintedSignature: 0,
@@ -120,12 +124,15 @@ export function createMapAdapter({
         const before = now();
         g.save();
         try {
-          if (kind === 'name') f.renderer.drawName(g, f, settings.below);
-          else {
+          if (kind === 'name') {
+            f.renderer.drawName(g, f, settings.below);
+            if (f.labels) metrics.labelBytes = labels.size();
+          } else {
             g.translate(f.x, f.y);
             g.scale(f.scale, f.scale);
             if (f.opacity < 1) g.globalAlpha *= f.opacity;
-            f.renderer.paint(g, f.p, f.t, kind === 'front', f);
+            if (f.renderer.paint(g, f.p, f.t, kind === 'front', f)) metrics.generated++;
+            metrics.layerDraws++;
             // Count an actor once after a successful aura layer. A label alone is not an aura.
             if (!f.painted) {
               f.painted = true;
@@ -156,6 +163,7 @@ export function createMapAdapter({
   function clear() {
     for (let i = 0; i < metrics.drawn; i++) slots[i].f.hero = null;
     metrics.paintedGroups = metrics.paintedSignature = metrics.painted = metrics.paintedHD = metrics.own = 0;
+    metrics.layerDraws = metrics.generated = 0;
     metrics.names = 0;
     metrics.selfDrawn = false;
     metrics.hd =
@@ -179,6 +187,7 @@ export function createMapAdapter({
     cadence.reset();
     labels.clear();
     metrics.labelBytes = 0;
+    pruneAt = 0;
     cacheNames = false;
   }
   function reset(keep) {
@@ -191,15 +200,13 @@ export function createMapAdapter({
     runtime.reset(keep);
     mapKey = null;
   }
-  function pause() {
+  function pause(hero) {
     comparison?.cancel('Ukryto kartę. Powtórz test.');
     clear();
     resetClock();
-    if (trial) {
-      trial = null;
-      runtime.setTrial(false);
-    }
-    runtime.request([]);
+    trial = null;
+    slots.length = 0;
+    runtime.suspend(hero ? resolve(hero, true) : undefined);
   }
 
   function draw(e, tm) {
@@ -225,6 +232,11 @@ export function createMapAdapter({
     let enabled = true;
     if (comparison?.state.running) {
       enabled = comparison.next(tm, e, canvas, metrics, cost, zoom);
+      if (enabled && tm >= pruneAt) {
+        labels.prune();
+        runtime.prune?.(tm);
+        pruneAt = tm + 800;
+      }
       // A test never feeds its hidden stages into normal adaptation or evicts warm assets.
       previous = since = null;
       sample.reset();
@@ -274,9 +286,9 @@ export function createMapAdapter({
         f = item.f;
       if (self) Object.assign(f, anchor);
       else if (!position(h, f)) return false;
-      f.scale = (Math.max(0.8, Math.min(1.5, f.height / 48)) * view.scale) / 100;
+      const factor = Math.max(0.8, Math.min(1.5, f.height / 48));
       // Retain partially visible rings, ornaments and wide nameplates at the edges.
-      const pad = Math.max(136, Math.ceil(126 * f.scale) + 20);
+      const pad = Math.max(136, Math.ceil((126 * factor * Math.max(HD_SCALE, view.scale ?? 100)) / 100) + 20);
       if (
         f.x + pad < 0 ||
         f.x - pad > width ||
@@ -288,6 +300,7 @@ export function createMapAdapter({
       }
       const p = self ? current : choose(h, false);
       if (!p || broken.has(p.id)) return false;
+      f.scale = (factor * scaleFor(p, view.scale)) / 100;
       const distance = hasHero ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
       f.self = self;
       f.group = cadence.add(p, distance, self, f);

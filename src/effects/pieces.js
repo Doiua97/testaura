@@ -1,5 +1,7 @@
+import { createLightPool } from '../engine/pool.js';
+import { layout } from '../engine/layout.js';
 const CELL = 512,
-  WIDTH = 110,
+  WIDTH = layout.pieces.width,
   TAU = Math.PI * 2;
 const { sin, cos, PI } = Math;
 function surface(w, h) {
@@ -24,10 +26,9 @@ function pigment(c) {
   a.fillRect(0, 0, 96, 96);
   return canvas;
 }
-const lights = new Map();
+const lights = createLightPool(pigment);
 function glow(g, x, y, w, h, c, alpha) {
   if (alpha <= 0) return;
-  if (!lights.has(c)) lights.set(c, pigment(c));
   const old = g.globalAlpha;
   g.globalAlpha *= Math.min(1, alpha);
   g.drawImage(lights.get(c), x - w, y - h, w * 2, h * 2);

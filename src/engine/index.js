@@ -109,6 +109,12 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     for (const id of images.keys()) if (id !== keep?.id) images.delete(id);
     for (const r of renderers.values()) r.reset();
   }
+  function suspend(keep) {
+    // Cancel work even if the hero was still loading. Keep at most one already decoded image pair.
+    const pair = keep && images.get(keep.id);
+    reset();
+    if (pair) images.set(keep.id, pair);
+  }
   function dispose() {
     reset();
     closed = true;
@@ -158,6 +164,7 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     nameReady,
     renderer,
     reset,
+    suspend,
     dispose,
     stats,
     hasErrors: () => failed.size > 0,

@@ -211,3 +211,38 @@ test('an incomplete frame response cannot cause a request loop or evict the aura
   assert.equal(engine.hasErrors(), false);
   engine.dispose();
 });
+
+test('hiding the page releases the crowd and buffers, keeping only the already decoded hero', async () => {
+  let resets = 0,
+    loads = 0;
+  const engine = createEngine({
+    loadModule: async () => ({
+      createRenderer: () => ({
+        reset() {
+          resets++;
+        },
+        layers: () => 0,
+      }),
+    }),
+    loadPair: async () => {
+      loads++;
+      return pair;
+    },
+  });
+  engine.request(hd.slice(0, 6));
+  await tick();
+  await tick();
+  assert.equal(engine.stats().textures, 6);
+  engine.suspend(hd[0]);
+  assert.equal(resets, 1);
+  assert.equal(engine.stats().textures, 1);
+  assert.ok(engine.ready(hd[0]));
+  assert.equal(engine.stats().activeDecoded, 0);
+  engine.request([hd[0]]);
+  await tick();
+  assert.equal(loads, 6);
+  engine.suspend(hd[1]);
+  assert.equal(engine.stats().textures, 0);
+  assert.equal(engine.loading(), 0);
+  engine.dispose();
+});

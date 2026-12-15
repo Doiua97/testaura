@@ -1,4 +1,4 @@
-import { referenceFrame, drawSurface } from './raster.js';
+import { drawPlate, referenceFrame, drawSurface } from './raster.js';
 import { PI, sin, glow, comet, star, pulse, ground, dust, surface, CELL, WIDTH } from '../effects/pieces.js';
 import { effects } from '../auras/hd.js';
 export function piecesRenderer(images, pool) {
@@ -113,11 +113,13 @@ export function piecesRenderer(images, pool) {
     const active = pool.get([p.id, px, lift].join('/'), () => setup(p, px, lift));
     const layer = active.layers[Number(front)],
       tick = Math.floor(t * 30);
-    if (layer.tick !== tick) {
+    const generated = layer.tick !== tick;
+    if (generated) {
       renderFrame(active, layer, tick / 30, front);
       layer.tick = tick;
     }
     drawSurface(ctx, m, zoom, active, layer.canvas, target);
+    return generated;
   }
 
   // Three slices keep the wing, crystal, laurel, lion and rose finials the same size for long names.
@@ -142,14 +144,10 @@ export function piecesRenderer(images, pool) {
     ctx.lineJoin = 'round';
     const w = Math.min(180, Math.ceil(ctx.measureText(nick).width));
     const half = Math.max(39, Math.ceil(w / 2) + 24);
-    const left = x - half,
-      sy = 0,
-      plates = images.get(p.id).name;
+    const plates = images.get(p.id).name;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(plates, 8, sy, 64, 55, left, cy - 13, 24, 26);
-    ctx.drawImage(plates, 72, sy, 112, 55, left + 24, cy - 13, 2 * half - 48, 26);
-    ctx.drawImage(plates, 184, sy, 64, 55, x + half - 24, cy - 13, 24, 26);
+    drawPlate(ctx, plates, p.style, x, cy, half);
     const g = ctx.createLinearGradient(x - half + 22, 0, x + half - 22, 0);
     const u = 0.18 + 0.64 * pulse(2 * t);
     g.addColorStop(0, p.metal);

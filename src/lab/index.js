@@ -179,7 +179,7 @@ export function start(host) {
     }
   }
   function visibility() {
-    if (doc.hidden) scene.pause();
+    if (doc.hidden) scene.pause(engine?.hero);
     else poll();
   }
   function poll() {

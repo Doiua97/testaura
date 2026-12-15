@@ -11,11 +11,11 @@ test('all eight recipes include the hero in the correct family and preserve iden
   assert.equal(plan.length, 8);
   assert.deepEqual(
     plan.map((p) => p.scale),
-    [65, 145, 100, 100, 100, 100, 100, 100],
+    [70, 70, 100, 70, 100, 100, 70, 100],
   );
   assert.deepEqual(
     plan.map((p) => p.nick && p.mapNick),
-    [false, false, false, false, false, false, false, true],
+    [false, true, false, false, false, false, false, true],
   );
   assert.deepEqual(
     plan.map((p) => p.hero.kind),
@@ -112,7 +112,7 @@ test('one click runs 8 A/B comparisons with 10 measured seconds per variant and 
   }
   assert.equal(rows[7].result.context.frames, 5);
   assert.equal(trial.profile, null);
-  const report = formatReport(trial.state, '0.10.0');
+  const report = formatReport(trial.state, '0.11.0');
   assert.equal(report.split('Różnica').length, 9);
   assert.doesNotMatch(report, /12300645|undefined|NaN|Infinity/);
 });
@@ -163,7 +163,7 @@ test('a changing crowd measures only active frames, never counts the off phases 
   assert.equal(r.max, 16);
   assert.equal(r.average, 10);
   assert.equal(r.on.frames, 400);
-  const report = formatReport(trial.state, '0.10.0');
+  const report = formatReport(trial.state, '0.11.0');
   assert.match(report, /Gracze z aurą  4–16 • średnio 10,0 • Ty 1 • pozostali 3–15/);
 });
 test('trial keeps decoded images reusable and restores normal retention after the series', async () => {

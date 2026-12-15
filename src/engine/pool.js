@@ -25,7 +25,7 @@ export function createPool(limit, reserve = Infinity) {
     for (const [k, v] of entries) {
       if (v.used === null) v.used = t;
       const idle = t - v.used;
-      if (idle > 10000 || (idle > 1800 && size > reserve)) {
+      if (idle > 4800 || (idle > 1800 && size > reserve)) {
         if (newest === v) newest = undefined;
         entries.delete(k);
         size -= layerBytes(v.item);
@@ -57,6 +57,38 @@ export function createPool(limit, reserve = Infinity) {
     },
     size() {
       return entries.size;
+    },
+  };
+}
+
+// A colour may be shared by unrelated effects. Track its use independently of individual layers.
+export function createLightPool(create) {
+  const entries = new Map();
+  let bytes = 0;
+  return {
+    get(colour) {
+      let entry = entries.get(colour);
+      if (!entry) {
+        const canvas = create(colour);
+        bytes += surfaceBytes(canvas);
+        entries.set(colour, (entry = { canvas, used: null }));
+      }
+      entry.used = null;
+      return entry.canvas;
+    },
+    prune(t) {
+      for (const [colour, entry] of entries) {
+        entry.used ??= t;
+        if (t - entry.used > 3200) {
+          bytes -= surfaceBytes(entry.canvas);
+          entries.delete(colour);
+        }
+      }
+    },
+    bytes: () => bytes,
+    clear() {
+      entries.clear();
+      bytes = 0;
     },
   };
 }

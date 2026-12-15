@@ -129,7 +129,8 @@ export function createRenderer() {
     const layer = clip
       ? (active.plain ??= { g: buffer(X * 2, Y + 68), tick: -1 })
       : active.layers[Number(front)];
-    if (layer.tick !== tick || Math.abs(layer.head - mask) > 1e-8) {
+    const generated = layer.tick !== tick || Math.abs(layer.head - mask) > 1e-8;
+    if (generated) {
       render(layer, p, tick / 30, front, mask);
       layer.head = mask;
       layer.tick = tick;
@@ -156,6 +157,7 @@ export function createRenderer() {
     } finally {
       ctx.restore();
     }
+    return generated;
   }
   function drawName(g, frame, below) {
     const { x, y, height, p, scale } = frame;
