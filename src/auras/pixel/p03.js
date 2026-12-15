@@ -12,6 +12,19 @@ export const preset = {
   order: 2,
 };
 import { sin, fl, peak } from '../../effects/math.js';
+const antlers = {};
+for (const s of [-1, 1]) {
+  const main = [s * 6, -39, s * 15, -44, s * 23, -44, s * 31, -54, s * 33, -69],
+    branches = [
+      main,
+      [s * 14, -44, s * 15, -55, s * 11, -63],
+      [s * 15, -50, s * 22, -56, s * 21, -64],
+      [s * 29, -52, s * 42, -54, s * 48, -64],
+      [s * 32, -58, s * 39, -62, s * 41, -72],
+      [s * 24, -46, s * 36, -44, s * 41, -47],
+    ];
+  antlers[s] = branches;
+}
 export function draw({ t, front, C, H, D, k, b, path, poly, glow, star, dust, under, each, bolt }) {
   if (front) {
     dust(21, H, 29, 60);
@@ -19,15 +32,7 @@ export function draw({ t, front, C, H, D, k, b, path, poly, glow, star, dust, un
   }
   under(19);
   each((s) => {
-    let main = [s * 6, -39, s * 15, -44, s * 23, -44, s * 31, -54, s * 33, -69],
-      branches = [
-        main,
-        [s * 14, -44, s * 15, -55, s * 11, -63],
-        [s * 15, -50, s * 22, -56, s * 21, -64],
-        [s * 29, -52, s * 42, -54, s * 48, -64],
-        [s * 32, -58, s * 39, -62, s * 41, -72],
-        [s * 24, -46, s * 36, -44, s * 41, -47],
-      ];
+    const branches = antlers[s];
     for (let l of branches) {
       path(l, D, 1, 3);
       path(l, C, 1, 2);

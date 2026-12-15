@@ -156,3 +156,58 @@ test('repeating one ID cancels the other pending selection even when the list le
   assert.equal(engine.stats().textures, 1);
   engine.dispose();
 });
+
+test('names load only when requested, without downloading the aura twice', async () => {
+  const loads = [];
+  const engine = createEngine({
+    loadModule: async () => fakeModule,
+    loadPair: async (p, signal, names, previous) => {
+      loads.push([names, !!previous?.art]);
+      return {
+        art: previous?.art ?? { width: 256, height: 256 },
+        name: names ? { width: 256, height: 64 } : null,
+      };
+    },
+  });
+  const a = hd[0];
+  engine.request([a], false);
+  await tick();
+  assert.ok(engine.ready(a));
+  assert.equal(engine.nameReady(a), false);
+  assert.equal(engine.stats().decoded, 262144);
+  engine.request([a], true);
+  await tick();
+  assert.ok(engine.nameReady(a));
+  assert.equal(engine.stats().activeDecoded, 327680);
+  engine.request([a], false);
+  assert.equal(engine.stats().activeDecoded, 262144);
+  engine.request([a], true);
+  await tick();
+  assert.deepEqual(loads, [
+    [false, false],
+    [true, true],
+  ]);
+  engine.dispose();
+});
+
+test('an incomplete frame response cannot cause a request loop or evict the aura', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  let attempts = 0;
+  const engine = createEngine({
+    loadModule: async () => fakeModule,
+    loadPair: async () => {
+      attempts++;
+      return { art: pair.art, name: null };
+    },
+  });
+  engine.request([hd[0]], false);
+  await tick();
+  engine.request([hd[0]], true);
+  await tick();
+  assert.equal(attempts, 2);
+  assert.ok(engine.hasErrors());
+  assert.ok(engine.ready(hd[0]));
+  engine.request([hd[0]], false);
+  assert.equal(engine.hasErrors(), false);
+  engine.dispose();
+});

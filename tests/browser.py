@@ -72,27 +72,62 @@ def compare(browser, errors, old):
         for aura in old_ids + new_ids + pixel_ids:
             page.locator("#doiua-aura-lab #aura-select").select_option(aura)
             page.wait_for_function(READY)
-            hashes[aura] = page.evaluate("""async ()=>{
+            hashes[aura] = page.evaluate(
+                """async (hd)=>{
     const slider=document.querySelector('#doiua-aura-lab').shadowRoot.querySelector('#aura-size');
     const data=[];
     for(const [t,size,z] of [[1050,65,0.8],[2630,100,1],[4180,145,1.3],[5970,100,1]]){
      window.clock=t;slider.value=size;slider.dispatchEvent(new Event('input'));
      render(z);
      const rgba=document.querySelector('canvas').getContext('2d').getImageData(0,0,500,500).data;
-     data.push(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',rgba))).join('.'));
+     data.push(hd ? document.querySelector("canvas").toDataURL() : Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',rgba))).join('.'));
     }
     return data;
-   }""")
+   }""",
+                aura not in pixel_ids,
+            )
         page.close()
         if page_index == 0:
             baseline = hashes
     changes = {
-        k: [i for i in range(len(v)) if v[i] != baseline[k][i]]
-        for k, v in hashes.items()
-        if v != baseline[k]
+        k: [i for i in range(len(hashes[k])) if hashes[k][i] != baseline[k][i]]
+        for k in pixel_ids
+        if hashes[k] != baseline[k]
     }
     assert not changes, (changes, errors)
-    print("PASS 148 RGBA comparisons with", old.name)
+    print("PASS 80 pixel RGBA hashes with", old.name)
+    # Downsampled HD assets should preserve the composition and opacity at all tested scales.
+    import base64
+    import io
+    import numpy as np
+    from PIL import Image
+
+    def channels(url):
+        with Image.open(io.BytesIO(base64.b64decode(url.split(",")[1]))) as img:
+            rgba = np.asarray(img.convert("RGBA"), dtype=np.float32)
+        rgba[:, :, :3] *= rgba[:, :, 3:] / 255
+        return rgba
+
+    diffs = []
+    for aura in old_ids + new_ids:
+        for i, (before, after) in enumerate(zip(baseline[aura], hashes[aura])):
+            a, b = channels(before), channels(after)
+            visible = (a[:, :, 3] + b[:, :, 3]) > 0
+            error = np.abs(a[visible] - b[visible]).mean()
+            alpha = abs(b[:, :, 3].sum() / a[:, :, 3].sum() - 1)
+            diffs.append((float(error), float(alpha), aura, i))
+    print(
+        "HD error (premultiplied RGBA over visible pixels)",
+        max(diffs),
+        "max opacity deviation",
+        max(d[1] for d in diffs),
+    )
+    assert (
+        len(diffs) == 68
+        and max(d[0] for d in diffs) < 5
+        and max(d[1] for d in diffs) < 0.02
+    )
+    print("PASS 68 HD comparisons with", old.name)
 
 
 if __name__ == "__main__":
@@ -143,6 +178,19 @@ if __name__ == "__main__":
                     assert info["count"] > 900, (id, s, z, info)
                     stats.append(info)
             assert page.evaluate("saved.id") == id
+        checkbox = page.get_by_label("Nick na mapie", exact=True)
+        checkbox.uncheck()
+        page.evaluate("requestLog.length=0")
+        select.select_option("abyss")
+        page.wait_for_function(READY)
+        assert page.evaluate("render().layers") == 2
+        assert page.evaluate("requestLog") == ["assets/abyss/aura.webp"]
+        checkbox.check()
+        page.wait_for_function("render().layers===3")
+        assert page.evaluate("requestLog") == [
+            "assets/abyss/aura.webp",
+            "assets/abyss/name.webp",
+        ]
         select.select_option("p20")
         assert page.evaluate("saved.id") == "p20"
         assert page.evaluate("render(1).layers") == 3

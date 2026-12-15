@@ -37,3 +37,8 @@ test('release lists only the required bundles and one WebP pair per HD aura', as
   for (const file of files)
     assert.equal(createHash('sha256').update(read(file)).digest('hex'), manifest.files[file], file);
 });
+test('the 34 runtime WebP textures stay within the release budget', () => {
+  const files = Object.keys(manifest.files).filter((f) => f.endsWith('.webp'));
+  assert.equal(files.length, 34);
+  assert.ok(files.reduce((bytes, f) => bytes + read(f).length, 0) < 1200000);
+});

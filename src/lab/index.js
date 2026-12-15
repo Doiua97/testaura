@@ -84,13 +84,14 @@ export function start(host) {
     if (!engine) return { text: 'Oczekiwanie na klienta NI…' };
     if (runtime.hasErrors()) return { error: true, text: 'Nie udało się wczytać części efektów.' };
     if (!p) return { text: state.others ? 'Symulacja aktywna.' : 'Aura wyłączona.' };
-    if (!runtime.ready(p)) return { text: 'Wczytywanie aury…' };
+    if (!runtime.ready(p) || (state.nick && state.mapNick && !runtime.nameReady(p)))
+      return { text: 'Wczytywanie aury…' };
     return { text: state.others ? 'Podgląd i symulacja aktywne.' : 'Podgląd aktywny.' };
   }
   function change() {
     comparison.cancel('Zmieniono ustawienia. Uruchom test ponownie.');
     scene.clear();
-    if (!doc.hidden && engine) runtime.request([catalog.get(state.id)]);
+    if (!doc.hidden && engine) runtime.request([catalog.get(state.id)], state.nick && state.mapNick);
     panel?.setStatus();
   }
   panel = createPanel({

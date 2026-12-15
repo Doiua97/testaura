@@ -1,4 +1,4 @@
-import { brush } from '../effects/pixel.js';
+import { createBrush } from '../effects/pixel.js';
 import { effects } from '../auras/pixel.js';
 import { TAU, round, fl, max, min, pulse, white } from '../effects/math.js';
 import { createPool, surfaceBytes } from './pool.js';
@@ -32,15 +32,18 @@ export function createRenderer() {
         g.beginPath();
         g.ellipse(0, 0, 14, 4, 0, 0, TAU);
         g.fill();
-        const light = g.createRadialGradient(0, -19, 0, 0, -19, 43);
-        light.addColorStop(0, p.c);
-        light.addColorStop(0.38, p.c + '75');
-        light.addColorStop(1, p.c + '00');
-        g.fillStyle = light;
+        if (!layer.light) {
+          const light = (layer.light = g.createRadialGradient(0, -19, 0, 0, -19, 43));
+          light.addColorStop(0, p.c);
+          light.addColorStop(0.38, p.c + '75');
+          light.addColorStop(1, p.c + '00');
+        }
+        g.fillStyle = layer.light;
         g.globalAlpha = 0.12 + 0.07 * pulse(4 * t);
         g.fillRect(-43, -62, 86, 86);
       }
-      effects[p.id](brush(g, p, t, front));
+      layer.brush ??= createBrush(g, p, front);
+      effects[p.id](layer.brush(t));
       if (front && head) g.clearRect(-10 * head, -43 * head, 20 * head, 16 * head);
     } finally {
       g.restore();

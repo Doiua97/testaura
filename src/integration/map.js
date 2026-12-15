@@ -93,6 +93,8 @@ export function createMapAdapter({
   const metrics = {
     ...sample.summary(),
     painted: 0,
+    paintedGroups: 0,
+    paintedSignature: 0,
     own: 0,
     paintedHD: 0,
     selfDrawn: false,
@@ -128,6 +130,12 @@ export function createMapAdapter({
             if (!f.painted) {
               f.painted = true;
               metrics.painted++;
+              if (!f.group.painted) {
+                f.group.painted = true;
+                metrics.paintedGroups++;
+                metrics.paintedSignature =
+                  (metrics.paintedSignature + Math.imul(f.group.phase + 1, f.group.phase + 1)) | 0;
+              }
               if (f.self) metrics.own = 1;
               if (f.p.kind === 'hd') metrics.paintedHD++;
             }
@@ -147,7 +155,7 @@ export function createMapAdapter({
   }
   function clear() {
     for (let i = 0; i < metrics.drawn; i++) slots[i].f.hero = null;
-    metrics.painted = metrics.paintedHD = metrics.own = 0;
+    metrics.paintedGroups = metrics.paintedSignature = metrics.painted = metrics.paintedHD = metrics.own = 0;
     metrics.names = 0;
     metrics.selfDrawn = false;
     metrics.hd =
@@ -290,7 +298,7 @@ export function createMapAdapter({
       f.renderer = runtime.renderer(p);
       f.hero = h;
       f.opacity = !self && selfDrawn && distance < 1.25 ? 0.48 + (0.52 * distance) / 1.25 : 1;
-      f.nick = withNames ? String(h.getNick?.() || h.d?.nick || '') : '';
+      f.nick = withNames && runtime.nameReady?.(p) !== false ? String(h.getNick?.() || h.d?.nick || '') : '';
       if (f.nick) metrics.names++;
       metrics.drawn++;
       if (p.kind === 'hd') metrics.hd++;
@@ -324,8 +332,8 @@ export function createMapAdapter({
       // Order-independent fingerprint of the active preset mix, local to this scene.
       metrics.signature = (metrics.signature + Math.imul(group.phase + 1, group.phase + 1)) | 0;
     }
-    runtime.request(wanted);
-    cacheNames = withNames && metrics.drawn >= (cacheNames ? 12 : 16);
+    runtime.request(wanted, withNames);
+    cacheNames = withNames && metrics.drawn >= (cacheNames ? 6 : 8);
     if (!cacheNames && labels.size()) labels.clear();
     metrics.labelBytes = labels.size();
     const order = withNames

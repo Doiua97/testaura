@@ -115,12 +115,12 @@ test('a change in scene composition is flagged, subsequent runs do not inherit r
   assert.equal(next(100), true);
   assert.ok(c.state.reason);
 });
-test('movement, zoom, missing resources, pauses and insufficient samples cannot produce a score', () => {
-  for (const reason of ['movement', 'zoom', 'missing', 'pause', 'few']) {
+test('character, zoom, missing resources, pauses and insufficient samples cannot produce a score', () => {
+  for (const reason of ['character', 'zoom', 'missing', 'pause', 'few']) {
     const { c, e, m, next } = trial();
     assert.equal(next(0), false);
-    if (reason === 'movement') {
-      e.hero.ry++;
+    if (reason === 'character') {
+      e.hero.d.id++;
       next(20);
     }
     if (reason === 'zoom') next(20, 1.1);
@@ -135,4 +135,27 @@ test('movement, zoom, missing resources, pauses and insufficient samples cannot 
     assert.equal(c.state.result, null);
     assert.ok(c.state.reason);
   }
+});
+
+test('movement is sampled in both conditions and pattern counts use only painted frames after warmup', () => {
+  const { c, e, m, next } = trial();
+  m.groups = 7;
+  m.paintedGroups = 2;
+  next(0);
+  for (let t = 20; t <= 24000; t += 20) {
+    if (t % 40 === 0) e.hero.rx += 0.1;
+    const phaseTime = ((t - 1) % 6000) + 1;
+    m.paintedGroups = phaseTime <= 1000 ? 7 : t % 40 ? 1 : 2;
+    next(t);
+  }
+  const r = c.state.result;
+  assert.equal(r.groups, 2);
+  assert.deepEqual(r.patterns, { min: 1, max: 2, average: 1.5 });
+  for (const key of ['on', 'off']) {
+    assert.equal(r.moving[key].frames, 250);
+    assert.equal(r.still[key].frames, 250);
+  }
+  assert.equal(r.moving.on.ms, 1.5);
+  assert.equal(r.still.off.ms, 0);
+  assert.equal(r.changed, true);
 });

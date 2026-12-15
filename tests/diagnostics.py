@@ -66,8 +66,14 @@ def check(browser):
                 for(let n=0;n<40;n++) {
                     if(window.testRoster){
                       if(n%4===0)root.querySelectorAll('.section-button')[2].click();
-                      const vary=root.querySelector('.test-info').textContent.includes('Próba 7 / 8');
+                      const title=root.querySelector('.test-info').textContent;
+                      const pixel=title.includes('Próba 5 / 8')&&root.querySelector('.phase').textContent.includes('Etap');
+                      const vary=pixel||title.includes('Próba 7 / 8');
                       window.extras=vary?testRoster.slice(0,[2,8,4][n%3]):testRoster;
+                    }
+                    if (Math.floor(t/600)%2) {
+                      hero.rx = hero.rx>=11 ? 10 : hero.rx+0.125;
+                      move((hero.rx-10)*32);
                     }
                     step(100);
                     if (requestLog.length!==before)break;
@@ -87,6 +93,10 @@ def check(browser):
         and "Tester" not in report
         and "orientacyjny" not in report
     )
+    assert report.count("Różne wzory w pomiarze  ") == 8
+    assert report.count("Ruch  bez aur ") == 8
+    assert report.count("Bez zmiany pozycji  bez aur ") == 8
+    assert "bez aur –" not in report and "z aurami –" not in report
     assert "Pamięć" in report and "100%" in report
     assert "NaN" not in report and "undefined" not in report
     parts = report.split("\n\n")[1:9]
@@ -98,6 +108,8 @@ def check(browser):
     assert "HD 0 • pikselowe 3" in parts[4]
     assert "HD 2 • pikselowe 1" in parts[5]
     assert "HD 3 • pikselowe 0" in parts[6] and "wzory 1 " in parts[6]
+    assert "Różne wzory w pomiarze  1 • średnio 1,00" in parts[6]
+    assert "Różne wzory w pomiarze  3 • średnio 3,00" in parts[3]
     assert "ramki wył." in parts[5] and "ramki wł. (3)" in parts[7]
     assert parts[5].splitlines()[2] == parts[7].splitlines()[2]
     # The fixture timer charges every layer the same amount, including names.
@@ -122,7 +134,7 @@ def check(browser):
     for change in [
         "battle",
         "zoom",
-        "movement",
+        "character",
         "map",
         "hidden",
         "button",
@@ -138,8 +150,8 @@ def check(browser):
             page.evaluate("setBattle(false)")
         elif change == "zoom":
             page.evaluate("Engine.zoomManager={getActualZoom:()=>1.5}")
-        elif change == "movement":
-            page.evaluate("hero.rx++")
+        elif change == "character":
+            page.evaluate("hero.d.id++")
         elif change == "map":
             page.evaluate("Engine.map.d={id:1234}")
         elif change == "hidden":
@@ -159,6 +171,8 @@ def check(browser):
         elif change == "timeout":
             page.evaluate("t+=3000")
         assert page.evaluate("step()") == 9, change
+        if change == "character":
+            page.evaluate("hero.d.id--")
         # The panel normally refreshes once per second.
         lab.get_by_text("Test A/B", exact=True).click()
         assert button.is_enabled() and button.inner_text() == "Rozpocznij test", change
@@ -195,8 +209,10 @@ def check(browser):
     parts = report.split("\n\n")[1:9]
     assert "HD 14 • pikselowe 0 • wzory 14 " in parts[3], report
     assert "HD 0 • pikselowe 14 • wzory 14 " in parts[4]
+    assert "Różne wzory w pomiarze  3–9 • średnio " in parts[4], parts[4]
     assert "HD 7 • pikselowe 7 • wzory 14 " in parts[5]
     assert "wzory 1 " in parts[6]
+    assert "Różne wzory w pomiarze  1 • średnio 1,00" in parts[6]
     assert "Gracze z aurą  3–9" in parts[6] and "pozostali 2–8" in parts[6], parts[6]
     assert "orientacyjny" in parts[6]
     assert "Gracze z aurą  14 • średnio 14,0" in parts[5]
@@ -208,7 +224,7 @@ def check(browser):
     assert not errors, errors
     page.close()
     print(
-        "PASS 8 automatic A/B trials, preserved settings, live timings, memory cleanup, copying, fallback, 9 interruptions, partial results, solo skips and restart from disabled"
+        "PASS 8 automatic A/B trials, walking, changing patterns and population, preserved settings, live timings, memory cleanup, copying, fallback, 9 interruptions, partial results, solo skips and restart from disabled"
     )
 
 

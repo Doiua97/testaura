@@ -118,9 +118,9 @@ export function layeredRenderer(images, pool) {
       left = x - half;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(img, 0, 0, 144, 128, left, cy - 15, 28, 30);
-    ctx.drawImage(img, 144, 0, 224, 128, left + 28, cy - 15, half * 2 - 56, 30);
-    ctx.drawImage(img, 368, 0, 144, 128, x + half - 28, cy - 15, 28, 30);
+    ctx.drawImage(img, 0, 0, 72, 64, left, cy - 15, 28, 30);
+    ctx.drawImage(img, 72, 0, 112, 64, left + 28, cy - 15, half * 2 - 56, 30);
+    ctx.drawImage(img, 184, 0, 72, 64, x + half - 28, cy - 15, 28, 30);
     const g = ctx.createLinearGradient(x - half + 22, 0, x + half - 22, 0),
       u = 0.18 + 0.64 * pulse(t * 2);
     g.addColorStop(0, p.metal);

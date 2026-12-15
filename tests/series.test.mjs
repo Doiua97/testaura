@@ -112,7 +112,7 @@ test('one click runs 8 A/B comparisons with 10 measured seconds per variant and 
   }
   assert.equal(rows[7].result.context.frames, 5);
   assert.equal(trial.profile, null);
-  const report = formatReport(trial.state, '0.9.0');
+  const report = formatReport(trial.state, '0.10.0');
   assert.equal(report.split('Różnica').length, 9);
   assert.doesNotMatch(report, /12300645|undefined|NaN|Infinity/);
 });
@@ -130,6 +130,9 @@ test('warmup excludes loading, interruptions keep only finished rows and reset t
   for (let i = 0; i < 1100; i++) advance();
   assert.equal(trial.state.rows.length, 1);
   game.hero.ry++;
+  advance();
+  assert.ok(trial.state.running);
+  game.hero.d.id++;
   assert.equal(advance(), true);
   assert.equal(trial.state.running, false);
   assert.equal(trial.profile, null);
@@ -160,7 +163,7 @@ test('a changing crowd measures only active frames, never counts the off phases 
   assert.equal(r.max, 16);
   assert.equal(r.average, 10);
   assert.equal(r.on.frames, 400);
-  const report = formatReport(trial.state, '0.9.0');
+  const report = formatReport(trial.state, '0.10.0');
   assert.match(report, /Gracze z aurą  4–16 • średnio 10,0 • Ty 1 • pozostali 3–15/);
 });
 test('trial keeps decoded images reusable and restores normal retention after the series', async () => {
@@ -187,4 +190,14 @@ test('trial keeps decoded images reusable and restores normal retention after th
   assert.equal(runtime.stats().textures, 4);
   assert.equal(loaded, 9);
   runtime.dispose();
+});
+test('stable groups wait for downloads but a changing crowd can finish warmup', () => {
+  const { trial, advance, runtime } = setup();
+  for (let i = 0; i < 3500 && trial.state.rows.length < 3; i++) advance();
+  assert.equal(trial.state.rows.length, 3);
+  runtime.loading = () => 1;
+  for (let i = 0; i < 250; i++) advance(6);
+  assert.equal(trial.state.measuring, false);
+  for (let i = 0; i < 80; i++) advance(4 + (i % 2));
+  assert.equal(trial.state.measuring, true);
 });

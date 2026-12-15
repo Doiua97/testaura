@@ -6,9 +6,13 @@ export function piecesRenderer(images, pool) {
     return Math.max(0, (0.84 * height) / 48 - scale) * 80;
   }
   function makeArt(p, px, lift) {
-    const source = surface(CELL, CELL),
+    const art = images.get(p.id).art,
+      n = art.width,
+      source = surface(n, n),
       original = source.getContext('2d');
-    original.drawImage(images.get(p.id).art, 0, 0);
+    original.drawImage(art, 0, 0);
+    // Paths use design coordinates. Raster buffers use the actual texture resolution.
+    original.scale(n / CELL, n / CELL);
     const ratio = px / CELL;
     const parts = (p.pieces || []).map(([x, y, w, h, amp, speed, phase, d]) => {
       const mask = new Path2D(d || 'M' + x + ' ' + y + 'h' + w + 'v' + h + 'h-' + w + 'Z');
@@ -17,7 +21,7 @@ export function piecesRenderer(images, pool) {
       g.imageSmoothingQuality = 'high';
       g.setTransform(ratio, 0, 0, ratio, 1 - x * ratio, 1 - y * ratio);
       g.clip(mask);
-      g.drawImage(source, 0, 0);
+      g.drawImage(source, 0, 0, CELL, CELL);
       original.globalCompositeOperation = 'destination-out';
       original.fill(mask);
       return { tile, x: x - p.x - 1 / ratio, y: y - p.y - 1 / ratio, amp, speed, phase };
@@ -26,19 +30,20 @@ export function piecesRenderer(images, pool) {
     if (lift && p.skyline) {
       const mask = new Path2D(p.skyline + 'V-70H0Z');
       // Feather the joint in the smoke and mane, where the crown of the aura meets the base.
-      const matte = surface(CELL, CELL),
+      const matte = surface(n, n),
         a = matte.getContext('2d');
-      a.filter = 'blur(12px)';
+      a.scale(n / CELL, n / CELL);
+      a.filter = 'blur(' + (12 * n) / CELL + 'px)';
       a.fill(mask);
       sky = surface(px, px);
       const top = sky.getContext('2d');
       top.scale(ratio, ratio);
       top.imageSmoothingQuality = 'high';
-      top.drawImage(source, 0, 0);
+      top.drawImage(source, 0, 0, CELL, CELL);
       top.globalCompositeOperation = 'destination-in';
-      top.drawImage(matte, 0, 0);
+      top.drawImage(matte, 0, 0, CELL, CELL);
       original.globalCompositeOperation = 'destination-out';
-      original.drawImage(matte, 0, 0);
+      original.drawImage(matte, 0, 0, CELL, CELL);
     }
     const base = surface(px, px),
       b = base.getContext('2d');
@@ -142,9 +147,9 @@ export function piecesRenderer(images, pool) {
       plates = images.get(p.id).name;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(plates, 16, sy, 128, 110, left, cy - 13, 24, 26);
-    ctx.drawImage(plates, 144, sy, 224, 110, left + 24, cy - 13, 2 * half - 48, 26);
-    ctx.drawImage(plates, 368, sy, 128, 110, x + half - 24, cy - 13, 24, 26);
+    ctx.drawImage(plates, 8, sy, 64, 55, left, cy - 13, 24, 26);
+    ctx.drawImage(plates, 72, sy, 112, 55, left + 24, cy - 13, 2 * half - 48, 26);
+    ctx.drawImage(plates, 184, sy, 64, 55, x + half - 24, cy - 13, 24, 26);
     const g = ctx.createLinearGradient(x - half + 22, 0, x + half - 22, 0);
     const u = 0.18 + 0.64 * pulse(2 * t);
     g.addColorStop(0, p.metal);

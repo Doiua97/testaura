@@ -1,5 +1,13 @@
 import { PI, sin, cos, sqrt, round, max, min, abs, TAU, white, fract, rand, sat, peak, mix } from './math.js';
-export function brush(g, p, t, front) {
+// Templates live only as long as their layer. Animated coordinates never grow the caches.
+export function createBrush(g, p, front) {
+  let t,
+    placed = 0;
+  const gradients = new Map(),
+    rings = new Map(),
+    ellipses = new Map();
+  const xx = [];
+
   const { c: C, light: H, dark: D } = p;
   const pt = (x, y, col = H, a = 1, s = 1) => {
     if (a <= 0 || s <= 0) return;
@@ -17,10 +25,47 @@ export function brush(g, p, t, front) {
     let n = max(1, Math.ceil(max(abs(X - x), abs(Y - y))));
     g.globalAlpha = sat(a);
     g.fillStyle = col;
-    for (let i = 0; i <= n; i++) g.fillRect(round(mix(x, X, i / n)), round(mix(y, Y, i / n)), s, s);
+    stroke(x, y, X, Y, s, n);
+  }
+  function stroke(x, y, X, Y, s, n) {
+    if (placed || s !== 1 || n < 2) {
+      for (let i = 0; i <= n; i++) g.fillRect(round(mix(x, X, i / n)), round(mix(y, Y, i / n)), s, s);
+      return;
+    }
+    // Merge adjacent pixels only. Repeated translucent points must still be painted twice.
+    let left = round(x),
+      top = round(y),
+      w = 1,
+      h = 1;
+    for (let i = 1; i <= n; i++) {
+      const u = round(mix(x, X, i / n)),
+        v = round(mix(y, Y, i / n));
+      if (h === 1 && v === top && (u === left - 1 || u === left + w)) {
+        left = min(left, u);
+        w++;
+      } else if (w === 1 && u === left && (v === top - 1 || v === top + h)) {
+        top = min(top, v);
+        h++;
+      } else {
+        g.fillRect(left, top, w, h);
+        left = u;
+        top = v;
+        w = h = 1;
+      }
+    }
+    g.fillRect(left, top, w, h);
   }
   function path(l, col = H, a = 1, s = 1) {
-    for (let i = 2; i < l.length; i += 2) line(l[i - 2], l[i - 1], l[i], l[i + 1], col, a, s);
+    if (a <= 0) return;
+    g.globalAlpha = sat(a);
+    g.fillStyle = col;
+    for (let i = 2; i < l.length; i += 2) {
+      const x = l[i - 2],
+        y = l[i - 1],
+        X = l[i],
+        Y = l[i + 1];
+      stroke(x, y, X, Y, s, max(1, Math.ceil(max(abs(X - x), abs(Y - y)))));
+    }
   }
   function poly(points, col, a = 1) {
     if (a <= 0) return;
@@ -30,7 +75,7 @@ export function brush(g, p, t, front) {
       ya = min(ya, points[i]);
       yb = max(yb, points[i]);
     }
-    const xx = [];
+
     g.globalAlpha = sat(a);
     g.fillStyle = col;
     for (let y = Math.ceil(ya); y <= yb; y++) {
@@ -57,13 +102,38 @@ export function brush(g, p, t, front) {
     g.globalAlpha = sat(a);
     g.fillStyle = col;
     ry = max(1, round(ry));
-    for (let j = -ry; j <= ry; j++) {
-      const b = round(r * sqrt(max(0, 1 - (j * j) / (ry * ry))));
-      g.fillRect(round(x) - b, round(y + j), 2 * b + 1, 1);
+    const key = Number.isInteger(r) && r < 128 && ry < 128 ? r * 128 + ry : 0;
+    let widths = key && ellipses.get(key);
+    if (key && !widths && ellipses.size < 32) {
+      widths = new Uint8Array(ry + 1);
+      for (let j = 0; j <= ry; j++) widths[j] = round(r * sqrt(max(0, 1 - (j * j) / (ry * ry))));
+      ellipses.set(key, widths);
+    }
+    const cx = round(x);
+    for (let j = -ry; j <= ry; ) {
+      const b = widths ? widths[abs(j)] : round(r * sqrt(max(0, 1 - (j * j) / (ry * ry))));
+      const top = round(y + j);
+      let h = 1;
+      if (widths && !placed)
+        while (j + h <= ry && widths[abs(j + h)] === b && round(y + j + h) === top + h) h++;
+      g.fillRect(cx - b, top, 2 * b + 1, h);
+      j += h;
     }
   }
   function ring(x, y, r, ry, col = C, a = 1, start = 0, len = TAU, tilt = 0) {
     if (a <= 0 || r <= 0) return;
+    const key =
+      !start && len === TAU && !tilt && Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(r)
+        ? [x, y, r, ry].join('/')
+        : null;
+    const template = key && rings.get(key);
+    if (template) {
+      g.globalAlpha = sat(a);
+      g.fillStyle = col;
+      for (let i = 0; i < template.length; i += 2) g.fillRect(template[i], template[i + 1], 1, 1);
+      return;
+    }
+    const dots = key && rings.size < 12 ? [] : null;
     const N = Math.ceil(max(r, ry) * abs(len) * 1.25);
     const ct = cos(tilt),
       st = sin(tilt);
@@ -76,10 +146,14 @@ export function brush(g, p, t, front) {
         k = sin(v) * ry,
         X = round(x + ct * u - st * k),
         Y = round(y + st * u + ct * k);
-      if (X !== xx || Y !== yy) g.fillRect(X, Y, 1, 1);
+      if (X !== xx || Y !== yy) {
+        g.fillRect(X, Y, 1, 1);
+        dots?.push(X, Y);
+      }
       xx = X;
       yy = Y;
     }
+    if (dots) rings.set(key, new Int16Array(dots));
   }
   function glow(x, y, r, col = C, a = 0.5, ry = r) {
     if (a <= 0 || r <= 0 || ry <= 0) return;
@@ -87,10 +161,15 @@ export function brush(g, p, t, front) {
     g.globalCompositeOperation = 'lighter';
     g.translate(x, y);
     g.scale(1, ry / r);
-    let gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
-    gr.addColorStop(0, col);
-    gr.addColorStop(0.38, col + '75');
-    gr.addColorStop(1, col + '00');
+    const key = Number.isInteger(r * 10) ? col + '/' + r : null;
+    let gr = key && gradients.get(key);
+    if (!gr) {
+      gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
+      gr.addColorStop(0, col);
+      gr.addColorStop(0.38, col + '75');
+      gr.addColorStop(1, col + '00');
+      if (key && gradients.size < 24) gradients.set(key, gr);
+    }
     g.fillStyle = gr;
     g.globalAlpha = sat(a);
     g.fillRect(-r, -r, r * 2, r * 2);
@@ -133,8 +212,13 @@ export function brush(g, p, t, front) {
     g.translate(round(x), round(y));
     g.rotate(angle);
     g.scale(sx, sy);
-    fn();
-    g.restore();
+    placed++;
+    try {
+      fn();
+    } finally {
+      placed--;
+      g.restore();
+    }
   }
   function bolt(x, y, X, Y, seed) {
     let arr = [x, y];
@@ -144,17 +228,15 @@ export function brush(g, p, t, front) {
     path(arr, C, 0.5, 2);
     path(arr, white, 0.94);
   }
-  const k = (TAU * t) / 4,
-    b = peak(k - 1.6);
-  return {
+  const tools = {
     g,
-    t,
+    t: 0,
     front,
     C,
     H,
     D,
-    k,
-    b,
+    k: 0,
+    b: 0,
     pt,
     rect,
     line,
@@ -170,5 +252,11 @@ export function brush(g, p, t, front) {
     each,
     place,
     bolt,
+  };
+  return (time) => {
+    tools.t = t = time;
+    tools.k = (TAU * t) / 4;
+    tools.b = peak(tools.k - 1.6);
+    return tools;
   };
 }

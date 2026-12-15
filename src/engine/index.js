@@ -5,12 +5,14 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     images = new Map(),
     pending = new Map(),
     failed = new Map();
-  let testing = false,
+  let needNames = true,
+    testing = false,
     trimNext = false;
   let wanted = new Map(),
     closed = false;
   const ready = (p) => !!p && renderers.has(p.kind) && (p.kind === 'pixel' || images.has(p.id));
   const renderer = (p) => renderers.get(p.kind);
+  const nameReady = (p) => p.kind === 'pixel' || !!images.get(p.id)?.name;
   function ensure(kind) {
     if (!modules.has(kind)) {
       const task = Promise.resolve()
@@ -36,7 +38,7 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
   function pump() {
     if (closed) return;
     for (const [id, p] of wanted) {
-      if (ready(p) || pending.has(id) || failed.has(id)) continue;
+      if ((ready(p) && (!needNames || nameReady(p))) || pending.has(id) || failed.has(id)) continue;
       if (pending.size >= 3) break;
       const controller = new AbortController();
       pending.set(id, controller);
@@ -48,7 +50,9 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
             await ensure(p.kind);
             return;
           }
-          const [, pair] = await Promise.all([ensure(p.kind), loadPair(p, signal)]);
+          const names = needNames;
+          const [, pair] = await Promise.all([ensure(p.kind), loadPair(p, signal, names, images.get(id))]);
+          if (!pair?.art || (names && !pair.name)) throw Error('Niekompletna grafika HD');
           if (!signal.aborted) images.set(id, pair);
         })
         .catch((error) => {
@@ -67,9 +71,12 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
         });
     }
   }
-  function request(presets) {
+  function request(presets, withNames = needNames) {
     if (closed) return;
-    if (presets.length === wanted.size) {
+    const modeChanged = needNames !== withNames;
+    needNames = withNames;
+    if (modeChanged && !needNames) for (const id of failed.keys()) if (images.has(id)) failed.delete(id);
+    if (!modeChanged && presets.length === wanted.size) {
       let i = 0;
       for (const p of wanted.values()) {
         if (p !== presets[i]) break;
@@ -78,7 +85,7 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
       if (i === presets.length) return;
     }
     const next = new Map(presets.filter(Boolean).map((p) => [p.id, p]));
-    if (next.size === wanted.size && [...next.keys()].every((id) => wanted.has(id))) return;
+    if (!modeChanged && next.size === wanted.size && [...next.keys()].every((id) => wanted.has(id))) return;
     wanted = next;
     for (const [id, controller] of pending)
       if (!wanted.has(id)) {
@@ -118,13 +125,14 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     for (const r of renderers.values()) r.reset();
   }
   function stats() {
-    const decoded = [...images.values()].reduce(
-      (sum, { art, name }) => sum + 4 * (art.width * art.height + name.width * name.height),
-      0,
-    );
-    let activeDecoded = 0;
-    for (const [id, { art, name }] of images)
-      if (wanted.has(id)) activeDecoded += 4 * (art.width * art.height + name.width * name.height);
+    let decoded = 0,
+      activeDecoded = 0;
+    for (const [id, { art, name }] of images) {
+      const texture = 4 * art.width * art.height,
+        plate = name ? 4 * name.width * name.height : 0;
+      decoded += texture + plate;
+      if (wanted.has(id)) activeDecoded += texture + (needNames ? plate : 0);
+    }
     return {
       activeDecoded,
       textures: images.size,
@@ -137,8 +145,8 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     };
   }
   return {
-    request(presets) {
-      request(presets);
+    request(presets, withNames) {
+      request(presets, withNames);
       if (trimNext) {
         trimNext = false;
         trim();
@@ -147,6 +155,7 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     setTrial,
     loading: () => pending.size,
     ready,
+    nameReady,
     renderer,
     reset,
     dispose,

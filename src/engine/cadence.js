@@ -39,6 +39,7 @@ export function createCadence() {
   }
   function begin() {
     for (const group of active) {
+      group.painted = false;
       group.closest = Infinity;
       group.reference = null;
     }

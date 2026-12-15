@@ -65,7 +65,7 @@ export function makeProfiles(catalog, id) {
   });
 }
 function snapshot(e, canvas, zoom) {
-  return [e.hero?.d?.id, e.hero?.rx, e.hero?.ry, canvas?.width, canvas?.height, zoom];
+  return [e.hero?.d?.id, canvas?.width, canvas?.height, zoom];
 }
 function unavailable(p, m) {
   if (!m.selfDrawn) return 'Brak widocznej własnej postaci.';
@@ -78,6 +78,7 @@ function unavailable(p, m) {
 export function createSeries({ now, catalog, settings, runtime }) {
   const pair = createComparison(now);
   const state = { running: false, rows: [], reason: '', progress: 0, total: scenarios.length };
+  let roster, lastChange;
   let profiles, profile, anchor, previous, started, readySince, pending, retries, missingSince;
   function cancel(reason = 'Przerwano serię.') {
     if (!state.running) return;
@@ -87,6 +88,7 @@ export function createSeries({ now, catalog, settings, runtime }) {
     profile = profiles = anchor = pending = null;
   }
   function prepare(retry = false) {
+    roster = lastChange = null;
     started = readySince = missingSince = null;
     pending = null;
     if (!retry) retries = 0;
@@ -94,6 +96,7 @@ export function createSeries({ now, catalog, settings, runtime }) {
     profile = profiles[state.rows.length];
     state.title = profile.title;
     state.people = null;
+    state.patterns = 0;
     state.phase = retry ? 'Ponowne przygotowanie' : 'Przygotowanie';
     state.measuring = false;
   }
@@ -128,13 +131,11 @@ export function createSeries({ now, catalog, settings, runtime }) {
     if (!anchor) anchor = snapshot(e, canvas, zoom);
     else if (
       e.hero?.d?.id !== anchor[0] ||
-      e.hero?.rx !== anchor[1] ||
-      e.hero?.ry !== anchor[2] ||
-      canvas?.width !== anchor[3] ||
-      canvas?.height !== anchor[4] ||
-      zoom !== anchor[5]
+      canvas?.width !== anchor[1] ||
+      canvas?.height !== anchor[2] ||
+      zoom !== anchor[3]
     ) {
-      cancel('Zmieniła się pozycja lub widok mapy. Seria zatrzymana.');
+      cancel('Zmieniono postać lub powiększenie albo rozmiar mapy. Seria zatrzymana.');
       return true;
     }
     // Readiness and costs describe the frame that finished before this callback.
@@ -146,6 +147,7 @@ export function createSeries({ now, catalog, settings, runtime }) {
       own = m.own ?? Number(m.selfDrawn);
     if (!state.measuring || pair.state.on) {
       state.people = painted;
+      state.patterns = m.paintedGroups ?? m.groups;
       state.own = own;
     }
     if (runtime.hasErrors()) return skip('Nie udało się wczytać grafik.');
@@ -156,7 +158,13 @@ export function createSeries({ now, catalog, settings, runtime }) {
         : profile.crowd && painted < 2
           ? 'Brak innych widocznych graczy.'
           : unavailable(profile, m);
-      if (m.drawn !== m.visible || runtime.loading()) {
+      // A stable scene always waits for its textures. With continuous churn, measure
+      // what was actually painted as soon as the minimum for this scenario is met.
+      if (roster && (m.signature !== roster.signature || m.visible !== roster.visible)) lastChange = t;
+      roster = { signature: m.signature, visible: m.visible };
+      const churn =
+        profile.crowd && !missing && t - started >= 4500 && lastChange !== null && t - lastChange < 2000;
+      if ((m.drawn !== m.visible || runtime.loading()) && !churn) {
         state.phase = 'Wczytywanie grafik';
         readySince = missingSince = null;
         return true;

@@ -24,6 +24,12 @@ export function formatReport(state, version) {
     ' kl. / ' +
     number(s.seconds) +
     ' s';
+  const breakdown = (title, { on, off }) => {
+    const fps = (s) => (s.frames ? number(s.fps) + ' FPS (' + s.frames + ' kl.)' : '–');
+    return (
+      title + '  bez aur ' + fps(off) + ' • z aurami ' + fps(on) + ' • JS ' + (on.frames ? ms(on.ms) : '–')
+    );
+  };
   const lines = [
     'Aura Lab ' +
       version +
@@ -59,8 +65,11 @@ export function formatReport(state, version) {
         ' • tempo ' +
         levels[r.level],
       'Gracze z aurą  ' + range(r) + ' • średnio ' + number(r.average) + ' • Ty 1 • pozostali ' + range(r, 1),
+      'Różne wzory w pomiarze  ' + range(r.patterns) + ' • średnio ' + number(r.patterns.average, 2),
       values('Bez aur', r.off),
       values('Z aurami', a),
+      breakdown('Ruch', r.moving),
+      breakdown('Bez zmiany pozycji', r.still),
       'Różnica  ' +
         delta(r) +
         ' FPS • JS / klatkę ' +
@@ -95,7 +104,7 @@ export function results({ el, button, layout, comparison, version, win, setStatu
     el(
       'div',
       'note',
-      'Stań przy innych graczach i zostaw ten widok otwarty na ok. 3 min 25 s. Symulacja włączy się sama.',
+      'Możesz chodzić po tej samej mapie. Zostaw panel otwarty na ok. 3 min 25 s. Symulacja włączy się sama.',
     ),
   );
   const info = el('div', 'test-info');
@@ -188,7 +197,9 @@ export function results({ el, button, layout, comparison, version, win, setStatu
             '  ·  Ty ' +
             state.own +
             '  ·  Inni ' +
-            (state.people - state.own);
+            (state.people - state.own) +
+            ' · Wzory ' +
+            state.patterns;
       progress.value = state.progress;
     } else if (hasRows) {
       info.textContent =
