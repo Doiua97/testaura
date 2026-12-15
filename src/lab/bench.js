@@ -1,3 +1,4 @@
+import { createCrowd, crowdReference } from './crowd.js';
 import { createProbe } from './probe.js';
 import { createTrace, traceFrames, consolidate, reference } from './operations.js';
 
@@ -30,6 +31,7 @@ export function createBench({
   }
   const state = { running: false, progress: 0, count: all.length, reason: '', reports: {} };
   let suite,
+    crowd,
     trace,
     profileRow,
     last,
@@ -57,18 +59,27 @@ export function createBench({
       return deck[(assignments.get(actor) + offset) % deck.length];
     },
   };
-  function begin(kind) {
+  function begin(kind, continuation = false) {
     if (state.running) return;
-    suite = kind === 'suite';
-    if (suite) kind = 'profile';
+    if (!continuation) {
+      suite = kind === 'suite';
+      if (suite) kind = 'profile';
+      reset();
+    }
     if (kind === 'profile') probe = createProbe(doc, now);
-    reset();
     rows = [];
     started = last = now();
     Object.assign(state, { running: true, kind, reason: '', label: 'Przygotowanie…', progress: 0 });
     if (kind === 'profile') {
       waiting = null;
+    } else if (kind === 'crowd') {
+      try {
+        crowd = createCrowd(doc, now, catalog, runtime);
+      } catch (error) {
+        cancel(error.message);
+      }
     } else {
+      if (continuation) reset();
       anchor = catalog.get(settings.id) ?? all[0];
       assignments = new WeakMap();
       serial = 0;
@@ -84,6 +95,8 @@ export function createBench({
     state.reason = reason;
     trace?.dispose();
     trace = profileRow = null;
+    crowd?.dispose();
+    crowd = null;
     probe?.dispose();
     rows = probe = assignments = samples = previousMap = null;
     restore();
@@ -94,17 +107,32 @@ export function createBench({
       state.reports.previous = previous;
       const next = reference(rows, version);
       if (next) {
-        previous = next;
-        persist?.(next);
+        previous = { ...next, crowd: previous?.crowd };
+        persist?.(previous);
       }
       if (suite) {
         probe.dispose();
         probe = profileRow = trace = samples = null;
         state.running = false;
         delete state.reports.memory;
-        begin('memory');
-        suite = true;
-        state.progress = 0.5;
+        delete state.reports.crowd;
+        begin('crowd', true);
+        state.progress = 0.38;
+        return;
+      }
+    } else if (state.kind === 'crowd') {
+      state.reports.priorCrowd = previous?.crowd;
+      const snapshot = crowdReference(rows, version);
+      if (snapshot) {
+        previous = { ...previous, crowd: snapshot };
+        persist?.(previous);
+      }
+      if (suite) {
+        crowd.dispose();
+        crowd = null;
+        state.running = false;
+        begin('memory', true);
+        state.progress = 0.62;
         return;
       }
     }
@@ -114,7 +142,7 @@ export function createBench({
   function nextProfile(t) {
     const p = all[rows.length];
     if (waiting === null) {
-      runtime.reset();
+      runtime.setTrial(true);
       runtime.request([p], false);
       waiting = t;
       samples = [[], [], []];
@@ -148,7 +176,7 @@ export function createBench({
           trace.sample(index - frames);
           index++;
         }
-        state.progress = (rows.length + index / span) / all.length / (suite ? 2 : 1);
+        state.progress = ((rows.length + index / span) / all.length) * (suite ? 0.38 : 1);
         if (index < span) return;
         rows.push({ ...profileRow, ops: trace.result() });
       } catch (error) {
@@ -221,7 +249,7 @@ export function createBench({
       ' · ' +
       Math.ceil(((memory.crowd ? load : cycle) - pos) / 1000) +
       ' s';
-    state.progress = (suite ? 0.5 : 0) + elapsed / (cycles * cycle) / (suite ? 2 : 1);
+    state.progress = (suite ? 0.62 : 0) + (elapsed / (cycles * cycle)) * (suite ? 0.38 : 1);
   }
   function check(t = now()) {
     if (state.running && (t < last || t - last > 5000)) cancel('Przerwa w rysowaniu mapy.');
@@ -237,6 +265,18 @@ export function createBench({
     }
     if (state.kind === 'profile') {
       nextProfile(t);
+      return true;
+    }
+    if (state.kind === 'crowd') {
+      try {
+        const result = crowd.next(state, suite);
+        if (result) {
+          rows = result;
+          complete();
+        }
+      } catch (error) {
+        cancel('Test tłumu przerwany. ' + error.message);
+      }
       return true;
     }
     nextMemory(t, e, metrics);

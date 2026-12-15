@@ -91,6 +91,7 @@ export function start(host) {
     },
   });
   const scene = createMapAdapter({
+    diagnosticsEnabled: () => state.open && !state.hidden && state.diagnostics,
     testView: () => bench.view,
     comparison,
     runtime,
@@ -112,7 +113,14 @@ export function start(host) {
     const p = catalog.get(state.id);
     if (fault) return { error: true, text: 'Błąd renderowania efektu.' };
     if (bench.state.running)
-      return { text: bench.state.kind === 'profile' ? 'Trwa profilowanie aur.' : 'Trwa test pamięci.' };
+      return {
+        text:
+          bench.state.kind === 'profile'
+            ? 'Trwa profilowanie aur.'
+            : bench.state.kind === 'crowd'
+              ? 'Trwa test tłumu.'
+              : 'Trwa test pamięci.',
+      };
     if (comparison.state.running) return { text: 'Trwa porównanie wydajności.' };
     if (!engine) return { text: 'Oczekiwanie na klienta NI…' };
     if (runtime.hasErrors()) return { error: true, text: 'Nie udało się wczytać części efektów.' };

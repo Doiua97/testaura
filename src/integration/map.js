@@ -75,6 +75,7 @@ export function createMapAdapter({
   onError,
   comparison,
   testView,
+  diagnosticsEnabled = false,
   getCanvas = () => null,
   maxOthers = () => Infinity,
 }) {
@@ -94,6 +95,9 @@ export function createMapAdapter({
     pruneAt = 0,
     cacheNames = false,
     trial = null;
+  let detailed = false,
+    measuring = false,
+    phase = 0;
   const metrics = {
     ...sample.summary(),
     layerDraws: 0,
@@ -124,18 +128,25 @@ export function createMapAdapter({
       },
       draw(g) {
         if (!f.hero || broken.has(f.p.id)) return;
-        const before = now();
+        const before = measuring ? now() : 0;
         g.save();
         try {
           if (kind === 'name') {
             f.renderer.drawName(g, f, settings.below);
             if (f.labels) metrics.labelBytes = labels.size();
           } else {
-            g.translate(f.x, f.y);
-            g.scale(f.scale, f.scale);
+            if (f.scale === 1) g.translate(f.x, f.y);
+            else if (g.transform) g.transform(f.scale, 0, 0, f.scale, f.x, f.y);
+            else {
+              g.translate(f.x, f.y);
+              g.scale(f.scale, f.scale);
+            }
             if (f.opacity < 1) g.globalAlpha *= f.opacity;
-            if (f.renderer.paint(g, f.p, f.t, kind === 'front', f)) metrics.generated++;
-            metrics.layerDraws++;
+            const fresh = f.renderer.paint(g, f.p, f.t, kind === 'front', f);
+            if (detailed) {
+              if (fresh) metrics.generated++;
+              metrics.layerDraws++;
+            }
             // Count an actor once after a successful aura layer. A label alone is not an aura.
             if (!f.painted) {
               f.painted = true;
@@ -143,8 +154,9 @@ export function createMapAdapter({
               if (!f.group.painted) {
                 f.group.painted = true;
                 metrics.paintedGroups++;
-                metrics.paintedSignature =
-                  (metrics.paintedSignature + Math.imul(f.group.phase + 1, f.group.phase + 1)) | 0;
+                if (detailed)
+                  metrics.paintedSignature =
+                    (metrics.paintedSignature + Math.imul(f.group.phase + 1, f.group.phase + 1)) | 0;
               }
               if (f.self) metrics.own = 1;
               if (f.p.kind === 'hd') metrics.paintedHD++;
@@ -155,9 +167,11 @@ export function createMapAdapter({
           onError(error, f.p);
         } finally {
           g.restore();
-          const dt = now() - before;
-          if (f.p.kind === 'hd') cost.hd += dt;
-          else cost.pixel += dt;
+          if (measuring) {
+            const dt = now() - before;
+            if (f.p.kind === 'hd') cost.hd += dt;
+            else cost.pixel += dt;
+          }
         }
       },
     });
@@ -228,6 +242,11 @@ export function createMapAdapter({
   function draw(e, tm) {
     const key = e.map?.d?.id ?? e.map;
     const temporary = testView?.();
+    detailed = Boolean(
+      temporary ||
+        comparison?.state.running ||
+        (typeof diagnosticsEnabled === 'function' ? diagnosticsEnabled() : diagnosticsEnabled),
+    );
     const selected = temporary?.resolve ?? resolve;
     if (mapKey !== null && key !== mapKey) reset(selected(e.hero, true));
     mapKey = key;
@@ -263,7 +282,7 @@ export function createMapAdapter({
       sample.reset();
     } else {
       if (previous !== null && (tm < previous || tm - previous > 2500)) resetClock();
-      if (previous !== null) sample.add(tm - previous, cost);
+      if (previous !== null) sample.add(tm - previous, measuring ? cost : null);
       previous = tm;
       since ??= tm;
       if (tm - since >= 800) {
@@ -322,7 +341,7 @@ export function createMapAdapter({
       const p = self ? current : choose(h, false);
       if (!p || broken.has(p.id)) return false;
       f.scale = (factor * scaleFor(p, view.scale)) / 100;
-      const distance = hasHero ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
+      const distance = hasHero && !self ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
       f.self = self;
       f.group = cadence.add(p, distance, self, f);
       metrics.visible++;
@@ -364,7 +383,7 @@ export function createMapAdapter({
     for (const group of cadence.active) {
       if (group.p !== current) wanted.push(group.p);
       // Order-independent fingerprint of the active preset mix, local to this scene.
-      metrics.signature = (metrics.signature + Math.imul(group.phase + 1, group.phase + 1)) | 0;
+      if (detailed) metrics.signature = (metrics.signature + Math.imul(group.phase + 1, group.phase + 1)) | 0;
     }
     runtime.request(wanted, withNames);
     cacheNames = withNames && metrics.drawn >= (cacheNames ? 6 : 8);
@@ -396,7 +415,11 @@ export function createMapAdapter({
       try {
         draw(e, start);
       } finally {
-        cost.scene = now() - start;
+        // One in five frames samples the full crowd cost for adaptation.
+        // Five is coprime with all animation periods. Keep frame intervals continuous.
+        phase = (phase + 1) % 5;
+        measuring = detailed || (phase === 0 && metrics.drawn > Number(metrics.selfDrawn));
+        cost.scene = measuring ? now() - start : 0;
       }
     },
     clear,

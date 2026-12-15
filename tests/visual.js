@@ -5,7 +5,7 @@ window.compareLayers = async (ticks) => {
   const labels = await Promise.all(
     versions.map(async (prefix) => (await import(prefix + '/src/engine/labels.js')).createLabels),
   );
-  const result = { count: 0, layers: 0, maps: 0, labels: 0, mismatches: 0, examples: [] };
+  const result = { count: 0, layers: 0, native: 0, maps: 0, labels: 0, mismatches: 0, examples: [] };
   function same(a, b, id, step, layer) {
     for (let i = 0; i < a.length; i++) {
       if (a[i] !== b[i]) {
@@ -45,6 +45,20 @@ window.compareLayers = async (ticks) => {
         }
         images.set(p.id, pair);
       }
+      // Exercise the warm native backdrop before mixed sizes select the general path.
+      if (p.style === 'pieces') {
+        for (let j = 0; j < ticks; j++) {
+          const [a, b] = renderers.map((r) =>
+            aura((g) => {
+              g.setTransform(0.7, 0, 0, 0.7, 192, 238);
+              r.paint(g, p, (j + 0.001) / 30, false, { self: true, scale: 0.7, height: 48 });
+            }),
+          );
+          same(a, b, p.id, j, 'native');
+          result.native++;
+        }
+        renderers.forEach((r) => r.reset());
+      }
       for (let j = 0; j < ticks; j++) {
         const z = [1, 0.8, 1.3, 1, 1, 1.1, 1, 1][j % 8];
         const height = [48, 48, 48, 40, 64, 60, 48, 48][j % 8];
@@ -71,7 +85,7 @@ window.compareLayers = async (ticks) => {
               height: size,
               scale,
               self: false,
-              group: { head: 1, reference: { scale: kind === 'hd' ? 0.7 : 1, height: 48 } },
+              group: { surface: null, head: 1, reference: { scale: kind === 'hd' ? 0.7 : 1, height: 48 } },
               isolated: true,
             };
             const [a, b] = renderers.map((r) =>

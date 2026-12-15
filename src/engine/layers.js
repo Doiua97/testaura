@@ -10,7 +10,7 @@ export function layeredRenderer(images, pool) {
     }
     arcs(g, p, t, false);
     g.save();
-    g.translate(0, -lift);
+    if (lift) g.translate(0, -lift);
     effects[p.id](g, p, t);
     g.restore();
     dust(g, p, t, false, layer);

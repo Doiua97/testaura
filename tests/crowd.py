@@ -25,6 +25,13 @@ def measure(browser, root, mode, count, trial, frames):
       return [old[2].textContent,old[5].textContent]
     }""")
     assert int(stats[1]) >= groups and stats[0] == f"{count} / {count}", (stats, groups)
+    if os.getenv("PLAY"):
+        # Keep the same animation ticks. Pay for a genuine clock read when
+        # the adapter requests one, including sparse sampling outside diagnostics.
+        page.evaluate("""()=>{
+          document.querySelector('#doiua-aura-lab').shadowRoot.querySelector('.tab').click();
+          performance.now=()=>{realNow();return clock};
+        }""")
     page.evaluate("runFrames(36)")
     result = page.evaluate("n=>runFrames(n)", frames)
     page.close()

@@ -1,7 +1,8 @@
 // The map callback precedes the renderer. Close the previous sample on the next callback.
 export function samples() {
   const times = [];
-  let total = 0,
+  let timed = 0,
+    total = 0,
     hd = 0,
     pixel = 0,
     scene = 0,
@@ -12,6 +13,7 @@ export function samples() {
     total += dt;
     if (dt >= 50) stalls++;
     if (cost) {
+      timed++;
       hd += cost.hd;
       pixel += cost.pixel;
       scene += cost.scene;
@@ -19,7 +21,7 @@ export function samples() {
   }
   function summary() {
     const n = times.length;
-    const div = n || 1;
+    const div = timed || 1;
     times.sort((a, b) => a - b);
     return {
       frames: n,
@@ -36,7 +38,7 @@ export function samples() {
   }
   function reset() {
     times.length = 0;
-    total = hd = pixel = scene = stalls = 0;
+    timed = total = hd = pixel = scene = stalls = 0;
   }
   return { add, summary, reset };
 }

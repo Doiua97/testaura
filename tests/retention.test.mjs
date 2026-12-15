@@ -115,7 +115,7 @@ test('catalogue discovery, loading errors, timeouts and a restart do not strand 
       [b.id, b],
     ]),
     settings: { id: 'none' },
-    runtime: { reset() {}, request() {}, ready: () => false, failed: (id) => id === a.id },
+    runtime: { setTrial() {}, reset() {}, request() {}, ready: () => false, failed: (id) => id === a.id },
     reset() {},
     restore() {
       restored++;

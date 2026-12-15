@@ -102,6 +102,7 @@ export function tabs({
     return b;
   });
   function activate(index) {
+    state.diagnostics = index === 2;
     if (index !== 2) bench.cancel();
     if (index !== 2 && comparison.state.running) {
       comparison.cancel();

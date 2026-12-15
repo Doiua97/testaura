@@ -6,6 +6,12 @@ export function createBrush(g, p, front, geometry = createGeometry()) {
   let t,
     placed = 0;
   const gradients = new Map();
+  let lastCol,
+    lastR,
+    lastGr,
+    angle = 0,
+    ct = 1,
+    st = 0;
   const { rings, scratch } = geometry;
   const rows = [];
   let colour, alpha;
@@ -69,6 +75,20 @@ export function createBrush(g, p, front, geometry = createGeometry()) {
   function path(l, col = H, a = 1, s = 1) {
     if (a <= 0) return;
     ink(col, a);
+    // Opaque polylines can share the endpoint of adjacent segments.
+    // Fractional transforms and translucent paths need their original coverage.
+    if (
+      !placed &&
+      l.length >= 6 &&
+      a >= 1 &&
+      Number.isInteger(s) &&
+      s >= 1 &&
+      col?.length === 7 &&
+      col[0] === '#'
+    ) {
+      opaquePath(g, l, s);
+      return;
+    }
     for (let i = 2; i < l.length; i += 2) {
       const x = l[i - 2],
         y = l[i - 1],
@@ -225,45 +245,13 @@ export function createBrush(g, p, front, geometry = createGeometry()) {
     const dots = key && geometry.canStoreRing() ? [] : null;
     const N = Math.ceil(max(r, ry) * abs(len) * 1.25);
     const unit = geometry.arc(N, start, len);
-    const ct = cos(tilt),
+    if (angle !== tilt) {
+      angle = tilt;
+      ct = cos(tilt);
       st = sin(tilt);
+    }
     ink(col, a);
-    let xx,
-      yy,
-      left,
-      top,
-      w = 0,
-      h = 0;
-    for (let j = 0; j <= N; j++) {
-      let v = start + (len * j) / N,
-        u = (unit ? unit[j * 2] : cos(v)) * r,
-        k = (unit ? unit[j * 2 + 1] : sin(v)) * ry,
-        X = round(x + ct * u - st * k),
-        Y = round(y + st * u + ct * k);
-      if (X !== xx || Y !== yy) {
-        if (!placed && h === 1 && Y === top && (X === left - 1 || X === left + w)) {
-          left = min(X, left);
-          w++;
-        } else if (!placed && w === 1 && X === left && (Y === top - 1 || Y === top + h)) {
-          top = min(Y, top);
-          h++;
-        } else {
-          if (w) {
-            g.fillRect(left, top, w, h);
-            dots?.push(left, top, w, h);
-          }
-          left = X;
-          top = Y;
-          w = h = 1;
-        }
-      }
-      xx = X;
-      yy = Y;
-    }
-    if (w) {
-      g.fillRect(left, top, w, h);
-      dots?.push(left, top, w, h);
-    }
+    rasterArc(g, placed, unit, dots, x, y, r, ry, N, start, len, tilt, ct, st);
     if (dots) geometry.keepRing(key, dots);
   }
   function glow(x, y, r, col = C, a = 0.5, ry = r) {
@@ -271,15 +259,20 @@ export function createBrush(g, p, front, geometry = createGeometry()) {
     g.save();
     g.globalCompositeOperation = 'lighter';
     g.translate(x, y);
-    g.scale(1, ry / r);
-    const key = Number.isInteger(r * 10) ? col + '/' + r : null;
-    let gr = key && gradients.get(key);
+    if (ry !== r) g.scale(1, ry / r);
+    // Tolerance only controls admission. The key and the painted radius stay exact.
+    const key = abs(r * 10 - round(r * 10)) < 1e-10 ? col + '/' + r : null;
+    let gr = key ? gradients.get(key) : lastCol === col && lastR === r ? lastGr : null;
     if (!gr) {
       gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
       gr.addColorStop(0, col);
       gr.addColorStop(0.38, col + '75');
       gr.addColorStop(1, col + '00');
-      if (key && gradients.size < 24) gradients.set(key, gr);
+      if (!key) {
+        lastCol = col;
+        lastR = r;
+        lastGr = gr;
+      } else if (gradients.size < 24) gradients.set(key, gr);
     }
     g.fillStyle = gr;
     g.globalAlpha = sat(a);
@@ -321,8 +314,8 @@ export function createBrush(g, p, front, geometry = createGeometry()) {
   function place(x, y, angle, fn, sx = 1, sy = 1) {
     g.save();
     g.translate(round(x), round(y));
-    g.rotate(angle);
-    g.scale(sx, sy);
+    if (angle) g.rotate(angle);
+    if (sx !== 1 || sy !== 1) g.scale(sx, sy);
     placed++;
     try {
       fn();
@@ -380,4 +373,115 @@ export function createBrush(g, p, front, geometry = createGeometry()) {
     tools.b = peak(tools.k - 1.6);
     return tools;
   };
+}
+
+// Keep the hot loops independent from each layer's state.
+function opaquePath(g, l, s) {
+  let u = round(l[0]),
+    v = round(l[1]),
+    left = u,
+    top = v,
+    w = s,
+    h = s;
+  for (let j = 2; j < l.length; j += 2) {
+    const x = l[j - 2],
+      y = l[j - 1],
+      X = l[j],
+      Y = l[j + 1],
+      n = max(1, Math.ceil(max(abs(X - x), abs(Y - y))));
+    // mix(x,X,1) and X may round to opposite sides of a half pixel.
+    const first = round(x) === u && round(y) === v ? 1 : 0;
+    for (let i = first; i <= n; i++) {
+      u = round(mix(x, X, i / n));
+      v = round(mix(y, Y, i / n));
+      if (h === s && v === top && u >= left - s && u <= left + w) {
+        w = max(left + w, u + s) - min(left, u);
+        left = min(left, u);
+      } else if (w === s && u === left && v >= top - s && v <= top + h) {
+        h = max(top + h, v + s) - min(top, v);
+        top = min(top, v);
+      } else {
+        g.fillRect(left, top, w, h);
+        left = u;
+        top = v;
+        w = h = s;
+      }
+    }
+  }
+  g.fillRect(left, top, w, h);
+}
+function rasterArc(g, placed, unit, dots, x, y, r, ry, N, start, len, tilt, ct, st) {
+  let xx,
+    yy,
+    left,
+    top,
+    w = 0,
+    h = 0;
+  // Rotate a unit vector for moving arcs. Re-anchor every 32 points and
+  // use the direct formula at rounding boundaries or outside the design grid.
+  const rotate =
+    !unit &&
+    N >= 12 &&
+    N <= 1024 &&
+    abs(start) < 4096 &&
+    abs(len) <= TAU &&
+    max(r, ry) < 512 &&
+    max(abs(x), abs(y)) < 4096;
+  const dc = rotate ? cos(len / N) : 0,
+    ds = rotate ? sin(len / N) : 0;
+  let vx = 0,
+    vy = 0;
+  for (let j = 0; j <= N; j++) {
+    let u, k;
+    if (unit) {
+      u = unit[j * 2] * r;
+      k = unit[j * 2 + 1] * ry;
+    } else if (rotate && j & 31) {
+      const old = vx;
+      vx = old * dc - vy * ds;
+      vy = vy * dc + old * ds;
+      u = vx * r;
+      k = vy * ry;
+    } else {
+      const v = start + (len * j) / N;
+      vx = cos(v);
+      vy = sin(v);
+      u = vx * r;
+      k = vy * ry;
+    }
+    const ax = tilt ? x + ct * u - st * k : x + u,
+      ay = tilt ? y + st * u + ct * k : y + k;
+    let X = round(ax),
+      Y = round(ay);
+    if (rotate && (abs(ax - X) > 0.4999999 || abs(ay - Y) > 0.4999999)) {
+      const v = start + (len * j) / N;
+      u = cos(v) * r;
+      k = sin(v) * ry;
+      X = round(x + ct * u - st * k);
+      Y = round(y + st * u + ct * k);
+    }
+    if (X !== xx || Y !== yy) {
+      if (!placed && h === 1 && Y === top && (X === left - 1 || X === left + w)) {
+        left = min(X, left);
+        w++;
+      } else if (!placed && w === 1 && X === left && (Y === top - 1 || Y === top + h)) {
+        top = min(Y, top);
+        h++;
+      } else {
+        if (w) {
+          g.fillRect(left, top, w, h);
+          dots?.push(left, top, w, h);
+        }
+        left = X;
+        top = Y;
+        w = h = 1;
+      }
+    }
+    xx = X;
+    yy = Y;
+  }
+  if (w) {
+    g.fillRect(left, top, w, h);
+    dots?.push(left, top, w, h);
+  }
 }

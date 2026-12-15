@@ -1,12 +1,12 @@
-# Aura Lab 0.14.0 — Margonem NI
+# Aura Lab 0.15.0 — Margonem NI
 
 Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od panelu Doiua Addons i Cloudflare. Wybór wzoru, symulacja i testy są przeznaczone dla laboratorium. W docelowym panelu PA przydzieli jedną aurę na konto. Gracz nie będzie miał dostępu do katalogu.
 
-[Zmiany w 0.14.0 i wyniki porównania z 0.13.0](docs/optymalizacja-014.md) obejmują koszt generowania, pamięć, rozmiar modułów i testy zgodności obrazu. Wszystkie 37 wzorów zachowuje dotychczasowe animacje.
+[Zmiany w 0.15.0 i wyniki porównania z 0.14.0](docs/optymalizacja-015.md) obejmują koszt generowania, pamięć, rozmiar modułów i testy zgodności obrazu. Wszystkie 37 wzorów zachowuje dotychczasowe animacje.
 
 ## Instalacja i ustawienia
 
-**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.14.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
+**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.15.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
 
 1. [Zaktualizuj Aura Lab w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). Wybierz aktualizację istniejącego skryptu. Przy przejściu z 0.5.0 Tampermonkey może poprosić o dostęp do `raw.githubusercontent.com`.
 2. Odśwież grę i otwórz **✦ Aury**. Dodatek odczytuje poprzedni wybór, skalę, ustawienia nicku i pozycję panelu z klucza `aura-lab`. Przycisk i nagłówek okna można przeciągać. Menu Tampermonkey pozwala przywrócić przycisk.
@@ -14,17 +14,18 @@ Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od p
 4. Włącz **Symulację**, aby podejrzeć aury innych graczy. Prawy koniec suwaka oznacza **Wszyscy widoczni gracze**. Pozostałe pozycje pozwalają ręcznie wybrać limit od 1 do 200 innych graczy. Dostępne są aury losowe, tylko HD, tylko pikselowe lub takie jak Twoja. Przypisania są lokalne i nie opisują ustawień tych osób. Po odświeżeniu symulacja jest wyłączona.
 5. W **Diagnostyce** wybierz **Na żywo**, **Pamięć**, **Test A/B** lub **Silnik**. Przełączanie widoków nie zmienia zapisanej konfiguracji.
 
-## Profil aur i krótki test pamięci
+## Profil aur, tłum syntetyczny i test pamięci
 
-Otwórz **✦ Aury → Diagnostyka → Silnik** i wybierz **Pełny test silnika**. Po około 3 minutach przy 57 FPS plus czas ładowania wybierz **Kopiuj raport**. Wystarczy jedna kopia całego raportu. Możesz chodzić. Nie trzeba wybierać wzorów, liczby graczy ani włączać symulacji. Test A/B na mapie pozostaje osobną serią.
+Otwórz **✦ Aury → Diagnostyka → Silnik** i wybierz **Pełny test silnika**. Przy 57 FPS test trwa około 4 minut plus ładowanie. Po zakończeniu wybierz **Kopiuj raport**. Wystarczy jedna kopia całego raportu. Możesz chodzić. Nie trzeba wybierać wzorów, liczby graczy ani włączać symulacji. Test A/B na mapie pozostaje osobną serią.
 
-Obie części możesz też uruchomić oddzielnie.
+Każdą z trzech części możesz też uruchomić oddzielnie.
 
 - **Profil wszystkich aur** działa także na pustej mapie. Zastępuje podgląd pomiarem poza mapą. Dla każdej aury pomija ładowanie i 10 rozgrzewkowych klatek, a potem trzy razy mierzy te same 120 chwil animacji i rysowanie gotowych warstw. Raport pokazuje mediany z trzech przebiegów, zakres średnich i najgorszy pojedynczy czas generowania. Panel pokazuje pięć najdroższych wzorów według czasu nowej pary warstw z rysowaniem. Po 10 s bez zasobu test oznacza brak pomiaru dla danego wzoru i przechodzi do następnego. Osobna próba zlicza operacje Canvas i funkcje rysujące. Całość zajmuje około 93 s przy 57 FPS plus ładowanie.
+- **Tłum · 50 / 100 / 200** uruchamia automatycznie 15 scen także wtedy, gdy jesteś sam na mapie. Dla każdej liczby postaci sprawdza jedną współdzieloną aurę HD, 17 wzorów HD, 20 pikselowych, 37 mieszanych i 37 mieszanych przy różnych wysokościach postaci. Test trwa około 57 s przy 57 FPS plus ładowanie. Na niewidocznym płótnie działa normalny kod przygotowania sceny i rysowania obu warstw. Program mierzy tylko obsługę aur, bez rysowania postaci, obrysów, nicków i samej gry. Raport pokazuje czas JS, rozrzut, P95, najgorszą klatkę, przekroczenia 16,67 ms, liczbę wygenerowanych warstw i pamięć. Test nie dodaje graczy na mapie. Podczas testu dodatkowa praca może chwilowo spowolnić klienta.
 - **Test pamięci · 90 s** wykonuje trzy cykle. Przez 20 s przydziela lokalnie zmienne aury i ramki wszystkim widocznym postaciom. Co 3 s przesuwa zestaw wzorów. Potem na 10 s zostawia tylko własną aurę z ramką. Przy wyłączonej aurze wybiera na ten czas pierwszy wzór z katalogu. Śledzi zasoby co około 200 ms. Między cyklami korzysta ze zwykłego sprzątania silnika. Można chodzić i zmieniać mapę. Przy zmianie mapy silnik zwalnia zasoby poprzedniej sceny, więc raport zaznacza wynik orientacyjny. W pustej lokacji test dotyczy tylko zmian własnej aury.
-- **Kopiuj raport** zbiera ostatnie ukończone wyniki obu prób z bieżącej karty. Nie zawiera danych postaci. Przejście do innego widoku, ukrycie karty, walka, rozłączenie i przerwa w rysowaniu dłuższa niż 5 s zatrzymują próbę. Powraca poprzednia konfiguracja. Po ukończeniu profilu w pełnym teście poprzedni raport pamięci znika, żeby nie połączyć dwóch różnych sesji.
+- **Kopiuj raport** zbiera ostatnie ukończone wyniki trzech prób z bieżącej karty. Nie zawiera danych postaci. Przejście do innego widoku, ukrycie karty, walka, rozłączenie i przerwa w rysowaniu dłuższa niż 5 s zatrzymują próbę. Powraca poprzednia konfiguracja. Po ukończeniu profilu w pełnym teście poprzednie raporty pamięci i tłumu znikają, żeby nie połączyć dwóch różnych sesji.
 
-Od wersji 0.14.0 pierwszy kompletny profil tworzy lokalny punkt odniesienia. Każdy kolejny porównuje wspólne wzory z poprzednim, również po odświeżeniu i aktualizacji. Pole `benchmark` w ustawieniach `aura-lab` przechowuje tylko wersję formatu i dodatku, identyfikatory wzorów oraz liczby dotyczące kosztu, buforów i operacji. Profil z błędem nie zastępuje pełnego. Szczegóły i wyniki testów opisuje [porównanie z 0.13.0](docs/optymalizacja-014.md).
+Od wersji 0.14.0 pierwszy kompletny profil tworzy lokalny punkt odniesienia. Każdy kolejny porównuje wspólne wzory z poprzednim, również po odświeżeniu i aktualizacji. Pole `benchmark` w ustawieniach `aura-lab` przechowuje tylko wersję formatu i dodatku, identyfikatory wzorów oraz liczby dotyczące kosztu, buforów i operacji. Profil z błędem nie zastępuje pełnego. Od 0.15.0 dochodzi osobny zapis ostatniej kompletnej serii tłumu. Wzory i sceny z wyraźnym wzrostem czasu są oznaczone w raporcie. Profil z 0.14.0 pozwala porównać średnie. Pełne porównanie zakresów i tłumu wymaga dwóch przebiegów od 0.15.0. Szczegóły i wyniki testów opisuje [porównanie z 0.14.0](docs/optymalizacja-015.md).
 
 [Wyniki 37 aur, ograniczenia pomiaru i zasady tworzenia nowych wzorów](docs/profil-aur.md)
 
@@ -74,6 +75,7 @@ Wiersze **Ruch** i **Bez zmiany pozycji** rozdzielają FPS i liczbę klatek dla 
 
 ### Jak czytać diagnostykę
 
+- Poza diagnostyką i testami silnik nadal śledzi odstępy między klatkami. Gdy rysuje też cudze aury, mierzy czas wszystkich warstw raz na pięć klatek na potrzeby adaptacji. Przy samej własnej aurze pomija ten pomiar. Po otwarciu diagnostyki odczekaj dwa okna pomiarowe, aby zobaczyć pełne próbki.
 - **Na żywo** pokazuje ostatnie okno pomiarowe trwające około 0,8 s. FPS pochodzi z odstępów między kolejnymi wywołaniami renderera mapy. P95 to czas, w którym zmieściło się 95% odstępów. Im niższy P95, tym lepiej.
 - Czas obsługi aur to średnia suma czasu JavaScript na klatkę. Oddzielnie mierzone są przygotowanie sceny, warstwy HD oraz warstwy pikselowe. Czas rysowania ramek przypada na odpowiednią rodzinę aur. Odczyty obejmują wywołania Canvas 2D i pomijają późniejszą pracę GPU. Liczby obok rodzin oznaczają liczbę postaci w aktualnej klatce.
 - **Pamięć** szacuje rozmiar zdekodowanych tekstur, zachowanych powierzchni Canvas, obrysów, świateł i ramek. Przyjmuje 4 bajty na piksel. Profil osobno pokazuje rozmiar danych w tablicach geometrii. Poświaty są już wliczone w bufory HD. Nie obejmuje przejściowych masek, obiektów JS, dodatkowych kopii przeglądarki ani pamięci GPU. Zestaw buforów może zawierać wiele powierzchni. Zmiana skali może dodać wariant HD tego samego wzoru.
@@ -160,32 +162,33 @@ python tests/browser.py
 python tests/diagnostics.py
 python tests/memory.py
 python tests/bench.py
+python tests/crowd_bench.py
 python tests/suite.py
 ```
 
 Skrypt budujący generuje `src/catalog.js`, rejestry `src/auras/hd.js` i `src/auras/pixel.js` oraz moduły w `dist`. Nową aurę dodaj w pliku o nazwie zgodnej z jej unikatowym ID i wybierz wolny numer `order` w grupie. Dla HD rozmiary obrazów i segmentów ramek określa `src/engine/layout.js` zgodnie z tabelą powyżej. Po zmianie liczby aur zaktualizuj testy katalogu i oczekiwaną listę w teście przeglądarkowym.
 
-Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.13.0 obejmuje cztery klatki każdej aury na mapie, obie warstwy każdego wzoru oddzielnie przez 120 chwil animacji, ramki, złożone klatki pikselowe, koszty pojedynczych wzorów i symulację tłumu. Polecenia w Bashu wykorzystują osobny katalog wersji odniesienia.
+Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.14.0 obejmuje cztery klatki każdej aury na mapie, obie warstwy każdego wzoru oddzielnie przez 120 chwil animacji, ramki, złożone klatki pikselowe, koszty pojedynczych wzorów i symulację tłumu. Polecenia w Bashu wykorzystują osobny katalog wersji odniesienia.
 
 ```sh
-git worktree add --detach ../testaura-0130 7f191d5672312e67410a88059365f73928c21bfc
+git worktree add --detach ../testaura-0140 00d54f6da72579791108156c59bd05d120664c3a
 python -m pip install numpy pillow
-BASELINE=../testaura-0130 python tests/browser.py
-BASELINE=../testaura-0130 python tests/visual.py
-BASELINE=../testaura-0130 python tests/pixel_frames.py
-BASELINE=../testaura-0130 python tests/memory.py
-BASELINE=../testaura-0130 TRIALS=5 python tests/profile.py
-BASELINE=../testaura-0130 TRIALS=4 FRAMES=120 CASES="pixel-17 hd-17 same-200 mixed-100 mixed-200 sizes-200" python tests/crowd.py
-BASELINE=../testaura-0130 TRIALS=6 FRAMES=180 CASES="pixel-17 hd-17 sizes-200" python tests/crowd.py
+BASELINE=../testaura-0140 python tests/browser.py
+BASELINE=../testaura-0140 python tests/visual.py
+BASELINE=../testaura-0140 python tests/pixel_frames.py
+BASELINE=../testaura-0140 python tests/memory.py
+BASELINE=../testaura-0140 TRIALS=7 python tests/profile.py
+BASELINE=../testaura-0140 TRIALS=4 FRAMES=120 CASES="mixed-200 sizes-200 pixel-17 hd-17 mixed-100 same-200" python tests/crowd.py
+BASELINE=../testaura-0140 PLAY=1 TRIALS=4 FRAMES=120 CASES="same-200 mixed-200" python tests/crowd.py
+BASELINE=../testaura-0140 TRIALS=6 FRAMES=180 CASES="pixel-17 hd-17 sizes-200" python tests/crowd.py
 REAL=1 python tests/suite.py
-python tests/suite.py
 ```
 
-Test `memory.py` uruchamia 17 różnych aur HD przy 70% bez ramek i sprawdza sprzątanie po wyłączeniu symulacji, trzech zmianach mapy oraz ukryciu karty. Test `bench.py` sprawdza obie próby uruchamiane oddzielnie. Test `suite.py` sprawdza pełną serię, zapis i porównanie po ponownym załadowaniu dodatku. Opcja `REAL=1` w `suite.py` wydłuża etap badania pamięci do rzeczywistych 90 sekund.
+Test `memory.py` uruchamia 17 różnych aur HD przy 70% bez ramek i sprawdza sprzątanie po wyłączeniu symulacji, trzech zmianach mapy oraz ukryciu karty. Test `bench.py` sprawdza profil i pamięć oddzielnie. Test `crowd_bench.py` uruchamia serię syntetyczną na pustej i zmieniającej się mapie, porównuje nakład pracy i weryfikuje zachowanie przy przerwaniu lub błędzie pobierania. Test `suite.py` sprawdza pełną serię, zapis i porównanie po ponownym załadowaniu dodatku. Opcja `REAL=1` w `suite.py` wydłuża etap badania pamięci do rzeczywistych 90 sekund.
 
 Opcjonalne odtworzenie grafik wymaga ImageMagick 7 z obsługą WebP. Pobierz oryginały przez `git worktree add --detach ../testaura-090 e65405866197a38225513eb6a74191a40e32fc1a`. Uruchom `node tools/pack-assets.mjs ../testaura-090/assets` na oryginałach 512 px, potem ponownie zbuduj wydanie. Polecenie zastępuje pliki w `assets`. Wersje kodeka mogą wpływać na sumy kontrolne.
 
-Test obciążenia działa w Chromium bez GPU przy symulowanym zegarze 60 Hz. Mierzy czas rysowania całej uproszczonej sceny po rozgrzaniu buforów. Stały zegar ułatwia porównanie przy takim samym przebiegu animacji. Reakcję na spadek FPS sprawdzają osobne testy jednostkowe. Przy porównaniu z wersją 0.6.0 test rozszerza jej suwak liczby postaci wyłącznie w przeglądarce testowej. Wyniki w grze zależą od sprzętu, skali oraz pozostałych elementów mapy.
+Deweloperski test obciążenia `crowd.py` działa w Chromium bez GPU przy symulowanym zegarze 60 Hz. Mierzy czas rysowania całej uproszczonej sceny po rozgrzaniu buforów. Stały zegar ułatwia porównanie przy takim samym przebiegu animacji. Reakcję na spadek FPS sprawdzają osobne testy jednostkowe. Przy porównaniu z wersją 0.6.0 test rozszerza jej suwak liczby postaci wyłącznie w przeglądarce testowej. Wyniki w grze zależą od sprzętu, skali oraz pozostałych elementów mapy.
 
 ### Wydanie
 
@@ -223,4 +226,3 @@ Każda aura ma własną animację, kolor nicku i pikselową ramkę. Warstwy za p
 Wszystkie 17 aur zachowuje motywy, animacje i ramki z wersji 0.5.0 przy mniejszej rozdzielczości plików.
 
 Szept Otchłani • Korona Żywiołów • Widmowy Rycerz • Złoty Strażnik • Kryształowa Pustynia • Nocny Władca • Relikwiarz Otchłani • Astralna Korona • Krwawy Księżyc • Smocza Pieczęć • Lodowy Władca • Zegar Wieczności • Feniks Odrodzenia • Serce Burzy • Żniwiarz Cieni • Pradawny Gaj • Widmowy Jeździec
-

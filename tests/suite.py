@@ -47,6 +47,18 @@ def check(browser, real):
         )
         if not run:
             assert page.evaluate("running()")
+            for _ in range(200):
+                done = page.evaluate("""()=>{
+                  for(let j=0;j<20&&running()&&!saved.benchmark.crowd;j++)frame();
+                  return !running()||!!saved.benchmark.crowd
+                }""")
+                if done:
+                    break
+                page.wait_for_timeout(5)
+            assert done and page.evaluate(
+                "running() && saved.benchmark.crowd.rows.length===15"
+            ), (errors, page.evaluate("ui.querySelector('.bench-status').textContent"))
+            print("PASS 15 synthetic scenes", flush=True)
             if real:
                 page.evaluate("window.handle=setInterval(frame,34)")
                 page.wait_for_function("!running()", timeout=101000)
@@ -72,6 +84,11 @@ def check(browser, real):
             "undefined" not in report and "NaN" not in report and "Doiua" not in report
         )
         assert ("37 wspólnych wzorów" in report) == bool(run)
+        assert ("Tłum syntetyczny • 15/15" in report) == (not run)
+        if not run:
+            print(
+                report.split("Tłum syntetyczny")[1].split("Pamięć • 90")[0], flush=True
+            )
         assert report.count("stabilna scena tak") == (0 if run else 3)
         rows = (
             report.split("tablice KiB / poświaty KiB\n")[-1]

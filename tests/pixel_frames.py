@@ -24,7 +24,9 @@ script = """async n=>{
       const data=g.getImageData(0,0,320,300).data;
       bytes.set(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),32*tick);
    }
-   hashes[p.id]=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)));
+   // Each candidate preserves the scale sequence. One mismatch rules out a lossless short loop.
+   const cycles=[12,16,24].filter(k=>n>=2*k && bytes.subarray(32*k).every((v,i)=>v===bytes[i]));
+   hashes[p.id]={digest:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))),cycles};
    r.reset();
  }
  return hashes;
@@ -48,4 +50,8 @@ if __name__ == "__main__":
             frames * len(results[0]),
             "pixel animation frames with identical RGBA",
         )
+        if frames >= 48:
+            for period in (12, 16, 24):
+                matches = [p for p, r in results[1].items() if period in r["cycles"]]
+                print("Exact loops in sample", period, matches)
         browser.close()

@@ -71,7 +71,7 @@ export function piecesRenderer(images, pool) {
     g.setTransform(k, 0, 0, k, x, y);
     g.lineCap = 'round';
     g.lineJoin = 'round';
-    ground(g, p, t, front);
+    ground(g, p, t, front, active);
     if (!front) {
       g.setTransform(1, 0, 0, 1, x, y);
       g.drawImage(base, -Math.round(p.x * k), -Math.round(p.y * k));

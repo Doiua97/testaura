@@ -28,7 +28,12 @@ export function createPainter(pool, width, cell, offset, setup, draw) {
         ? target
         : Math.max(40, Math.min(cell, Math.round((width * zoom * ref.scale) / frame.scale)));
     const lift = offset(p, ref, px);
-    const active = pool.get(p.id + '/' + px + '/' + lift, () => setup(p, px, lift));
+    const group = frame?.group;
+    let active = group?.surface;
+    if (active?.px !== px || active.lift !== lift) {
+      active = pool.get(p.id + '/' + px + '/' + lift, () => setup(p, px, lift));
+      if (group?.surface === null) group.surface = active;
+    }
     const layer = active.layers[Number(front)];
     const generated = updateLayer(active, layer, t, front, frame, draw);
     const isolated = frame?.isolated;

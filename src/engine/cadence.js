@@ -41,14 +41,14 @@ export function createCadence() {
     for (const group of active) {
       group.painted = false;
       group.closest = Infinity;
-      group.reference = null;
+      group.reference = group.surface = null;
     }
     active.length = 0;
   }
   function add(p, distance, self, frame) {
     let group = groups.get(p.id);
     if (!group) {
-      group = { p, phase: serial++, closest: Infinity, band: 1, time: 0, period: 2 };
+      group = { p, phase: serial++, closest: Infinity, band: 1, time: 0, period: 2, surface: null };
       groups.set(p.id, group);
     }
     if (group.closest === Infinity) {
@@ -103,6 +103,17 @@ export function createCadence() {
     const level = Math.max(pressure, dense && headroom < 3 ? 1 : 0);
     const frame = Math.floor(ms * 0.06);
     turn++;
+    // A hero-only group already has a clock and a fixed slot. Preserve
+    // its transition state so another wearer can join or leave at any time.
+    if (active.length === 1 && active[0].closest < 0) {
+      const own = active[0];
+      own.band = own.slot = 0;
+      own.period = 2;
+      own.hero = true;
+      own.turn = turn;
+      own.time = ms / 1000;
+      return level;
+    }
     let choose = false;
     for (const group of active) {
       const d = group.closest;

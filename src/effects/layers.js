@@ -65,8 +65,10 @@ function comet(g, path, phase, c, r = 9, len = 0.2) {
     originalAlpha = g.globalAlpha;
   g.save();
   g.strokeStyle = c;
+  let origin;
   for (let i = 1; i <= 9; i++) {
-    const next = path(Math.max(0, u - (len * i) / 9));
+    const q = Math.max(0, u - (len * i) / 9);
+    const next = q === 0 ? (origin ??= path(0)) : path(q);
     if (a > 0) {
       g.globalAlpha = originalAlpha * ((a * (10 - i)) / 12);
       g.lineWidth = 1.8 + (r * (10 - i)) / 15;

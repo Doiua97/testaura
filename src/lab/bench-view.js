@@ -1,3 +1,4 @@
+import { crowdDelta, crowdReport } from './crowd.js';
 import { traceFrames, differences } from './operations.js';
 import { mib, number } from './results.js';
 import { HD_SCALE } from '../engine/layout.js';
@@ -28,10 +29,22 @@ function operationReport(lines, ranked, previous) {
         ms(sum('delta') / deltas.length) +
         ' • generowania ' +
         ms(sum('generation') / deltas.length),
-      'Wzór | Δ nowa | Δ generowanie | Δ grafiki i bufory | Δ fillRect',
+      previous.ranges
+        ? 'Sprawdź wzrost o min. 10% i 0,020 ms przy rozłącznych zakresach średnich.'
+        : 'Starszy profil bez zakresów. Dostępne są różnice średnich.',
+      'Wzór | Δ nowa | Δ generowanie | Δ grafiki i bufory | Δ fillRect | Δ P95 generowania',
     );
     for (const r of deltas.sort((a, b) => b.delta - a.delta))
-      lines.push([r.name, ms(r.delta), ms(r.generation), kb(r.bytes), number(r.fills)].join(' | '));
+      lines.push(
+        [
+          r.name,
+          ms(r.delta),
+          ms(r.generation),
+          kb(r.bytes),
+          number(r.fills),
+          r.high === null ? '–' : ms(r.high),
+        ].join(' | ') + (r.slower ? ' • sprawdź spowolnienie' : ''),
+      );
   } else lines.push('Brak poprzedniego porównywalnego profilu. Pełny pomiar posłuży za punkt odniesienia.');
   lines.push(
     '',
@@ -103,6 +116,7 @@ export function benchReport(reports, version) {
     operationReport(lines, ranked, reports.previous);
     for (const r of profile) if (r.error) lines.push(r.name + ' • pominięto • ' + r.error);
   }
+  if (reports.crowd) crowdReport(lines, reports.crowd, reports.priorCrowd);
   if (memory) {
     lines.push('', 'Pamięć • 90 s • 3 × (20 s zmian + 10 s z własną aurą) • próbki co ok. 200 ms');
     memory.forEach((r, i) => {
@@ -155,15 +169,25 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   const help = el(
     'div',
     'note',
-    'Pełny test trwa ok. 3 min przy 57 FPS plus ładowanie. Możesz chodzić. Ostatni pełny profil jest zapisywany lokalnie do porównań.',
+    'Pełny test trwa ok. 4 min przy 57 FPS plus ładowanie. Możesz chodzić. Profil i wyniki tłumu zostają lokalnie do porównań.',
   );
-  const suite = button('action primary', 'Pełny test silnika', 'Profil, operacje i pamięć w jednej serii');
+  const suite = button(
+    'action primary',
+    'Pełny test silnika',
+    'Profil, operacje, tłum i pamięć w jednej serii',
+  );
   suite.id = 'bench-suite';
   const profile = button(
     'action',
     'Profil wszystkich aur (' + state.count + ')',
     '3 przebiegi i zliczanie operacji. Około 93 s przy 57 FPS plus ładowanie',
   );
+  const crowd = button(
+    'action',
+    'Tłum · 50 / 100 / 200',
+    '15 scen poza mapą. Około minuty przy 57 FPS plus ładowanie',
+  );
+  crowd.id = 'crowd-test';
   const memory = button('action', 'Test pamięci · 90 s', 'Trzy cykle obciążenia i odpoczynku');
   const stop = button('action', 'Przerwij test', 'Przywróć podgląd');
   const copy = button('action', 'Kopiuj raport', 'Kopiuj wszystkie ukończone testy silnika');
@@ -182,7 +206,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   manual.readOnly = true;
   manual.hidden = true;
   manual.setAttribute('aria-label', 'Raport silnika');
-  engine.append(help, suite, profile, memory, info, progress, stop, output, copy, manual);
+  engine.append(help, suite, profile, crowd, memory, info, progress, stop, output, copy, manual);
   function run(kind) {
     manual.hidden = true;
     if (kind) bench.begin(kind);
@@ -192,6 +216,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   }
   suite.onclick = () => run('suite');
   profile.onclick = () => run('profile');
+  crowd.onclick = () => run('crowd');
   memory.onclick = () => run('memory');
   stop.onclick = () => run(null);
   copy.onclick = async () => {
@@ -207,7 +232,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
       layout();
     }
   };
-  let lastProfile, lastMemory;
+  let lastProfile, lastMemory, lastCrowd;
   function row(name, value) {
     const item = el('div', 'metric');
     item.append(el('span', '', name), el('b', '', value));
@@ -215,16 +240,18 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   }
   return function refresh(d) {
     const { running, reason, reports } = state;
-    const has = !!(reports.profile || reports.memory);
-    suite.disabled = profile.disabled = memory.disabled = !d.connected || d.fault;
-    suite.hidden = profile.hidden = memory.hidden = running;
+    const has = !!(reports.profile || reports.memory || reports.crowd);
+    suite.disabled = profile.disabled = crowd.disabled = memory.disabled = !d.connected || d.fault;
+    suite.hidden = profile.hidden = crowd.hidden = memory.hidden = running;
     help.hidden = running || has;
     info.hidden = !running && !reason;
     info.textContent = running ? state.label : reason;
     progress.hidden = stop.hidden = !running;
     progress.value = state.progress;
     copy.hidden = output.hidden = running || !has;
-    if (lastProfile === reports.profile && lastMemory === reports.memory) return;
+    if (lastProfile === reports.profile && lastMemory === reports.memory && lastCrowd === reports.crowd)
+      return;
+    lastCrowd = reports.crowd;
     lastProfile = reports.profile;
     lastMemory = reports.memory;
     output.replaceChildren();
@@ -237,8 +264,18 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
           'Zmiana względem ' + reports.previous.version,
           ms(delta.reduce((sum, x) => sum + x.delta, 0) / delta.length),
         );
+      const flags = delta.filter((d) => d.slower);
+      if (flags.length) row('Sprawdź spowolnienie', flags.length + ' wz.');
       row('Najdroższe wzory', rows.length + ' / ' + state.count);
       for (const r of rows.slice(0, 5)) row(r.name, ms(r.total));
+    }
+    if (lastCrowd) {
+      const alerts = lastCrowd.filter((r) => crowdDelta(r, reports.priorCrowd)?.slower);
+      if (alerts.length) row('Tłum · do sprawdzenia', alerts.length + ' scen');
+      row('Tłum · mieszane', 'Śr. / P95');
+      for (const r of lastCrowd)
+        if (r.key.endsWith('-3'))
+          row(r.count + ' postaci', number(r.ms, 2) + ' / ' + number(r.p95, 2) + ' ms');
     }
     if (lastMemory) {
       row('Pamięć', 'Szczyt → po cyklu');

@@ -101,15 +101,25 @@ export function reference(profile, version) {
   if (!profile?.length || profile.some((r) => r.error || !r.ops || !(r.total > 0))) return;
   return {
     format: 1,
+    ranges: profile.map((r) => [r.low, r.high, r.p95]),
     version,
     rows: profile.map((r) => [r.id, r.total, r.generate, r.bytes, r.ops.fillRect ?? 0]),
   };
 }
+// A warning asks for a repeat. Only flag a shift beyond both noise thresholds.
+export function regression(value, low, old, high, minimum) {
+  return Number.isFinite(high) && low > high && value - old >= minimum && value >= old * 1.1;
+}
 export function differences(rows, previous) {
   if (previous?.format !== 1 || !Array.isArray(previous.rows)) return [];
-  const byId = new Map(previous.rows.filter(Array.isArray).map((row) => [row[0], row]));
+  const byId = new Map();
+  previous.rows.forEach((row, i) => {
+    if (Array.isArray(row)) byId.set(row[0], i);
+  });
   return rows.flatMap((r) => {
-    const ref = byId.get(r.id);
+    const i = byId.get(r.id);
+    const ref = previous.rows[i];
+    const range = previous.ranges?.[i];
     if (
       !ref ||
       !r.ops ||
@@ -122,6 +132,8 @@ export function differences(rows, previous) {
     return [
       {
         name: r.name,
+        slower: regression(r.total, r.low, ref[1], range?.[1], 0.02),
+        high: Number.isFinite(range?.[2]) ? r.p95 - range[2] : null,
         delta: r.total - ref[1],
         generation: r.generate - ref[2],
         bytes: r.bytes - ref[3],

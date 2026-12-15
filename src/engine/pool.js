@@ -89,7 +89,16 @@ export function createPool(limit, reserve = Infinity) {
 export function createLightPool(create, reserve = 512 * 1024) {
   const entries = new Map();
   let bytes = 0;
+  function drop(colour) {
+    const entry = entries.get(colour);
+    if (!entry) return;
+    bytes -= surfaceBytes(entry.canvas);
+    entry.canvas.width = 0;
+    entries.delete(colour);
+  }
   return {
+    has: (colour) => entries.has(colour),
+    drop,
     get(colour) {
       let entry = entries.get(colour);
       if (!entry) {
@@ -105,11 +114,7 @@ export function createLightPool(create, reserve = 512 * 1024) {
       const ttl = bytes > reserve ? 800 : 1600;
       for (const [colour, entry] of entries) {
         entry.used ??= t;
-        if (t - entry.used >= ttl) {
-          bytes -= surfaceBytes(entry.canvas);
-          entries.delete(colour);
-          entry.canvas.width = 0;
-        }
+        if (t - entry.used >= ttl) drop(colour);
       }
     },
     bytes: () => bytes,

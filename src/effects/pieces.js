@@ -23,7 +23,27 @@ function pigment(c) {
   a.fillRect(0, 0, 96, 96);
   return canvas;
 }
-const lights = /* @__PURE__ */ createLightPool(pigment);
+// Both fixed glows are the first paint onto an empty layer. Compose them at
+// the exact native sampling grid, retaining just one shared surface.
+const native = layout.pieces.art / CELL,
+  dx = Math.ceil(315 * native),
+  dy = Math.ceil(453 * native);
+function baseGlow() {
+  const target = surface(dx * 2, dy + Math.ceil(162 * native));
+  const g = target.getContext('2d');
+  g.setTransform(native, 0, 0, native, dx, dy);
+  for (const [colour, y, w, h, alpha] of [
+    ['#090415', -147, 301, 309, 0.88],
+    ['#090515', 4, 264, 71, 0.86],
+  ]) {
+    const c = pigment(colour);
+    g.globalAlpha = alpha;
+    g.drawImage(c, -w, y - h, 2 * w, 2 * h);
+    c.width = 0;
+  }
+  return target;
+}
+const lights = /* @__PURE__ */ createLightPool((c) => (c === null ? baseGlow() : pigment(c)));
 function glow(g, x, y, w, h, c, alpha) {
   if (alpha <= 0) return;
   const old = g.globalAlpha;
@@ -69,8 +89,10 @@ function comet(g, path, phase, color, r = 10, tail = 0.21, alpha = 1) {
   let last = [x, y];
   const originalAlpha = g.globalAlpha;
   g.strokeStyle = color;
+  let origin;
   for (let j = 1; j <= 9; j++) {
-    const next = path(Math.max(0, u - (j * tail) / 9));
+    const q = Math.max(0, u - (j * tail) / 9);
+    const next = q === 0 ? (origin ??= path(0)) : path(q);
     g.globalAlpha = originalAlpha * (a * (10 - j) * 0.095);
     g.lineWidth = 1 + (r * (10 - j)) / 24;
     g.beginPath();
@@ -82,10 +104,18 @@ function comet(g, path, phase, color, r = 10, tail = 0.21, alpha = 1) {
   g.globalAlpha = originalAlpha;
   star(g, x, y, r, color, a);
 }
-function ground(g, p, t, front) {
+function ground(g, p, t, front, active) {
   if (!front) {
-    glow(g, 0, -147, 301, 309, '#090415', 0.88);
-    glow(g, 0, 4, 264, 71, '#090515', 0.86);
+    if (active.k === native && !lights.has('#090415')) {
+      g.setTransform(1, 0, 0, 1, 0, active.y - dy);
+      g.drawImage(lights.get(null), 0, 0);
+      g.setTransform(active.k, 0, 0, active.k, active.x, active.y);
+    } else {
+      // Mixed zoom or heights share the original pair instead of retaining both forms.
+      lights.drop(null);
+      glow(g, 0, -147, 301, 309, '#090415', 0.88);
+      glow(g, 0, 4, 264, 71, '#090515', 0.86);
+    }
     glow(g, 0, -125, 253, 233, p.c, 0.26 + 0.1 * sin(t * 2.1));
     glow(g, 0, -2, 225, 47, p.c, 0.53 + 0.11 * sin(t * 3));
     return;

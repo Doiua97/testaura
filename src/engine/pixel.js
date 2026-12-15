@@ -124,7 +124,12 @@ export function createRenderer() {
     }
   }
   function paint(ctx, p, t, front, frame) {
-    const active = pool.get(p.id, () => setup(p));
+    const group = frame.group;
+    let active = group?.surface;
+    if (!active) {
+      active = pool.get(p.id, () => setup(p));
+      if (group?.surface === null) group.surface = active;
+    }
 
     const head = front ? frame.height / (48 * frame.scale) : 0;
     // Very tall or short actors may need different cutouts in the same frame.
