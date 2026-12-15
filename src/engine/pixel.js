@@ -91,6 +91,14 @@ export function createRenderer() {
       base.idle = null;
       fresh = updateLayer(active, base, t, false, frame, render);
       ctx.drawImage(base.g.canvas, -44, -62);
+      // A shared ornament stays above the head as the attachment turns below it.
+      if (back?.overhead) {
+        const sky = (poses[1] ??= createPose(p, 1));
+        sky.idle = null;
+        fresh = updateLayer(active, sky, t, false, frame, render) || fresh;
+        ctx.drawImage(sky.g.canvas, -sky.x, 48 - sky.y - frame.height / frame.scale);
+        if (!side) return fresh;
+      }
     }
     if (front && side) return false;
     const slot = side && (p.mount.profile || back) ? 2 : front && back ? 3 : 1;
@@ -102,11 +110,12 @@ export function createRenderer() {
       h = image.height;
     ctx.save();
     try {
-      if (!side && back) {
-        // Anchor both passes to the same point on the wearer at every zoom.
+      if (back) {
+        // Resolve the anchor on the wearer before applying the effect scale.
         const lift = round(frame.height * back.height) / frame.scale;
-        ctx.scale(-1, 1);
-        ctx.drawImage(image, -layer.x, back.pivot - layer.y - lift);
+        const offset = side ? round(frame.height * (back.side ?? 0)) / frame.scale : 0;
+        if (dir !== 1) ctx.scale(-1, 1);
+        ctx.drawImage(image, offset - layer.x, back.pivot - layer.y - lift);
       } else if (!side) {
         // Single-piece attachments keep their original shoulder split.
         const split = max(1, min(h - 1, layer.y - round((0.55 * frame.height) / frame.scale)));

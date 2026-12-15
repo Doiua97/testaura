@@ -9,7 +9,7 @@ export const preset = {
   above: 78,
   below: 11,
   kind: 'pixel',
-  mount: { ground: 24, profile: true, back: { pivot: 14, height: 0.25 } },
+  mount: { ground: 24, profile: true, back: { pivot: 14, height: 0.125, side: 0.1 } },
   order: 0,
 };
 import { PI, sin, cos, pow, white, fract } from '../../effects/math.js';
@@ -17,6 +17,12 @@ const tail = Array.from({ length: 26 }, (_, j) => {
   const f = j / 25;
   return { f, width: 0.6 + 5.1 * pow(sin(f * PI), 0.9) };
 });
+// Ease the lowest ribbons upward without a hard stop during their swing.
+function lowAngle(angle) {
+  const excess = Math.abs(angle) - 1.26;
+  return excess > 0 ? Math.sign(angle) * (1.26 + excess / (1 + 3 * excess)) : angle;
+}
+
 export function draw({
   t,
   front,
@@ -59,15 +65,15 @@ export function draw({
     const a = i * (0.373 + 0.036 * b) + 0.064 * sin(3 * t + i),
       r = 43 + 4 * cos(i * 2 + t * 3) + 8 * b;
     const sway = 0.09 * sin(2 * t + i);
-    // In profile the roots sit on the back. Far tails rise higher, near ones
-    // sweep lower. Build the actual curves before outlining each ribbon.
-    const fan = profile ? 0.91 + i * 0.186 + 0.025 * sin(t * 3 + i) : a;
+    const low = outerPair && (profile || backLayer);
+    const fan = profile ? 0.81 + i * 0.16 + 0.025 * sin(t * 3 + i) : a;
     for (let j = 0; j <= 25; j++) {
       const { f, width } = tail[j];
-      const u = fan + 0.104 * sin(f * 6 + 2.7 * t + i) + sway * f,
+      const angle = fan + 0.104 * sin(f * 6 + 2.7 * t + i) + sway * f;
+      const u = low ? lowAngle(angle) : angle,
         s = sin(u),
         c = cos(u),
-        x = (profile ? 7 : 0) + s * r * f,
+        x = s * r * f,
         y = -preset.mount.back.pivot - c * r * f - 10 * f * f,
         sz = width * (1 + 0.11 * b);
       const k = j * 2;

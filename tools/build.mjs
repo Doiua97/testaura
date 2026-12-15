@@ -34,7 +34,12 @@ for (const kind of ['hd', 'pixel']) {
     const back = p.mount?.back;
     if (
       back &&
-      (!Number.isFinite(back.pivot) || !Number.isFinite(back.height) || back.height < 0 || back.height > 1)
+      (!Number.isFinite(back.pivot) ||
+        !Number.isFinite(back.height) ||
+        back.height < 0 ||
+        back.height > 1 ||
+        (back.overhead !== undefined && typeof back.overhead !== 'boolean') ||
+        (back.side !== undefined && (!Number.isFinite(back.side) || back.side < 0 || back.side > 1)))
     )
       throw Error('Invalid mount anchor: ' + file);
     if (kind === 'pixel') bounds[p.id] = dimensions(p, draw);

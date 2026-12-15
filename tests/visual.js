@@ -85,18 +85,23 @@ window.compareLayers = async (ticks) => {
           result.layers++;
         }
       }
-      // 0.17.1 deliberately changes only the north-facing fan.
+      // HD must match the pre-turn view. Check the two new attachments in directions.js.
       for (const facing of [1, 2, 3]) {
-        if (p.id === 'p01' && facing === 3) continue;
         for (let j = 0; j < 12; j++) {
           const height = [40, 48, 64][j % 3];
           const scale = (height / 48) * (kind === 'hd' ? 0.7 : [0.65, 1, 1.45, 1][j % 4]);
           const ratio = scale * [1, 0.8, 1.2][j % 3];
           for (const front of [false, true]) {
-            const [a, b] = renderers.map((r) =>
+            if ((p.id === 'p01' || p.id === 'p19') && (facing === 3 || !front)) continue;
+            const [a, b] = renderers.map((r, i) =>
               aura((g) => {
                 g.setTransform(ratio, 0, 0, ratio, 192, 238);
-                r.paint(g, p, (j * 10 + 0.001) / 30, front, { height, scale, self: true, facing });
+                r.paint(g, p, (j * 10 + 0.001) / 30, front, {
+                  height,
+                  scale,
+                  self: true,
+                  facing: i === 0 && kind === 'hd' ? 0 : facing,
+                });
               }),
             );
             same(a, b, p.id, j, 'direction ' + facing + ' ' + front);

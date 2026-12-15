@@ -53,6 +53,7 @@ def check(pw, webgl):
     assert not errors, errors
     assert "Nocny Władca (gotowy)" in report and "Dziewięć ogonów" in report
     assert "NaN" not in report and "undefined" not in report
+    assert "Aury HD zachowują stałą orientację" in report
     assert report.count("| obroty |") == report.count("| przodem |") == 2
     assert "Błąd" not in report and "Limit czasu" not in report
     if webgl:

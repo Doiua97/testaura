@@ -1,3 +1,37 @@
+// Hold animation time constant while translating the sprite and turning it.
+// A second instant checks that normal HD animation has not been frozen.
+window.verifyHdWalk = () => {
+  const g = document.querySelector('#GAME_CANVAS').getContext('2d');
+  const top = hero.getCharacterTop,
+    clock = performance.now;
+  const start = clock.call(performance);
+  function frame(dir, x, y, elapsed) {
+    hero.dir = dir;
+    move(x);
+    hero.getCharacterTop = () => top() + y;
+    performance.now = () => start + elapsed;
+    if (render().layers !== 2) throw Error('missing HD layers');
+    return new Uint32Array(g.getImageData(80 + x, 42 + y, 160, 165).data.buffer);
+  }
+  try {
+    const first = frame('S', 0, 0, 0);
+    for (const [dir, x, y] of [
+      ['E', 16, 0],
+      ['N', 16, -16],
+      ['W', 0, -16],
+      ['S', 0, 0],
+    ]) {
+      const step = frame(dir, x, y, 0);
+      if (!step.every((v, i) => v === first[i])) throw Error('HD shifted on turn ' + dir);
+    }
+    return frame('S', 0, 0, 730).some((v, i) => v !== first[i]);
+  } finally {
+    performance.now = clock;
+    hero.getCharacterTop = top;
+    move(0);
+  }
+};
+
 window.verifyDirections = async () => {
   function check(cond, label) {
     if (!cond) throw Error(label);
@@ -60,8 +94,11 @@ window.verifyDirections = async () => {
       }
     }
     check(
-      results.size === 4 && hashes[0] === hashes[6] && hashes[1] === hashes[5] && hashes[2] === hashes[4],
-      p.id + ' stale or identical orientations',
+      results.size === (h ? 1 : 4) &&
+        hashes[0] === hashes[6] &&
+        hashes[1] === hashes[5] &&
+        hashes[2] === hashes[4],
+      p.id + (h ? ' HD changed on a turn' : ' stale or identical orientations'),
     );
     (h ? hd : pix).reset();
   }
@@ -72,7 +109,7 @@ window.verifyDirections = async () => {
   const one = pix.bytes();
   for (const dir of [1, 2, 3]) paint(p, dir);
   const up = paint(p, 3, 1, true);
-  check(count(up, -5, -15, 10, 5, 145) > count(down, -5, -15, 10, 5, 145) + 15, 'tail roots missing');
+  check(count(up, -5, -9, 10, 6, 145) > count(down, -5, -9, 10, 6, 145) + 15, 'tail roots missing');
   check(!count(up, -4, -26, 8, 5, 145), 'solid band on upper back');
   check(!count(up, -9, -42, 18, 14), 'tail covers head');
   const all = pix.bytes();
@@ -85,22 +122,35 @@ window.verifyDirections = async () => {
   check(pix.bytes() === one, 'stale profile memory ' + pix.bytes() + ' / ' + one);
   // Particle positions are the same in both views. Only compare pixels
   // added by the attachment. Use mixed wearer sizes at each shared tick.
-  const crop = (f, t) => {
+  const crop = (effect, f, t, front = true) => {
     g.resetTransform();
     g.clearRect(0, 0, 320, 320);
     g.setTransform(f.scale, 0, 0, f.scale, 160, 192);
-    pix.paint(g, p, t, true, f);
+    pix.paint(g, effect, t, front, f);
     return g.getImageData(140, 192 - f.height, 40, f.height).data;
   };
+  function checkProfile(effect, f, t, lift) {
+    const pixels = crop(effect, f, t, false);
+    const sign = f.facing === 1 ? 1 : -1;
+    const x = 20 + sign * Math.round(f.height * 0.1);
+    const y = f.height - Math.round(f.height * lift);
+    let joined = false;
+    for (let dy = -2; dy <= 1; dy++)
+      for (let dx = 0; dx <= 2; dx++) {
+        const k = 4 * (40 * (y + dy) + x + sign * dx - (sign < 0 ? 1 : 0));
+        if (pixels[k] > 145 && pixels[k + 3] > 150) joined = true;
+      }
+    check(joined, 'side anchor ' + [effect.id, f.facing, f.height, f.scale, t]);
+  }
   let poses = 0;
   for (let i = 0; i < 120; i++) {
     const t = (i + 0.001) / 30;
     for (const height of [40, 48, 64])
       for (const scale of [0.65, 1, 1.45]) {
         const f = { height, scale: (height * scale) / 48, self: false, facing: 0, group };
-        const dust = crop(f, t);
+        const dust = crop(p, f, t);
         f.facing = 3;
-        const tails = crop(f, t);
+        const tails = crop(p, f, t);
         let hips = 0,
           covered = 0,
           total = 0;
@@ -110,12 +160,58 @@ window.verifyDirections = async () => {
           if (x < 8.5 && y >= 10 && y < 28) total++;
           if (tails[j] < 150 || tails[j] <= dust[j] + 10) continue;
           if (x < 8.5 && y >= 10 && y < 28) covered++;
-          if (x < 3 && y >= 10 && y < 15) hips++;
+          if (x < 3 && y >= 4 && y < 9) hips++;
           check(!(x < 8.5 && y >= 27 && y < 43), 'tail above shoulders');
-          check(!(x < 4 && y >= 22 && y < 27), 'band across middle of back');
+          check(!(x < 4 && y >= 16 && y < 27), 'band across middle of back');
         }
         check(hips > 5 && covered < 0.65 * total, 'hip anchor ' + [height, scale, i, hips, covered, total]);
-        poses++;
+        for (const dir of [1, 2]) {
+          f.facing = dir;
+          checkProfile(p, f, t, 1 / 8);
+        }
+        poses += 3;
+      }
+  }
+  pix.reset();
+  group.surface = null;
+  const wings = presets.find((p) => p.id === 'p19');
+  let wingPoses = 0;
+  // The feather roots meet on the back. The solar disc belongs behind the head.
+  for (let i = 0; i < 120; i++) {
+    const t = (i + 0.001) / 30;
+    for (const height of [40, 48, 64])
+      for (const size of [0.65, 1, 1.45]) {
+        const f = { height, scale: (height * size) / 48, self: false, facing: 0, group };
+        const dust = crop(wings, f, t);
+        f.facing = 3;
+        const upper = crop(wings, f, t);
+        const mid = Math.round((22 * height) / 48);
+        const reach = Math.round((9 * height) / 48);
+        for (let x = -reach; x < reach; x++) {
+          let connected = false;
+          for (let y = 1; y <= height; y++) {
+            const k = 4 * ((height - y) * 40 + x + 20) + 3;
+            if (upper[k] < 150 || upper[k] <= dust[k] + 10) continue;
+            if (Math.abs(y - mid) <= (4 * height) / 48) connected = true;
+            check(
+              Math.abs(x + 0.5) >= (6 * height) / 48 || y < (29 * height) / 48,
+              'wing over head ' + [height, size, i, x, y],
+            );
+          }
+          check(connected, 'wing gap ' + [height, size, i, x]);
+        }
+        for (const dir of [3, 1, 2]) {
+          f.facing = dir;
+          if (dir === 3) crop(wings, f, t, false);
+          else checkProfile(wings, f, t, 22 / 48);
+          const discY = 192 - height - Math.round((9 + 3 * Math.cos((i / 30) * 2.7)) * f.scale);
+          const disc = g.getImageData(160, discY, 1, 1).data;
+          check(
+            disc[0] > 230 && disc[1] > 200 && disc[3] > 200,
+            'missing solar disc ' + [height, size, i, dir],
+          );
+          wingPoses++;
+        }
       }
   }
   pix.reset();
@@ -139,7 +235,7 @@ window.verifyDirections = async () => {
       if (a[i] < 200 || a[i + 3] < 160) continue;
       if (x < -10) left++;
       if (x > 10) right++;
-      if (Math.abs(x) < 6 && y >= -16 && y < -9) body++;
+      if (Math.abs(x) < 6 && y >= -10 && y < -3) body++;
       if (Math.abs(x) < 4 && y >= -26 && y < -22) upper++;
       if (Math.abs(x) < 9 && y >= -42 && y < -28) head++;
     }
@@ -156,5 +252,5 @@ window.verifyDirections = async () => {
     requestLog.every((path) => !path.includes('webp')),
     'pixel orientation triggered webp',
   );
-  return { count: presets.length, poses, one, all, s, n, w, e };
+  return { count: presets.length, poses, wingPoses, one, all, s, n, w, e };
 };

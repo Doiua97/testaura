@@ -57,7 +57,8 @@ export function createTurns(canvas, now, catalog, runtime) {
 export function turnsReport(lines, rows) {
   lines.push(
     '',
-    'Cztery postacie z jednym wzorem • po 96 klatek przy tym samym ruchu, bez ramek i obrysów. Obrót co 12 klatek, cztery różne kierunki naraz.',
+    'Cztery postacie z jednym wzorem • po 96 klatek przy tym samym ruchu, bez ramek i obrysów. Obrót postaci co 12 klatek, cztery różne kierunki naraz.',
+    'Aury HD zachowują stałą orientację. Obracają się tylko aury pikselowe.',
     'Wzór | ustawienie | JS śr. / P95 | P95 odstępu klatek klienta | bufory i poświaty',
   );
   for (const r of rows)

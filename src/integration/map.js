@@ -348,7 +348,7 @@ export function createMapAdapter({
       f.scale = (factor * scaleFor(p, view.scale)) / 100;
       const distance = hasHero && !self ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
       f.self = self;
-      f.facing = settings.directional === false ? 0 : facing.get(h, f.rx, f.ry);
+      f.facing = p.kind === 'pixel' && settings.directional !== false ? facing.get(h, f.rx, f.ry) : 0;
       f.group = cadence.add(p, distance, self, f);
       metrics.visible++;
       if (!runtime.ready(p)) return true;

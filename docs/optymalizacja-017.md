@@ -1,5 +1,7 @@
 # Aura Lab 0.17.0 — kierunek postaci i koszt obrotu
 
+> Poniższe wyniki dotyczą wydania 0.17.0. Od 0.17.2 obracają się wyłącznie aury pikselowe. Aktualne zasady mocowania ogonów i skrzydeł opisuje [README](../README.md#mocowanie-z-osobnymi-warstwami).
+
 ## Jak sprawdzić ułożenie
 
 Wybierz **Dziewięć ogonów** i obróć postać w cztery strony. Przy ruchu w górę postać jest zwrócona plecami do gracza. Nasady ogonów widać na plecach, a głowa zasłania wyższą część wachlarza. Gdy postać patrzy na gracza, sylwetka zasłania nasady. Przy ruchu w lewo wachlarz rozciąga się w prawo. Przy ruchu w prawo rozciąga się w lewo. Sprawdź również obrót bez zmiany pola i postój po skręcie.

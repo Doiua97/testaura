@@ -1,4 +1,3 @@
-import { orient } from './facing.js';
 import { updateLayer } from './frame.js';
 import { layout } from './layout.js';
 
@@ -41,16 +40,11 @@ export function createPainter(pool, width, cell, offset, setup, draw) {
     if (!isolated) ctx.save();
     try {
       const ratio = target / px;
-      const dir = frame?.facing;
-      ctx.imageSmoothingEnabled = ratio !== 1 || !!dir;
+      ctx.imageSmoothingEnabled = ratio !== 1;
       if (ratio === 1 && m.b === 0 && m.c === 0 && m.a === zoom && m.d === zoom) {
         // Native layer on an axis-aligned map. Translation lands on whole device pixels.
         ctx.resetTransform();
-        if (dir) {
-          ctx.translate(Math.round(m.e), Math.round(m.f));
-          orient(ctx, dir);
-          ctx.drawImage(layer.canvas, -active.x, -active.y);
-        } else ctx.drawImage(layer.canvas, Math.round(m.e) - active.x, Math.round(m.f) - active.y);
+        ctx.drawImage(layer.canvas, Math.round(m.e) - active.x, Math.round(m.f) - active.y);
       } else {
         ctx.scale(1 / zoom, 1 / zoom);
         ctx.translate(Math.round(m.e) - m.e, Math.round(m.f) - m.f);
@@ -58,7 +52,6 @@ export function createPainter(pool, width, cell, offset, setup, draw) {
           ctx.scale(ratio, ratio);
           ctx.imageSmoothingQuality = 'low';
         }
-        if (dir) orient(ctx, dir);
         ctx.drawImage(layer.canvas, -active.x, -active.y);
       }
     } finally {

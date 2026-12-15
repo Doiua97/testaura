@@ -277,7 +277,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
     output.replaceChildren();
     if (lastStartup) {
       for (const r of lastStartup.rows) row(r.warm ? 'Gotowy wzór' : r.title, r.error ?? ms(r.first));
-      for (const r of lastStartup.rotation) if (r.turn) row('Obroty · ' + r.title, ms(r.avg));
+      for (const r of lastStartup.rotation) if (r.turn) row('Skręty postaci · ' + r.title, ms(r.avg));
       const h = lastStartup.hybrid;
       if (h.message) output.append(el('div', 'note', h.message));
       else {

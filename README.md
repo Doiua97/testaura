@@ -1,14 +1,19 @@
-# Aura Lab 0.17.1 — Margonem NI
+# Aura Lab 0.17.2 — Margonem NI
 
 Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od panelu Doiua Addons i Cloudflare. Wybór wzoru, symulacja i testy są przeznaczone dla laboratorium. Docelowy panel DA będzie dostarczać przypisania. Dostęp do katalogu zależy od decyzji po stronie panelu.
 
 [Wydanie 0.17.0](docs/optymalizacja-017.md) dodaje obsługę kierunku postaci, usprawnienia pędzla oraz test obrotów, ładowania i WebGL 2. [Poprzednie wydanie](docs/optymalizacja-016.md) opisuje rozmiary warstw pikselowych, współdzielone obrysy i testy spotkań.
 
-**W 0.17.1** przy ruchu na północ lisie ogony wychodzą na wysokości bioder. Pięć środkowych pozostaje za sylwetką, a dwie boczne pary widać na jej tle. Gdy postać patrzy na południe, zasłania nasady ogonów. W widoku bocznym ogony i skrzydła układają się za plecami. Pozostałe efekty korzystają ze wspólnego rzutu 2D względem stóp. Kierunek zmienia się automatycznie także przy obrocie w miejscu i w symulacji innych graczy.
+**W 0.17.2 wszystkie 17 aur HD znów zachowuje stałą orientację.** Tak jak w 0.16.0 efekt podąża za postacią i animuje się niezależnie od kierunku marszu. Przy skręcie nie ma odbicia, przechyłu ani zwężenia. Dotyczy to również pozostałych postaci na mapie. Skala HD pozostaje na poziomie 70%.
+
+Obroty dotyczą aur pikselowych. Dwa wzory mają poprawione mocowanie przy ruchu w górę, w lewo i w prawo. Widok od przodu pozostał bez zmian.
+
+- **Dziewięć ogonów** wyrasta tuż nad stopami. Dla postaci o wysokości 48 px nasada znajduje się 6 px nad punktem oparcia stóp. Suwak skali zmienia rozmiar wachlarza przy stałym punkcie mocowania. Skrajne ogony unoszą się łukiem nad ziemią.
+- **Skarabeusz słońca** rozkłada skrzydła ze wspólnego punktu na środku pleców. Z boku oba skrzydła składają się za sylwetką. Symbol słońca pozostaje nad głową.
 
 ## Instalacja i ustawienia
 
-**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.17.1. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
+**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.17.2. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
 
 1. [Zaktualizuj Aura Lab w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). Wybierz aktualizację istniejącego skryptu. Przy przejściu z 0.5.0 Tampermonkey może poprosić o dostęp do `raw.githubusercontent.com`.
 2. Odśwież grę i otwórz **✦ Aury**. Dodatek odczytuje poprzedni wybór, skalę, ustawienia nicku i pozycję panelu z klucza `aura-lab`. Przycisk i nagłówek okna można przeciągać. Menu Tampermonkey pozwala przywrócić przycisk.
@@ -22,7 +27,7 @@ Otwórz **✦ Aury → Diagnostyka → Silnik** i wybierz **Pełny test silnika*
 
 Każdą z czterech części możesz też uruchomić oddzielnie.
 
-- **Start, obroty i WebGL 2** zajmuje około 10 s przy 57 FPS plus ładowanie. Mierzy odczyt, kontrolę plików, dekodowanie i pierwsze rysowanie. Porównuje cztery postacie z jednym wzorem ustawione przodem i w czterech różnych kierunkach. Na końcu porównuje prostokąty w Canvas 2D i WebGL 2. Próbę WebGL wykonuje tylko w tym teście na dodatkowym płótnie. Przy braku WebGL reszta testu działa dalej.
+- **Start, obroty i WebGL 2** zajmuje około 10 s przy 57 FPS plus ładowanie. Mierzy odczyt, kontrolę plików, dekodowanie i pierwsze rysowanie. Porównuje cztery postacie z jednym wzorem ustawione przodem i w czterech różnych kierunkach. Próba HD sprawdza ruch postaci ze stałą orientacją aury. Próba pikselowa obejmuje także obrót efektu. Na końcu porównuje prostokąty w Canvas 2D i WebGL 2. Próbę WebGL wykonuje tylko w tym teście na dodatkowym płótnie. Przy braku WebGL reszta testu działa dalej.
 - **Profil wszystkich aur** działa także na pustej mapie. Zastępuje podgląd pomiarem poza mapą. Dla każdej aury pomija ładowanie i 10 rozgrzewkowych klatek, a potem trzy razy mierzy te same 120 chwil animacji i rysowanie gotowych warstw. Raport pokazuje mediany z trzech przebiegów, zakres średnich i najgorszy pojedynczy czas generowania. Panel pokazuje pięć najdroższych wzorów według czasu nowej pary warstw z rysowaniem. Po 10 s bez zasobu test oznacza brak pomiaru dla danego wzoru i przechodzi do następnego. Osobna próba zlicza operacje Canvas i funkcje rysujące. Całość zajmuje około 93 s przy 57 FPS plus ładowanie.
 - **Spotkania i tłum** działa również na pustej mapie. Najpierw wykonuje 15 scen protokołu 1. Dla każdej liczby postaci (50, 100 i 200) sprawdza jedną współdzieloną aurę HD, 17 wzorów HD, 20 pikselowych, 37 mieszanych i 37 mieszanych przy różnych wysokościach postaci. Ta część obejmuje same aury bez postaci, obrysów i ramek. Potem na tym samym niewidocznym płótnie uruchamia cztery sceny z ramkami nicków i syntetycznym krokiem postaci dla obrysów pikselowych. Mierzy osobno pierwszą klatkę po przygotowaniu grafik i koszt podczas marszu. Przy dwóch graczach pierwsza klatka dotyczy dołączenia drugiej osoby do widocznej własnej aury. Łącznie około 72 s przy 57 FPS plus ładowanie. Dodatkowa praca testu może chwilowo spowolnić klienta.
 - **Test pamięci · 90 s** wykonuje trzy cykle. Przez 20 s przydziela lokalnie zmienne aury i ramki wszystkim widocznym postaciom. Co 3 s przesuwa zestaw wzorów. Potem na 10 s zostawia tylko własną aurę z ramką. Przy wyłączonej aurze wybiera na ten czas pierwszy wzór z katalogu. Śledzi zasoby co około 200 ms. Między cyklami korzysta ze zwykłego sprzątania silnika. Można chodzić i zmieniać mapę. Przy zmianie mapy silnik zwalnia zasoby poprzedniej sceny, więc raport zaznacza wynik orientacyjny. W pustej lokacji test dotyczy tylko zmian własnej aury.
@@ -147,11 +152,13 @@ Jeden callback klienta obsługuje wszystkie postacie. Dla tej samej aury silnik 
 
 ### Mocowanie z osobnymi warstwami
 
-Od 0.17.1 wzór pikselowy może opcjonalnie rozdzielić elementy na całe części widoczne przed i za postacią zwróconą na północ. Przykład w `src/auras/pixel/p01.js` używa `mount.back = { pivot: 14, height: 0.25 }`. Pole `pivot` określa wysokość nasady w lokalnych pikselach wzoru od podstawy. Pole `height` określa docelową wysokość od stóp jako część wysokości postaci. Dzięki temu punkt mocowania pozostaje na biodrach niezależnie od skali efektu.
+Wzór pikselowy może rozdzielić elementy na całe części widoczne przed i za postacią zwróconą na północ. Przykład w `src/auras/pixel/p01.js` używa `mount.back = { pivot: 14, height: 0.125, side: 0.1 }`. W ujęciu od tyłu i w obu profilach rysuj nasadę w lokalnym punkcie `(0, -pivot)`. Pole `height` określa wysokość nasady nad stopami. Opcjonalne pole `side` przesuwa ją w profilu w stronę pleców i domyślnie wynosi zero. Oba przesunięcia są ułamkami wysokości postaci. Silnik zaokrągla je do pikseli postaci, a następnie uwzględnia skalę efektu i odbicie. Podłoże i cząsteczki zachowują własne położenie.
 
 W funkcji rysującej sprawdź `backLayer`. Dla `far` rysuj elementy zasłaniane przez postać, dla `near` pozostałe. Każdy element przypisz do jednej warstwy. W profilu i przy patrzeniu na południe `backLayer` jest puste. Cząsteczki na pierwszym planie nadal korzystają z `front`. Wzory bez `mount.back` zachowują dotychczasowe zasady z 0.17.0. Generator i silnik używają tej samej kolejności ujęć w `src/engine/poses.js`.
 
-Przy czterech kierunkach jednocześnie bufory Dziewięciu ogonów zajmują 406 016 B zamiast 370 176 B w 0.17.0. Po wygaśnięciu nieużywanych ujęć i powrocie do widoku przodem pozostaje 220 416 B. Pomiar dotyczy wspólnego zestawu bez obrysu postaci. Zmiana nie dodaje plików graficznych. Test kierunków obejmuje 120 chwil animacji, trzy skale aur i trzy wysokości postaci.
+Gdy `mount.back.overhead` jest włączone, warstwa `far` służy wyłącznie ozdobie nad głową. Narysuj ją wokół pionowej osi postaci, przyjmując szczyt głowy na lokalnej wysokości 48 px. Widok od tyłu i oba profile współdzielą tę samą ozdobę. W `src/auras/pixel/p19.js` skrzydła korzystają z `near` oraz `profile`, a tarcza słoneczna pozostaje w `far`. Widok od przodu nadal rysuje wszystkie elementy w jednym przebiegu za sylwetką.
+
+Przy czterech kierunkach jednocześnie bufory Dziewięciu ogonów zajmują 396 096 B w porównaniu z 406 016 B w 0.17.1. Po wygaśnięciu nieużywanych ujęć i powrocie do widoku przodem pozostaje 220 416 B. Pomiar dotyczy wspólnego zestawu bez obrysu postaci. Zmiana nie dodaje plików graficznych. Test mocowania sprawdza widok od tyłu i oba profile przez 120 chwil animacji przy trzech skalach aur i trzech wysokościach postaci. Łącznie to po 3240 ujęć dla ogonów i skrzydeł. Test HD sprawdza każdy wzór podczas ruchu w cztery strony oraz dalszy przebieg animacji po zatrzymaniu.
 
 ### Późniejsze przeniesienie do panelu DA
 
@@ -183,20 +190,21 @@ python tests/suite.py
 
 Skrypt budujący generuje `src/catalog.js`, rejestry `src/auras/hd.js` i `src/auras/pixel.js`, wymiary warstw w `src/auras/pixel-bounds.js` oraz moduły w `dist`. Nową aurę dodaj w pliku o nazwie zgodnej z jej unikatowym ID i wybierz wolny numer `order` w grupie. Dla HD rozmiary obrazów i segmentów ramek określa `src/engine/layout.js` zgodnie z tabelą powyżej. Po zmianie liczby aur zaktualizuj testy katalogu i oczekiwaną listę w teście przeglądarkowym.
 
-Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.17.0 obejmuje cztery klatki każdej aury na mapie, obie warstwy każdego wzoru oddzielnie przez 120 chwil animacji, ramki, złożone klatki pikselowe, koszty pojedynczych wzorów i symulację tłumu. Polecenia w Bashu wykorzystują osobny katalog wersji odniesienia.
+Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.17.1 obejmuje cztery klatki każdej aury na mapie, obie warstwy każdego wzoru oddzielnie przez 120 chwil animacji, ramki, złożone klatki pikselowe, koszty pojedynczych wzorów i symulację tłumu. Test `visual.py` może niezależnie porównać HD z 0.16.0 przez `HD_BASELINE`. Dla połączeń skrzydeł i ogonów zmienionych w tym wydaniu służy `directions.py`. Polecenia w Bashu wykorzystują osobne katalogi wersji odniesienia.
 
 ```sh
-git worktree add --detach ../testaura-0170 1b5bec0f2dc5441ce6092b9a2b3521ab6798fbdd
+git worktree add --detach ../testaura-0160 100a2ea8eb124b3979904858b5b78e44f6ed6297
+git worktree add --detach ../testaura-0171 1619745b4be6e68cd4f85fe81c278b3f4f06108e
 python -m pip install numpy pillow
-BASELINE=../testaura-0170 python tests/browser.py
-BASELINE=../testaura-0170 python tests/visual.py
-BASELINE=../testaura-0170 TRIALS=8 python tests/encounters.py
-BASELINE=../testaura-0170 python tests/pixel_frames.py
-BASELINE=../testaura-0170 python tests/memory.py
-BASELINE=../testaura-0170 TRIALS=7 python tests/profile.py
-BASELINE=../testaura-0170 TRIALS=4 FRAMES=120 CASES="mixed-200 sizes-200 pixel-17 hd-17 mixed-100 same-200" python tests/crowd.py
-BASELINE=../testaura-0170 PLAY=1 TRIALS=4 FRAMES=120 CASES="same-200 mixed-200" python tests/crowd.py
-BASELINE=../testaura-0170 TRIALS=6 FRAMES=180 CASES="pixel-17 hd-17 sizes-200" python tests/crowd.py
+BASELINE=../testaura-0171 python tests/browser.py
+BASELINE=../testaura-0171 HD_BASELINE=../testaura-0160 python tests/visual.py
+BASELINE=../testaura-0171 TRIALS=8 python tests/encounters.py
+BASELINE=../testaura-0171 python tests/pixel_frames.py
+BASELINE=../testaura-0171 python tests/memory.py
+BASELINE=../testaura-0171 TRIALS=7 python tests/profile.py
+BASELINE=../testaura-0171 TRIALS=4 FRAMES=120 CASES="mixed-200 sizes-200 pixel-17 hd-17 mixed-100 same-200" python tests/crowd.py
+BASELINE=../testaura-0171 PLAY=1 TRIALS=4 FRAMES=120 CASES="same-200 mixed-200" python tests/crowd.py
+BASELINE=../testaura-0171 TRIALS=6 FRAMES=180 CASES="pixel-17 hd-17 sizes-200" python tests/crowd.py
 REAL=1 python tests/suite.py
 ```
 
