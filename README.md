@@ -1,12 +1,12 @@
-# Aura Lab 0.13.0 — Margonem NI
+# Aura Lab 0.14.0 — Margonem NI
 
 Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od panelu Doiua Addons i Cloudflare. Wybór wzoru, symulacja i testy są przeznaczone dla laboratorium. W docelowym panelu PA przydzieli jedną aurę na konto. Gracz nie będzie miał dostępu do katalogu.
 
-[Zmiany w 0.13.0 i wyniki porównania z 0.12.0](docs/optymalizacja-013.md) obejmują koszt generowania, pamięć, rozmiar modułów i testy zgodności obrazu. Wszystkie 37 wzorów zachowuje dotychczasowe animacje.
+[Zmiany w 0.14.0 i wyniki porównania z 0.13.0](docs/optymalizacja-014.md) obejmują koszt generowania, pamięć, rozmiar modułów i testy zgodności obrazu. Wszystkie 37 wzorów zachowuje dotychczasowe animacje.
 
 ## Instalacja i ustawienia
 
-**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.13.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
+**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.14.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
 
 1. [Zaktualizuj Aura Lab w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). Wybierz aktualizację istniejącego skryptu. Przy przejściu z 0.5.0 Tampermonkey może poprosić o dostęp do `raw.githubusercontent.com`.
 2. Odśwież grę i otwórz **✦ Aury**. Dodatek odczytuje poprzedni wybór, skalę, ustawienia nicku i pozycję panelu z klucza `aura-lab`. Przycisk i nagłówek okna można przeciągać. Menu Tampermonkey pozwala przywrócić przycisk.
@@ -16,11 +16,15 @@ Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od p
 
 ## Profil aur i krótki test pamięci
 
-Otwórz **✦ Aury → Diagnostyka → Silnik**. Obie próby uruchamia się jednym kliknięciem, bez wybierania wzorów i bez włączania symulacji.
+Otwórz **✦ Aury → Diagnostyka → Silnik** i wybierz **Pełny test silnika**. Po około 3 minutach przy 57 FPS plus czas ładowania wybierz **Kopiuj raport**. Wystarczy jedna kopia całego raportu. Możesz chodzić. Nie trzeba wybierać wzorów, liczby graczy ani włączać symulacji. Test A/B na mapie pozostaje osobną serią.
 
-- **Profil wszystkich aur** przechodzi automatycznie przez cały katalog, także gdy na mapie jesteś sam. Na czas testu zastępuje zwykły podgląd pomiarem poza mapą. Dla każdej aury pomija ładowanie i 10 rozgrzewkowych klatek, a potem mierzy 120 kolejnych chwil animacji i ponowne rysowanie gotowych warstw. Przy 57 FPS to około 85 s plus ładowanie. Pierwsze pięć miejsc w panelu to najdroższe wzory według czasu nowej pary warstw z rysowaniem. Po 10 s bez zasobu oznacza brak pomiaru dla danego wzoru i przechodzi do następnego.
+Obie części możesz też uruchomić oddzielnie.
+
+- **Profil wszystkich aur** działa także na pustej mapie. Zastępuje podgląd pomiarem poza mapą. Dla każdej aury pomija ładowanie i 10 rozgrzewkowych klatek, a potem trzy razy mierzy te same 120 chwil animacji i rysowanie gotowych warstw. Raport pokazuje mediany z trzech przebiegów, zakres średnich i najgorszy pojedynczy czas generowania. Panel pokazuje pięć najdroższych wzorów według czasu nowej pary warstw z rysowaniem. Po 10 s bez zasobu test oznacza brak pomiaru dla danego wzoru i przechodzi do następnego. Osobna próba zlicza operacje Canvas i funkcje rysujące. Całość zajmuje około 93 s przy 57 FPS plus ładowanie.
 - **Test pamięci · 90 s** wykonuje trzy cykle. Przez 20 s przydziela lokalnie zmienne aury i ramki wszystkim widocznym postaciom. Co 3 s przesuwa zestaw wzorów. Potem na 10 s zostawia tylko własną aurę z ramką. Przy wyłączonej aurze wybiera na ten czas pierwszy wzór z katalogu. Śledzi zasoby co około 200 ms. Między cyklami korzysta ze zwykłego sprzątania silnika. Można chodzić i zmieniać mapę. Przy zmianie mapy silnik zwalnia zasoby poprzedniej sceny, więc raport zaznacza wynik orientacyjny. W pustej lokacji test dotyczy tylko zmian własnej aury.
-- **Kopiuj raport** zbiera ostatnie ukończone wyniki obu prób z bieżącej karty. Nie zawiera danych postaci. Przejście do innego widoku, ukrycie karty, walka, rozłączenie i przerwa w rysowaniu dłuższa niż 5 s zatrzymują próbę. Powraca poprzednia konfiguracja. Ponowne uruchomienie zastępuje wynik danej próby dopiero po jej ukończeniu.
+- **Kopiuj raport** zbiera ostatnie ukończone wyniki obu prób z bieżącej karty. Nie zawiera danych postaci. Przejście do innego widoku, ukrycie karty, walka, rozłączenie i przerwa w rysowaniu dłuższa niż 5 s zatrzymują próbę. Powraca poprzednia konfiguracja. Po ukończeniu profilu w pełnym teście poprzedni raport pamięci znika, żeby nie połączyć dwóch różnych sesji.
+
+Od wersji 0.14.0 pierwszy kompletny profil tworzy lokalny punkt odniesienia. Każdy kolejny porównuje wspólne wzory z poprzednim, również po odświeżeniu i aktualizacji. Pole `benchmark` w ustawieniach `aura-lab` przechowuje tylko wersję formatu i dodatku, identyfikatory wzorów oraz liczby dotyczące kosztu, buforów i operacji. Profil z błędem nie zastępuje pełnego. Szczegóły i wyniki testów opisuje [porównanie z 0.13.0](docs/optymalizacja-014.md).
 
 [Wyniki 37 aur, ograniczenia pomiaru i zasady tworzenia nowych wzorów](docs/profil-aur.md)
 
@@ -49,11 +53,11 @@ Po zakończeniu lub przerwaniu wracają zwykłe ustawienia podglądu i symulacji
 
 Raport pokazuje szacowaną pamięć na starcie po rozgrzewce. Średnia i maksimum obejmują aktywne tekstury i zachowane bufory w mierzonych klatkach z aurami. Ostatnie maksimum uwzględnia też grafiki pozostawione w zapasie po poprzednich próbach. Każde maksimum dotyczy całej sumy w danej klatce.
 
-**Warstwy aur** zliczają rysowanie warstw przed postacią i za nią. Każde rysowanie korzysta z nowo wygenerowanej albo gotowej warstwy. Gotowa warstwa może pochodzić od innego gracza z tą samą aurą lub z wcześniejszej klatki gry. Ramki nicków i dodatkowe obrysy nie zwiększają licznika.
+**Warstwy aur** zliczają rysowanie warstw przed postacią i za nią. Każde rysowanie korzysta z nowo wygenerowanej albo gotowej warstwy. Gotowa warstwa może pochodzić od innego gracza z tą samą aurą lub z wcześniejszej klatki gry. Ramki nicków i dodatkowe obrysy nie zwiększają licznika. Raport podaje też średnią, P95 i maksimum liczby nowo wygenerowanych warstw na klatkę. Te trzy wartości pokazują, czy praca rozkłada się równomiernie.
 
 ### Jak liczona jest grupa
 
-Liczba graczy wynika z bieżącego rysowania mapy. Jedna postać liczy się raz po narysowaniu pierwszej warstwy jej aury. Druga warstwa i ramka nicku nie zwiększają licznika. Gracze korzystający z tego samego wzoru liczą się osobno. Postacie ukryte, poza obszarem rysowania i czekające na grafikę są pomijane.
+Liczba graczy wynika z bieżącego rysowania mapy. Jedna postać liczy się raz po narysowaniu pierwszej warstwy jej aury. Druga warstwa i ramka nicku nie zwiększają licznika. Raport podaje też średnią, P95 i maksimum liczby nowo wygenerowanych warstw na klatkę. Te trzy wartości pokazują, czy praca rozkłada się równomiernie. Gracze korzystający z tego samego wzoru liczą się osobno. Postacie ukryte, poza obszarem rysowania i czekające na grafikę są pomijane.
 
 W trakcie próby liczba graczy może rosnąć albo maleć. Samo wejście i wyjście innych graczy nie uruchamia pomiaru od początku. W etapach bez aur panel zachowuje ostatni odczyt. Kolumna **Osób** podaje liczbę lub zakres, a raport dodatkowo średnią na klatkę i liczbę innych graczy. Statystyki obejmują tylko mierzone klatki z włączonymi efektami, po rozgrzaniu. Próbę grupową bez innych graczy w całej mierzonej części program oznacza jako pominiętą.
 
@@ -72,13 +76,13 @@ Wiersze **Ruch** i **Bez zmiany pozycji** rozdzielają FPS i liczbę klatek dla 
 
 - **Na żywo** pokazuje ostatnie okno pomiarowe trwające około 0,8 s. FPS pochodzi z odstępów między kolejnymi wywołaniami renderera mapy. P95 to czas, w którym zmieściło się 95% odstępów. Im niższy P95, tym lepiej.
 - Czas obsługi aur to średnia suma czasu JavaScript na klatkę. Oddzielnie mierzone są przygotowanie sceny, warstwy HD oraz warstwy pikselowe. Czas rysowania ramek przypada na odpowiednią rodzinę aur. Odczyty obejmują wywołania Canvas 2D i pomijają późniejszą pracę GPU. Liczby obok rodzin oznaczają liczbę postaci w aktualnej klatce.
-- **Pamięć** szacuje rozmiar zdekodowanych tekstur, zachowanych powierzchni Canvas, obrysów, świateł i ramek. Przyjmuje 4 bajty na piksel. Nie obejmuje przejściowych masek, obiektów JS, dodatkowych kopii przeglądarki ani pamięci GPU. Zestaw buforów może zawierać wiele powierzchni. Zmiana skali może dodać wariant HD tego samego wzoru.
+- **Pamięć** szacuje rozmiar zdekodowanych tekstur, zachowanych powierzchni Canvas, obrysów, świateł i ramek. Przyjmuje 4 bajty na piksel. Profil osobno pokazuje rozmiar danych w tablicach geometrii. Poświaty są już wliczone w bufory HD. Nie obejmuje przejściowych masek, obiektów JS, dodatkowych kopii przeglądarki ani pamięci GPU. Zestaw buforów może zawierać wiele powierzchni. Zmiana skali może dodać wariant HD tego samego wzoru.
 
 ## Jak działa optymalizacja Canvas 2D
 
 - Twoja aura zachowuje priorytet i dotychczasowe tempo do 30 aktualizacji na sekundę. Twój nick na mapie trafia na koniec kolejki naszych ramek. Gdy ktoś stoi bezpośrednio na Tobie, jego efekt płynnie traci część intensywności.
 - Dla jednego wzoru obowiązuje wspólny czas animacji. Wybiera go najbliższa postać z daną aurą. Własny wzór ma zawsze pierwszy priorytet. Zgodne warstwy są używane ponownie. Przy różnicach wzrostu silnik skaluje wspólny obraz HD, a własna postać zachowuje natywny rozmiar bufora.
-- Pozycje postaci zmieniają się w każdej klatce gry. Efekty odświeżają się w różnych chwilach, więc kilka ciężkich animacji rzadziej obciąża tę samą klatkę. Przy krawędzi okna silnik zachowuje margines na częściowo widoczne ozdoby.
+- Pozycje postaci zmieniają się w każdej klatce gry. Silnik przypisuje nowym grupom wzorów najmniej obciążone terminy w cyklu 24 kroków. Wzory zachowują swój termin przy stałym tempie i priorytecie. Przy krawędzi okna silnik zachowuje margines na częściowo widoczne ozdoby.
 - Silnik sprawdza tempo klienta i czas JS mniej więcej co 0,8 s. Przy spadku poniżej 48 klatek/s, przekroczeniu 6 ms na obsługę aur albo P95 powyżej 32 ms ogranicza tempo innych efektów. Po trzech dobrych pomiarach (od 55 klatek/s, poniżej 4 ms JS, P95 do 23 ms) stopniowo je przywraca. Ukrycie karty wstrzymuje rysowanie i anuluje zbędne pobrania.
 
 | Tempo innych aur | Do 3 kratek | Do 6 kratek | Dalej |
@@ -95,7 +99,7 @@ Obie rodziny korzystają z jednego silnika Canvas 2D. Scena, wybór widocznych p
 
 Pikselowy renderer przygotowuje raz na warstwę narzędzia rysowania i zachowuje szablony powtarzających się pierścieni, elips oraz gradientów. Łączy sąsiadujące punkty w linie, zachowując ponowne nakładanie półprzezroczystych pikseli. Wielokąty są rozkładane na przecięcia krawędzi z wierszami obrazu. Silnik łączy zgodne odcinki pierścieni i wypełnień, unika zbędnego ustawiania koloru i przezroczystości oraz ponownie korzysta z szablonów elips o ułamkowym promieniu. Ruch i cząstki pozostają dynamiczne. Pełne sekwencje klatek nie zajmują pamięci.
 
-Przednia warstwa pikselowa ma 216 × 164 px, tylna 196 × 156 px. Początek układu współrzędnych obu warstw pozostał w punkcie (116, 120). Rozmiar buforów wynika z zasięgu rysowania wszystkich wzorów danej rodziny. Oba układy HD używają tej samej funkcji do wyznaczania skali i rysowania warstw.
+Przednia warstwa pikselowa ma 214 × 164 px, tylna 192 × 154 px. Początek układu współrzędnych obu warstw pozostał w punkcie (116, 120). Rozmiar buforów wynika z zasięgu rysowania wszystkich wzorów danej rodziny. Oba układy HD używają tej samej funkcji do wyznaczania skali i rysowania warstw.
 
 ## Jak ładowane są pliki
 
@@ -132,7 +136,7 @@ Grafika i ramka leżą w `assets/<id>/aura.webp` oraz `assets/<id>/name.webp`. S
 | `src/lab` | Panel testowy, symulacja, diagnostyka, podłączenie zdarzeń i ładowanie grafik z GitHuba. |
 | `dist` | Trzy generowane moduły ES do pobrania przez loader. |
 
-Jeden callback klienta obsługuje wszystkie postacie. Dla tej samej aury silnik współdzieli warstwy animacji przy zgodnych parametrach rysowania. Przelicza je do 30 razy na sekundę. Każda rodzina korzysta z tej samej implementacji puli. Pojemność wynosi co najmniej 24 zestawy. Przy większym katalogu rośnie do liczby potrzebnych wzorów danej rodziny z czterema dodatkowymi miejscami. Liczba wyświetlanych postaci pozostaje niezależna od pojemności puli. Podczas rysowania silnik okresowo zwalnia zestawy nieużywane od około 5 sekund i kolory poświat nieużywane od ponad 3,2 s. Gdy wielkość puli przekroczy 3 MiB dla HD lub 4 MiB dla efektów pikselowych, może zwalniać nieużywane zestawy już po około 2 sekundach. Same progi pamięci nie usuwają aktywnych efektów. Kolejka obsługuje do trzech kompletów grafik jednocześnie, anuluje zbędne pobrania i trzyma maksymalnie trzy nieaktywne komplety w zapasie. Po 4,8 s od wykrycia bezczynności silnik usuwa także ostatnie zapasowe grafiki i nieużywaną teksturę ramki aktywnej aury. Dodatkowy wariant przedniej warstwy dla różnego wzrostu znika po 2,4 s bez użycia. Kontrola odbywa się co około 0,8 s. Po odejściu tłumu kurczy się też tablica wpisów sceny. Przy zmianie mapy lub ukryciu karty silnik zwalnia bufory oraz zasoby tłumu. Może zachować pobrane tekstury własnej postaci.
+Jeden callback klienta obsługuje wszystkie postacie. Dla tej samej aury silnik współdzieli warstwy animacji przy zgodnych parametrach rysowania. Przelicza je do 30 razy na sekundę. Każda rodzina korzysta z tej samej implementacji puli. Pojemność wynosi co najmniej 24 zestawy. Przy większym katalogu rośnie do liczby potrzebnych wzorów danej rodziny z czterema dodatkowymi miejscami. Liczba wyświetlanych postaci pozostaje niezależna od pojemności puli. Podczas rysowania silnik okresowo zwalnia zestawy nieużywane od około 5 sekund i usuwa nieużywane poświaty po 1,6 s od wykrycia bezczynności. Gdy poświaty w danej puli przekroczą 512 KiB, ten czas skraca się do 0,8 s. Gdy wielkość puli przekroczy 3 MiB dla HD lub 4 MiB dla efektów pikselowych, może zwalniać nieużywane zestawy już po około 2 sekundach. Same progi pamięci nie usuwają aktywnych efektów. Kolejka obsługuje do trzech kompletów grafik jednocześnie, anuluje zbędne pobrania i trzyma maksymalnie trzy nieaktywne komplety w zapasie. Po 4,8 s od wykrycia bezczynności silnik usuwa także ostatnie zapasowe grafiki i nieużywaną teksturę ramki aktywnej aury. Dodatkowy wariant przedniej warstwy dla różnego wzrostu znika po 2,4 s bez użycia. Kontrola odbywa się co około 0,8 s. Po odejściu tłumu kurczy się też tablica wpisów sceny. Przy zmianie mapy lub ukryciu karty silnik zwalnia bufory oraz zasoby tłumu. Może zachować pobrane tekstury własnej postaci.
 
 ### Późniejsze przeniesienie do panelu DA
 
@@ -156,26 +160,28 @@ python tests/browser.py
 python tests/diagnostics.py
 python tests/memory.py
 python tests/bench.py
+python tests/suite.py
 ```
 
 Skrypt budujący generuje `src/catalog.js`, rejestry `src/auras/hd.js` i `src/auras/pixel.js` oraz moduły w `dist`. Nową aurę dodaj w pliku o nazwie zgodnej z jej unikatowym ID i wybierz wolny numer `order` w grupie. Dla HD rozmiary obrazów i segmentów ramek określa `src/engine/layout.js` zgodnie z tabelą powyżej. Po zmianie liczby aur zaktualizuj testy katalogu i oczekiwaną listę w teście przeglądarkowym.
 
-Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.12.0 obejmuje cztery klatki każdej aury na mapie, obie warstwy każdego wzoru oddzielnie przez 120 chwil animacji, ramki, złożone klatki pikselowe, koszty pojedynczych wzorów i symulację tłumu. Polecenia w Bashu wykorzystują osobny katalog wersji odniesienia.
+Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.13.0 obejmuje cztery klatki każdej aury na mapie, obie warstwy każdego wzoru oddzielnie przez 120 chwil animacji, ramki, złożone klatki pikselowe, koszty pojedynczych wzorów i symulację tłumu. Polecenia w Bashu wykorzystują osobny katalog wersji odniesienia.
 
 ```sh
-git worktree add --detach ../testaura-0120 8f48846db9961523647cdda1455a6c6e8c61c128
+git worktree add --detach ../testaura-0130 7f191d5672312e67410a88059365f73928c21bfc
 python -m pip install numpy pillow
-BASELINE=../testaura-0120 python tests/browser.py
-BASELINE=../testaura-0120 python tests/visual.py
-BASELINE=../testaura-0120 python tests/pixel_frames.py
-BASELINE=../testaura-0120 python tests/memory.py
-BASELINE=../testaura-0120 TRIALS=5 python tests/profile.py
-BASELINE=../testaura-0120 TRIALS=4 FRAMES=120 CASES="pixel-17 hd-17 same-200 mixed-100 mixed-200 sizes-200" python tests/crowd.py
-BASELINE=../testaura-0120 TRIALS=6 FRAMES=180 CASES="pixel-17 sizes-200" python tests/crowd.py
-REAL=1 python tests/bench.py
+BASELINE=../testaura-0130 python tests/browser.py
+BASELINE=../testaura-0130 python tests/visual.py
+BASELINE=../testaura-0130 python tests/pixel_frames.py
+BASELINE=../testaura-0130 python tests/memory.py
+BASELINE=../testaura-0130 TRIALS=5 python tests/profile.py
+BASELINE=../testaura-0130 TRIALS=4 FRAMES=120 CASES="pixel-17 hd-17 same-200 mixed-100 mixed-200 sizes-200" python tests/crowd.py
+BASELINE=../testaura-0130 TRIALS=6 FRAMES=180 CASES="pixel-17 hd-17 sizes-200" python tests/crowd.py
+REAL=1 python tests/suite.py
+python tests/suite.py
 ```
 
-Test `memory.py` uruchamia 17 różnych aur HD przy 70% bez ramek i sprawdza sprzątanie po wyłączeniu symulacji, trzech zmianach mapy oraz ukryciu karty. Test `bench.py` domyślnie steruje zegarem i sprawdza obie nowe próby. Opcja `REAL=1` uruchamia tylko test pamięci przez rzeczywiste 90 s.
+Test `memory.py` uruchamia 17 różnych aur HD przy 70% bez ramek i sprawdza sprzątanie po wyłączeniu symulacji, trzech zmianach mapy oraz ukryciu karty. Test `bench.py` sprawdza obie próby uruchamiane oddzielnie. Test `suite.py` sprawdza pełną serię, zapis i porównanie po ponownym załadowaniu dodatku. Opcja `REAL=1` w `suite.py` wydłuża etap badania pamięci do rzeczywistych 90 sekund.
 
 Opcjonalne odtworzenie grafik wymaga ImageMagick 7 z obsługą WebP. Pobierz oryginały przez `git worktree add --detach ../testaura-090 e65405866197a38225513eb6a74191a40e32fc1a`. Uruchom `node tools/pack-assets.mjs ../testaura-090/assets` na oryginałach 512 px, potem ponownie zbuduj wydanie. Polecenie zastępuje pliki w `assets`. Wersje kodeka mogą wpływać na sumy kontrolne.
 

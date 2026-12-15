@@ -1,3 +1,5 @@
+import { observe, surface } from './surface.js';
+import { createGeometry } from '../effects/geometry.js';
 import { pixelFrame } from './layout.js';
 import { updateLayer } from './frame.js';
 import { createBrush } from '../effects/pixel.js';
@@ -5,13 +7,11 @@ import { effects } from '../auras/pixel.js';
 import { TAU, round, max, min, pulse, white } from '../effects/math.js';
 import { createPool, surfaceBytes } from './pool.js';
 export function createRenderer() {
+  const geometry = createGeometry();
   const pool = createPool(24, 4 * 1024 * 1024);
   const { x: X, y: Y, width, height } = pixelFrame;
   function buffer(w, h) {
-    const canvas = document.createElement('canvas');
-    canvas.width = w;
-    canvas.height = h;
-    return canvas.getContext('2d');
+    return surface(w, h).getContext('2d');
   }
   // Keys are opaque tokens. No strong references to actors survive a draw.
   let tokens = new WeakMap();
@@ -44,7 +44,7 @@ export function createRenderer() {
         g.globalAlpha = 0.12 + 0.07 * pulse(4 * t);
         g.fillRect(-43, -62, 86, 86);
       }
-      layer.brush ??= createBrush(g, p, front);
+      layer.brush ??= createBrush(g, p, front, geometry);
       effects[p.id](layer.brush(t));
       if (front && head) g.clearRect(-10 * head, -43 * head, 20 * head, 16 * head);
     } finally {
@@ -206,13 +206,17 @@ export function createRenderer() {
     drawName,
     reset() {
       pool.clear();
+      geometry.clear();
       tokens = new WeakMap();
       outlines.clear();
     },
+    observe,
+    geometryBytes: geometry.bytes,
     layers: pool.size,
     setActiveCount: pool.setActiveCount,
     prune(t) {
       pool.prune(t);
+      if (!pool.size()) geometry.clear();
       for (const [key, outline] of outlines) {
         if (!outline.used) outlines.delete(key);
         else outline.used = false;

@@ -34,15 +34,21 @@ export function createPainter(pool, width, cell, offset, setup, draw) {
     const isolated = frame?.isolated;
     if (!isolated) ctx.save();
     try {
-      ctx.scale(1 / zoom, 1 / zoom);
-      ctx.translate(Math.round(m.e) - m.e, Math.round(m.f) - m.f);
       const ratio = target / px;
-      if (ratio !== 1) {
-        ctx.scale(ratio, ratio);
-        ctx.imageSmoothingQuality = 'low';
-      }
       ctx.imageSmoothingEnabled = ratio !== 1;
-      ctx.drawImage(layer.canvas, -active.x, -active.y);
+      if (ratio === 1 && m.b === 0 && m.c === 0 && m.a === zoom && m.d === zoom) {
+        // Native layer on an axis-aligned map. Translation lands on whole device pixels.
+        ctx.resetTransform();
+        ctx.drawImage(layer.canvas, Math.round(m.e) - active.x, Math.round(m.f) - active.y);
+      } else {
+        ctx.scale(1 / zoom, 1 / zoom);
+        ctx.translate(Math.round(m.e) - m.e, Math.round(m.f) - m.f);
+        if (ratio !== 1) {
+          ctx.scale(ratio, ratio);
+          ctx.imageSmoothingQuality = 'low';
+        }
+        ctx.drawImage(layer.canvas, -active.x, -active.y);
+      }
     } finally {
       if (!isolated) ctx.restore();
     }

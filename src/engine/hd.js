@@ -1,3 +1,4 @@
+import { observe } from './surface.js';
 import { createPool } from './pool.js';
 import { piecesRenderer } from './pieces.js';
 import { layeredRenderer } from './layers.js';
@@ -14,6 +15,9 @@ export function createRenderer(images) {
     drawName(ctx, frame, below) {
       styles[frame.p.style].drawName(ctx, frame, below);
     },
+    observe,
+    lightBytes: () => lights.bytes() + glows.bytes(),
+    geometryBytes: pool.geometryBytes,
     layers: pool.size,
     setActiveCount: pool.setActiveCount,
     prune(t) {

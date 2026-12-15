@@ -1,15 +1,12 @@
+import { surface } from '../engine/surface.js';
+import { particles } from './particles.js';
 import { createLightPool } from '../engine/pool.js';
 import { layout } from '../engine/layout.js';
 const CELL = 512,
   WIDTH = layout.pieces.width,
   TAU = Math.PI * 2;
 const { sin, cos, PI } = Math;
-function surface(w, h) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  return c;
-}
+
 function pigment(c) {
   const canvas = surface(96, 96),
     a = canvas.getContext('2d');
@@ -99,19 +96,21 @@ function ground(g, p, t, front) {
     const path = (q) => [161 * cos(q * PI), 3 + 40 * sin(q * PI)];
     comet(g, path, u, j ? p.metal : p.c, 12, 0.14, 0.95);
   }
-  star(g, 0, p.index < 3 ? 40 : 38, 10 + 10 * pulse(t * 2.6), p.c, 0.55 + 0.44 * pulse(t * 2.6));
+  const a = pulse(t * 2.6);
+  star(g, 0, p.index < 3 ? 40 : 38, 10 + 10 * a, p.c, 0.55 + 0.44 * a);
 }
-function dust(g, p, t, front) {
+function dust(g, p, t, front, layer) {
   const count = front ? 9 : 26;
-  for (let i = 0; i < count; i++) {
-    const seed = i * 9 + p.index * 10 + (front ? 1001 : 10);
-    const u = fract(t * (0.14 + 0.26 * rand(seed)) + rand(seed + 1));
+  const seeds = (layer.dust ??= particles(count, p.index * 10 + (front ? 1001 : 10), rand, 1));
+  for (let i = 0, j = 0; i < count; i++, j += 6) {
+    const seed = seeds[j];
+    const u = fract(t * (0.14 + 0.26 * seeds[j + 1]) + seeds[j + 2]);
     const a = sin(PI * u);
     const side = i % 2 ? -1 : 1;
-    const x = side * (78 + rand(seed + 3) * 156 + 18 * sin(6 * u + seed));
-    const y = 20 - rand(seed + 4) * 72 - u * (front ? 114 : 353);
+    const x = side * (78 + seeds[j + 3] * 156 + 18 * sin(6 * u + seed));
+    const y = 20 - seeds[j + 4] * 72 - u * (front ? 114 : 353);
     const color = p.dustPalette ? p.dustPalette[side < 0 ? 0 : 1][y < -155 ? 0 : 1] : i % 3 ? p.c : p.metal;
-    const s = 2.3 + rand(seed + 5) * 3.2;
+    const s = 2.3 + seeds[j + 5] * 3.2;
     if (i % 5 === 1) star(g, x, y, s * 2.1, color, a * pulse(seed + u * 10));
     else {
       glow(g, x, y, s * 3, s * 3, color, a * 0.86);

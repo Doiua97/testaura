@@ -2,10 +2,10 @@ import { paintPlate, createPainter } from './raster.js';
 import { sin, pulse, glow, arcs, dust, W, C, surface } from '../effects/layers.js';
 import { effects } from '../auras/hd.js';
 export function layeredRenderer(images, pool) {
-  function animate(g, p, t, front, lift) {
+  function animate(g, p, t, front, lift, layer) {
     if (front) {
       arcs(g, p, t, true);
-      dust(g, p, t, true);
+      dust(g, p, t, true, layer);
       return;
     }
     arcs(g, p, t, false);
@@ -13,7 +13,7 @@ export function layeredRenderer(images, pool) {
     g.translate(0, -lift);
     effects[p.id](g, p, t);
     g.restore();
-    dust(g, p, t, false);
+    dust(g, p, t, false, layer);
   }
   function liftFor(p, frame) {
     if (!frame) return 0;
@@ -56,7 +56,7 @@ export function layeredRenderer(images, pool) {
     }
     const layers = [false, true].map((front) => {
       const canvas = front
-        ? surface(x + Math.ceil(288 * k) + 2, y + Math.ceil(100 * k) + 2)
+        ? surface(x + Math.ceil(276 * k) + 2, y + Math.ceil(90 * k) + 2)
         : surface(2 * x, y + Math.ceil(126 * k));
       return { canvas, g: canvas.getContext('2d'), tick: -1 };
     });
@@ -83,7 +83,7 @@ export function layeredRenderer(images, pool) {
         for (const s of [-1, 1]) glow(g, s * 128, -176 - lift / (2 * k), 60, 100, p.c, 0.27);
       }
     }
-    animate(g, p, t, front, lift / k);
+    animate(g, p, t, front, lift / k, l);
   }
   function offset(p, ref, px) {
     return Math.min(128, Math.round((liftFor(p, ref) * px) / (W * (ref?.scale || 1))));

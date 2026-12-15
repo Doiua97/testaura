@@ -72,12 +72,38 @@ export function createCadence() {
     group.closest = Math.min(group.closest, self ? -1 : distance);
     return group;
   }
+  // Every existing period divides 24. Reserve the hero's even ticks first.
+  // Stable groups keep their slots when actors move, arrive or leave.
+  const due = new Uint32Array(24);
+  let turn = 0;
+  function reserve(group) {
+    for (let i = group.slot; i < 24; i += group.period) due[i]++;
+  }
+  function distribute() {
+    due.fill(0);
+    for (const g of active) if (g.slot >= 0) reserve(g);
+    for (const g of active) {
+      if (g.slot >= 0) continue;
+      let min = Infinity;
+      for (let slot = 0; slot < g.period; slot++) {
+        let score = 0;
+        for (let i = slot; i < 24; i += g.period) score += due[i];
+        if (score < min) {
+          min = score;
+          g.slot = slot;
+        }
+      }
+      reserve(g);
+    }
+  }
   function schedule(ms, count) {
     if (!dense && (active.length >= 12 || count >= 40)) dense = true;
     if (dense && active.length <= 8 && count <= 28) dense = false;
     if (!dense) headroom = 0;
     const level = Math.max(pressure, dense && headroom < 3 ? 1 : 0);
     const frame = Math.floor(ms * 0.06);
+    turn++;
+    let choose = false;
     for (const group of active) {
       const d = group.closest;
       // Retain a previous band for half a tile to avoid alternating cadences at a boundary.
@@ -85,11 +111,20 @@ export function createCadence() {
       else if (d > 6.5 || (d > 6 && group.band === 2)) group.band = 2;
       else if (d > 3.5 || group.band !== 0) group.band = 1;
       const period = d < 0 || (!level && active.length <= 4) ? 2 : periods[level][group.band];
+      if (d < 0) group.slot = 0;
+      else if (group.hero || group.period !== period || group.turn !== turn - 1) {
+        group.slot = -1;
+        choose = true;
+      }
+      group.hero = d < 0;
+      group.turn = turn;
       group.period = period;
-      if (d < 0) {
-        group.time = ms / 1000;
-      } else {
-        const tick = Math.max(0, frame - ((frame + group.phase) % period));
+    }
+    if (choose) distribute();
+    for (const group of active) {
+      if (group.hero) group.time = ms / 1000;
+      else {
+        const tick = Math.max(0, frame - ((frame + group.period - group.slot) % group.period));
         // Keep both layers on the same instant even when a group changes speed.
         group.time = Math.max(group.time, (tick + 0.001) / 60);
       }

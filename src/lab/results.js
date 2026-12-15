@@ -88,6 +88,12 @@ export function formatReport(state, version) {
         ' • użyte ponownie ' +
         r.layers.reused +
         (r.layers.draws ? ' (' + number((100 * r.layers.reused) / r.layers.draws) + '%)' : ''),
+      'Nowe warstwy / klatkę  średnio ' +
+        number(r.layers.generated / a.frames, 2) +
+        ' • P95 ' +
+        r.bursts.p95 +
+        ' • maks. ' +
+        r.bursts.max,
       'Pamięć na starcie (szacunek)  ' +
         mib(c.total) +
         ' • zestawy ' +

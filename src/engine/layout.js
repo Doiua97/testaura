@@ -14,4 +14,4 @@ export const layout = {
 };
 
 // Integer origin preserves the sampling of gradients and transformed edges.
-export const pixelFrame = { x: 116, y: 120, width: 216, height: 164, backWidth: 196, backHeight: 156 };
+export const pixelFrame = { x: 116, y: 120, width: 214, height: 164, backWidth: 192, backHeight: 154 };

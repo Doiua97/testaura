@@ -99,6 +99,7 @@ def check(browser):
     assert "bez aur –" not in report and "z aurami –" not in report
     assert report.count("Aktywne grafiki i bufory  średnio ") == 8
     assert report.count("Warstwy aur  rysowania ") == 8
+    assert report.count("Nowe warstwy / klatkę  średnio ") == 8
     assert "rysowania 0 " not in report and "wygenerowane 0 " not in report
     assert "Pamięć" in report and "100%" in report
     assert "NaN" not in report and "undefined" not in report

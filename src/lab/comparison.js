@@ -63,6 +63,7 @@ export function createComparison(now, readMemory) {
         cachedPeak: 0,
         draws: 0,
         generated: 0,
+        bursts: [],
         groups: groupsNow,
         groupMin: Infinity,
         groupMax: 0,
@@ -114,6 +115,7 @@ export function createComparison(now, readMemory) {
         a.groupTotal += groupsNow;
         a.draws += metrics.layerDraws ?? 0;
         a.generated += metrics.generated ?? 0;
+        a.bursts.push(metrics.generated ?? 0);
         if (readMemory) {
           const { total, cached } = readMemory(metrics);
           a.memoryTotal += total;
@@ -136,6 +138,7 @@ export function createComparison(now, readMemory) {
       if (++index === phases.length) {
         const { min, max, groups, hd, pixel, level, changed } = a;
         const on = enabled.summary();
+        a.bursts.sort((x, y) => x - y);
         state.result = {
           context: state.context,
           zoom: a.zoom,
@@ -143,6 +146,7 @@ export function createComparison(now, readMemory) {
           off: baseline.summary(),
           on,
           average: a.total / on.frames,
+          bursts: { p95: a.bursts[Math.ceil(a.bursts.length * 0.95) - 1] ?? 0, max: a.bursts.at(-1) ?? 0 },
           layers: { draws: a.draws, generated: a.generated, reused: a.draws - a.generated },
           memory: readMemory
             ? { average: a.memoryTotal / on.frames, peak: a.memoryPeak, cachedPeak: a.cachedPeak }

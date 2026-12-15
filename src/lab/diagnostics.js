@@ -40,9 +40,12 @@ export function diagnostics({ root, el, button, layout, stats, comparison, bench
     ),
   );
   rows(memory, {
-    total: 'Łącznie · szacunek',
+    total: 'Grafiki i Canvas',
+    geometryBytes: 'Tablice geometrii',
+
     decoded: 'Grafiki HD',
     hdBytes: 'Bufory HD',
+    lightBytes: 'W tym poświaty HD',
     pixelBytes: 'Pikselowe i obrysy',
     labelBytes: 'Ramki nicków',
     textures: 'Wzory HD w pamięci',
@@ -54,7 +57,7 @@ export function diagnostics({ root, el, button, layout, stats, comparison, bench
     el(
       'div',
       'note',
-      'Szacunek obejmuje zdekodowane grafiki i zachowane bufory Canvas. Nie uwzględnia kopii przeglądarki ani GPU.',
+      'Poświaty są częścią buforów HD. Tablice geometrii liczymy osobno. Bez pozostałych obiektów JS, kopii przeglądarki i GPU.',
     ),
   );
   const refreshTest = results({ el, button, layout, comparison, version, win, setStatus, test });
@@ -90,6 +93,8 @@ export function diagnostics({ root, el, button, layout, stats, comparison, bench
           }
         : {
             total: mib(totalBytes(d)),
+            geometryBytes: number(d.geometryBytes / 1024, 1) + ' KiB',
+            lightBytes: mib(d.lightBytes),
             decoded: mib(d.decoded),
             hdBytes: mib(d.hdBytes),
             pixelBytes: mib(d.pixelBytes),

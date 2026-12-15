@@ -5,7 +5,7 @@ window.compareLayers = async (ticks) => {
   const labels = await Promise.all(
     versions.map(async (prefix) => (await import(prefix + '/src/engine/labels.js')).createLabels),
   );
-  const result = { count: 0, layers: 0, labels: 0, mismatches: 0, examples: [] };
+  const result = { count: 0, layers: 0, maps: 0, labels: 0, mismatches: 0, examples: [] };
   function same(a, b, id, step, layer) {
     for (let i = 0; i < a.length; i++) {
       if (a[i] !== b[i]) {
@@ -62,6 +62,32 @@ window.compareLayers = async (ticks) => {
           result.layers++;
         }
       }
+      for (const size of [40, 48, 64])
+        for (const zoom of [0.75, 1, 1.3, 1.5])
+          for (const skew of [0, 0.12]) {
+            const scale = (size / 48) * (kind === 'hd' ? 0.7 : 1),
+              ratio = scale * zoom;
+            const frame = {
+              height: size,
+              scale,
+              self: false,
+              group: { head: 1, reference: { scale: kind === 'hd' ? 0.7 : 1, height: 48 } },
+              isolated: true,
+            };
+            const [a, b] = renderers.map((r) =>
+              aura((g) => {
+                for (const front of [false, true]) {
+                  g.save();
+                  g.setTransform(ratio, skew, -skew, ratio, 191.5, 238.375);
+                  g.globalAlpha = 0.66;
+                  r.paint(g, p, 0.972, front, frame);
+                  g.restore();
+                }
+              }),
+            );
+            same(a, b, p.id, zoom, 'map ' + size + ' ' + skew);
+            result.maps++;
+          }
       for (const zoom of [1, 0.8, 1.3, 1.5, 2])
         for (const nick of ['i', 'Doiua', 'Fioletowa Żmija', 'Bardzo bardzo długi nick z testu']) {
           const [a, b] = renderers.map((r, i) =>

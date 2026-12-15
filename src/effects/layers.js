@@ -1,15 +1,12 @@
+import { surface } from '../engine/surface.js';
+import { particles } from './particles.js';
 import { createLightPool } from '../engine/pool.js';
 import { layout } from '../engine/layout.js';
 const C = 512,
   W = layout.layers.width,
   TAU = Math.PI * 2,
   { sin, cos, PI } = Math;
-function surface(w, h) {
-  const c = document.createElement('canvas');
-  c.width = Math.max(1, w);
-  c.height = Math.max(1, h);
-  return c;
-}
+
 const fract = (x) => x - Math.floor(x),
   rnd = (n) => fract(sin(n * 134.41 + 4.1) * 47531.4),
   pulse = (x) => 0.5 + 0.5 * cos(x);
@@ -83,26 +80,30 @@ function comet(g, path, phase, c, r = 9, len = 0.2) {
   g.restore();
   star(g, head[0], head[1], r, c, a);
 }
-function dust(g, p, t, front) {
-  for (let i = 0; i < (front ? 7 : 22); i++) {
-    const seed = p.index * 53 + i * 9 + (front ? 923 : 1),
-      u = fract(t * (0.14 + 0.24 * rnd(seed)) + rnd(seed + 1)),
+function dust(g, p, t, front, layer) {
+  const count = front ? 7 : 22;
+  const seeds = (layer.dust ??= particles(count, p.index * 53 + (front ? 923 : 1), rnd));
+  const old = g.globalAlpha;
+  g.save();
+  g.fillStyle = p.light;
+  for (let i = 0, j = 0; i < count; i++, j += 6) {
+    const seed = seeds[j],
+      u = fract(t * (0.14 + 0.24 * seeds[j + 1]) + seeds[j + 2]),
       a = sin(PI * u),
       s = i % 2 ? -1 : 1,
-      x = s * (76 + rnd(seed + 2) * 150 + 17 * sin(u * 8 + seed)),
-      y = 28 - rnd(seed + 3) * 47 - u * (front ? 94 : 315),
-      r = 2 + rnd(seed + 4) * 3,
+      x = s * (76 + seeds[j + 3] * 150 + 17 * sin(u * 8 + seed)),
+      y = 28 - seeds[j + 4] * 47 - u * (front ? 94 : 315),
+      r = 2 + seeds[j + 5] * 3,
       c = i % 3 ? p.c : p.metal;
     if (i % 5 === 0) star(g, x, y, r * 1.9, c, a * pulse(seed + u * 7));
     else {
       glow(g, x, y, r * 3, r * 3, c, a * 0.8);
-      g.save();
       g.globalAlpha = a * 0.85;
-      g.fillStyle = p.light;
       g.fillRect(x - r / 2, y - r / 2, r, r);
-      g.restore();
+      g.globalAlpha = old;
     }
   }
+  g.restore();
 }
 function arcs(g, p, t, front) {
   for (let i = 0; i < 2; i++)
@@ -114,7 +115,10 @@ function arcs(g, p, t, front) {
       8,
       0.18,
     );
-  if (front) star(g, 0, 44, 7 + 7 * pulse(t * 2.9), p.c, 0.55 + 0.44 * pulse(t * 2.9));
+  if (front) {
+    const a = pulse(t * 2.9);
+    star(g, 0, 44, 7 + 7 * a, p.c, 0.55 + 0.44 * a);
+  }
 }
 function bolt(g, x, y, dx, dy, p, phase) {
   const a = Math.max(0, 1 - phase / 0.18);

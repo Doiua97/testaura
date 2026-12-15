@@ -42,6 +42,12 @@ export function createPool(limit, reserve = Infinity) {
     }
   }
   return {
+    geometryBytes() {
+      let total = 0;
+      for (const { item } of entries.values())
+        for (const layer of item.layers ?? []) total += layer.dust?.byteLength ?? 0;
+      return total;
+    },
     // Allow one reference per visible pattern, plus a native hero variant and short reuse.
     setActiveCount(count) {
       capacity = Math.max(limit, count + 4);
@@ -80,7 +86,7 @@ export function createPool(limit, reserve = Infinity) {
 }
 
 // A colour may be shared by unrelated effects. Track its use independently of individual layers.
-export function createLightPool(create) {
+export function createLightPool(create, reserve = 512 * 1024) {
   const entries = new Map();
   let bytes = 0;
   return {
@@ -95,16 +101,20 @@ export function createLightPool(create) {
       return entry.canvas;
     },
     prune(t) {
+      // Never discard a live colour, even under pressure. Sweep obsolete colours sooner.
+      const ttl = bytes > reserve ? 800 : 1600;
       for (const [colour, entry] of entries) {
         entry.used ??= t;
-        if (t - entry.used > 3200) {
+        if (t - entry.used >= ttl) {
           bytes -= surfaceBytes(entry.canvas);
           entries.delete(colour);
+          entry.canvas.width = 0;
         }
       }
     },
     bytes: () => bytes,
     clear() {
+      for (const entry of entries.values()) entry.canvas.width = 0;
       entries.clear();
       bytes = 0;
     },

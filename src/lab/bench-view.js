@@ -1,8 +1,66 @@
+import { traceFrames, differences } from './operations.js';
 import { mib, number } from './results.js';
 import { HD_SCALE } from '../engine/layout.js';
 
 const ms = (v) => number(v, 3) + ' ms';
 const ranking = (rows) => rows.filter((r) => !r.error).sort((a, b) => b.total - a.total);
+const kb = (bytes) => number(bytes / 1024, 1) + ' KiB';
+function summary(rows) {
+  return ['pixel', 'hd'].flatMap((kind) => {
+    const group = rows.filter((r) => r.kind === kind);
+    const mean = (k) => group.reduce((sum, r) => sum + r[k], 0) / group.length;
+    return group.length ? [[kind === 'hd' ? 'HD' : 'Pikselowe', mean('total'), mean('generate')]] : [];
+  });
+}
+function operationReport(lines, ranked, previous) {
+  if (!ranked.length) return;
+  for (const [name, total, generate] of summary(ranked))
+    lines.push(name + ' • nowa ' + ms(total) + ' • generowanie ' + ms(generate));
+  const deltas = differences(ranked, previous);
+  if (deltas.length) {
+    const sum = (k) => deltas.reduce((n, r) => n + r[k], 0);
+    lines.push(
+      'Porównanie z ' +
+        previous.version +
+        ' • ' +
+        deltas.length +
+        ' wspólnych wzorów • średnia zmiana czasu nowej pary ' +
+        ms(sum('delta') / deltas.length) +
+        ' • generowania ' +
+        ms(sum('generation') / deltas.length),
+      'Wzór | Δ nowa | Δ generowanie | Δ grafiki i bufory | Δ fillRect',
+    );
+    for (const r of deltas.sort((a, b) => b.delta - a.delta))
+      lines.push([r.name, ms(r.delta), ms(r.generation), kb(r.bytes), number(r.fills)].join(' | '));
+  } else lines.push('Brak poprzedniego porównywalnego profilu. Pełny pomiar posłuży za punkt odniesienia.');
+  lines.push(
+    '',
+    'Operacje poza pomiarem czasu • średnie na parę z ' +
+      traceFrames +
+      ' chwil. Wywołania pędzla obejmują tylko bezpośrednie polecenia wzoru.',
+    'Wzór | fillRect / drawImage | save / restore | translate / rotate / scale / setTransform | beginPath / stroke / fill | poly / path / orb / orbs / ring | gradienty start / na parę | nowe Canvas start / animacja łącznie | tablice KiB / poświaty KiB',
+  );
+  for (const r of ranked) {
+    const c = r.ops;
+    if (!c) continue;
+    const per = (...keys) => keys.map((k) => number((c[k] ?? 0) / traceFrames)).join('/');
+    lines.push(
+      [
+        r.name,
+        per('fillRect', 'drawImage'),
+        per('save', 'restore'),
+        per('translate', 'rotate', 'scale', 'setTransform'),
+        per('beginPath', 'stroke', 'fill'),
+        per('poly', 'path', 'orb', 'orbs', 'ring'),
+        c.gradients +
+          '/' +
+          number(((c.createRadialGradient ?? 0) + (c.createLinearGradient ?? 0)) / traceFrames),
+        c.cold + '/' + (c.canvases ?? 0),
+        number(r.geometry / 1024) + '/' + number(r.lights / 1024),
+      ].join(' | '),
+    );
+  }
+}
 function retention(rows) {
   const a = rows[0],
     b = rows.at(-1);
@@ -21,8 +79,8 @@ export function benchReport(reports, version) {
     lines.push(
       '',
       'Profil aur • ' + ranked.length + '/' + profile.length + ' • HD ' + HD_SCALE + '% • pikselowe 100%',
-      '120 chwil animacji po rozgrzewce. Czasy JS w ms dla pary warstw, bez postaci i ramek. Kolejność według średniego czasu nowej pary z rysowaniem.',
-      'Wzór | nowa z rysowaniem | samo generowanie (śr. / P95 / maks.) | gotowa | grafiki i bufory',
+      '3 × 120 chwil po rozgrzewce. Mediany z trzech prób dla pary warstw, bez postaci i ramek. Maksimum z 360 próbek.',
+      'Wzór | nowa z rysowaniem | samo generowanie (śr. / P95 / maks.) | gotowa | grafiki i bufory | zakres średnich nowej pary',
     );
     for (const r of ranked)
       lines.push(
@@ -36,8 +94,13 @@ export function benchReport(reports, version) {
           ' | ' +
           ms(r.ready) +
           ' | ' +
-          mib(r.bytes),
+          mib(r.bytes) +
+          ' | ' +
+          ms(r.low ?? r.total) +
+          '–' +
+          ms(r.high ?? r.total),
       );
+    operationReport(lines, ranked, reports.previous);
     for (const r of profile) if (r.error) lines.push(r.name + ' • pominięto • ' + r.error);
   }
   if (memory) {
@@ -68,12 +131,23 @@ export function benchReport(reports, version) {
           r.loading +
           ' • stabilna scena ' +
           (r.stable ? 'tak' : 'nie'),
+        'Tablice geometrii (osobno) • szczyt ' +
+          kb(r.geometryPeak ?? 0) +
+          ' • po cyklu ' +
+          kb(r.geometry ?? 0) +
+          ' • poświaty w buforach HD ' +
+          kb(r.lightPeak ?? 0) +
+          ' → ' +
+          kb(r.lights ?? 0),
         'W cyklu • zmiany mapy ' + r.swaps + ' • maks. błędów ' + r.errors + ' • próbek ' + r.samples,
       );
     });
     lines.push(retention(memory));
   }
-  lines.push('', 'Szacunek pamięci grafik i buforów Canvas. Pomiar nie obejmuje sterty JS ani pracy GPU.');
+  lines.push(
+    '',
+    'Pamięć grafik i Canvas jest szacowana. Tablice geometrii są liczone osobno. Bez pozostałych obiektów JS i pracy GPU.',
+  );
   return lines.join('\n');
 }
 export function benchView({ el, button, layout, bench, version, win, setStatus, engine }) {
@@ -81,12 +155,14 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   const help = el(
     'div',
     'note',
-    'Profil bada każdy wzór poza mapą (ok. 85 s przy 57 FPS). Test pamięci zmienia aury widocznych graczy. Możesz się poruszać.',
+    'Pełny test trwa ok. 3 min przy 57 FPS plus ładowanie. Możesz chodzić. Ostatni pełny profil jest zapisywany lokalnie do porównań.',
   );
+  const suite = button('action primary', 'Pełny test silnika', 'Profil, operacje i pamięć w jednej serii');
+  suite.id = 'bench-suite';
   const profile = button(
-    'action primary',
+    'action',
     'Profil wszystkich aur (' + state.count + ')',
-    'Około 85 s przy 57 FPS plus ładowanie',
+    '3 przebiegi i zliczanie operacji. Około 93 s przy 57 FPS plus ładowanie',
   );
   const memory = button('action', 'Test pamięci · 90 s', 'Trzy cykle obciążenia i odpoczynku');
   const stop = button('action', 'Przerwij test', 'Przywróć podgląd');
@@ -106,7 +182,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   manual.readOnly = true;
   manual.hidden = true;
   manual.setAttribute('aria-label', 'Raport silnika');
-  engine.append(help, profile, memory, info, progress, stop, output, copy, manual);
+  engine.append(help, suite, profile, memory, info, progress, stop, output, copy, manual);
   function run(kind) {
     manual.hidden = true;
     if (kind) bench.begin(kind);
@@ -114,6 +190,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
     setStatus();
     layout();
   }
+  suite.onclick = () => run('suite');
   profile.onclick = () => run('profile');
   memory.onclick = () => run('memory');
   stop.onclick = () => run(null);
@@ -139,8 +216,8 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   return function refresh(d) {
     const { running, reason, reports } = state;
     const has = !!(reports.profile || reports.memory);
-    profile.disabled = memory.disabled = !d.connected || d.fault;
-    profile.hidden = memory.hidden = running;
+    suite.disabled = profile.disabled = memory.disabled = !d.connected || d.fault;
+    suite.hidden = profile.hidden = memory.hidden = running;
     help.hidden = running || has;
     info.hidden = !running && !reason;
     info.textContent = running ? state.label : reason;
@@ -153,6 +230,13 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
     output.replaceChildren();
     if (lastProfile) {
       const rows = ranking(lastProfile);
+      for (const [name, total] of summary(rows)) row(name + ' · nowa para', ms(total));
+      const delta = differences(rows, reports.previous);
+      if (delta.length)
+        row(
+          'Zmiana względem ' + reports.previous.version,
+          ms(delta.reduce((sum, x) => sum + x.delta, 0) / delta.length),
+        );
       row('Najdroższe wzory', rows.length + ' / ' + state.count);
       for (const r of rows.slice(0, 5)) row(r.name, ms(r.total));
     }

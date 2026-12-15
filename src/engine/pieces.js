@@ -98,7 +98,7 @@ export function piecesRenderer(images, pool) {
     }
     effects[p.id](g, p, t, front, active);
     g.setTransform(k, 0, 0, k, x, y);
-    dust(g, p, t, front);
+    dust(g, p, t, front, layer);
   }
   function offset(p, ref, px) {
     return ref ? Math.round((clearance(ref.scale, ref.height) * px) / (WIDTH * ref.scale)) : 0;

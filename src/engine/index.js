@@ -181,6 +181,9 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
       activeDecoded,
       textures: images.size,
       hdBytes: renderers.get('hd')?.bytes?.() ?? 0,
+      geometryBytes:
+        (renderers.get('pixel')?.geometryBytes?.() ?? 0) + (renderers.get('hd')?.geometryBytes?.() ?? 0),
+      lightBytes: renderers.get('hd')?.lightBytes?.() ?? 0,
       pixelBytes: renderers.get('pixel')?.bytes?.() ?? 0,
       decoded,
       loading: pending.size,

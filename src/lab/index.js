@@ -33,10 +33,11 @@ export function start(host) {
         ? { x: saved.pos.x, y: saved.pos.y }
         : null,
   };
+  let benchmark = saved.benchmark;
   const save = () => {
     try {
       const { id, scale, nick, mapNick, below, open, hidden, pos } = state;
-      host.save({ id, scale, nick, mapNick, below, open, hidden, pos });
+      host.save({ id, scale, nick, mapNick, below, open, hidden, pos, ...(benchmark ? { benchmark } : {}) });
     } catch (error) {
       console.warn('[Aura Lab] Zapis:', error);
     }
@@ -63,6 +64,16 @@ export function start(host) {
   });
   const comparison = createSeries({ now: () => win.performance.now(), catalog, settings: state, runtime });
   const bench = createBench({
+    version,
+    previous: benchmark,
+    persist(next) {
+      benchmark = next;
+      try {
+        host.save({ ...host.load(), benchmark });
+      } catch (error) {
+        console.warn('[Aura Lab]', error);
+      }
+    },
     doc,
     now: () => win.performance.now(),
     catalog,

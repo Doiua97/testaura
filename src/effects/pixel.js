@@ -1,11 +1,12 @@
+import { watchTools } from '../engine/surface.js';
+import { createGeometry } from './geometry.js';
 import { PI, sin, cos, sqrt, round, max, min, abs, TAU, white, fract, rand, sat, peak, mix } from './math.js';
-// Templates live only as long as their layer. Animated coordinates never grow the caches.
-export function createBrush(g, p, front) {
+// Gradients are local to the layer. Coordinate tables are shared by its renderer.
+export function createBrush(g, p, front, geometry = createGeometry()) {
   let t,
     placed = 0;
-  const gradients = new Map(),
-    rings = new Map(),
-    ellipses = new Map();
+  const gradients = new Map();
+  const { rings, scratch } = geometry;
   const rows = [];
   let colour, alpha;
   function ink(col, a) {
@@ -138,15 +139,7 @@ export function createBrush(g, p, front) {
     if (a <= 0 || r <= 0 || ry <= 0) return;
     ink(col, a);
     ry = max(1, round(ry));
-    // Many animated orbs translate without changing their fractional radii.
-    const key =
-      r < 128 && ry < 128 ? (Number.isInteger(r) ? r * 128 + ry : ry === max(1, round(r)) ? -r : 0) : 0;
-    let widths = key && ellipses.get(key);
-    if (key && !widths && ellipses.size < 160) {
-      widths = new Uint8Array(ry + 1);
-      for (let j = 0; j <= ry; j++) widths[j] = round(r * sqrt(max(0, 1 - (j * j) / (ry * ry))));
-      ellipses.set(key, widths);
-    }
+    const widths = geometry.widths(r, ry);
     const cx = round(x);
     for (let j = -ry; j <= ry; ) {
       const b = widths ? widths[abs(j)] : round(r * sqrt(max(0, 1 - (j * j) / (ry * ry))));
@@ -156,6 +149,58 @@ export function createBrush(g, p, front) {
         while (j + h <= ry && widths[abs(j + h)] === b && round(y + j + h) === top + h) h++;
       g.fillRect(cx - b, top, 2 * b + 1, h);
       j += h;
+    }
+  }
+  // Merge only connected spans of opaque circles in untransformed pixel space.
+  // Emit the old span on a gap so no empty pixel is filled between shapes.
+  function orbs(points, col, padding = 0) {
+    if (placed || !/^#[0-9a-f]{6}$/i.test(col)) {
+      for (let j = 0; j < points.length; j += 3) orb(points[j], points[j + 1], points[j + 2] + padding, col);
+      return;
+    }
+    const left = scratch('left', 256),
+      right = scratch('right', 256);
+    left.fill(Infinity);
+    let lo = 256,
+      hi = -1;
+    ink(col, 1);
+    for (let i = 0; i < points.length; i += 3) {
+      const x = round(points[i]),
+        y = points[i + 1],
+        r = points[i + 2] + padding;
+      if (r <= 0) continue;
+      const ry = max(1, round(r)),
+        w = geometry.widths(r, ry);
+      for (let j = -ry; j <= ry; j++) {
+        const d = w ? w[abs(j)] : round(r * sqrt(max(0, 1 - (j * j) / (ry * ry))));
+        const row = round(y + j) + 128,
+          a = x - d,
+          b = x + d;
+        if (row < 0 || row >= 256) {
+          g.fillRect(a, row - 128, b - a + 1, 1);
+          continue;
+        }
+        lo = min(lo, row);
+        hi = max(hi, row);
+        if (left[row] === Infinity) {
+          left[row] = a;
+          right[row] = b;
+        } else if (a <= right[row] + 1 && b >= left[row] - 1) {
+          left[row] = min(left[row], a);
+          right[row] = max(right[row], b);
+        } else {
+          g.fillRect(left[row], row - 128, right[row] - left[row] + 1, 1);
+          left[row] = a;
+          right[row] = b;
+        }
+      }
+    }
+    for (let i = lo; i <= hi; i++) {
+      if (left[i] === Infinity) continue;
+      let end = i;
+      while (end < hi && left[end + 1] === left[i] && right[end + 1] === right[i]) end++;
+      g.fillRect(left[i], i - 128, right[i] - left[i] + 1, end - i + 1);
+      i = end;
     }
   }
   function ring(x, y, r, ry, col = C, a = 1, start = 0, len = TAU, tilt = 0) {
@@ -177,8 +222,9 @@ export function createBrush(g, p, front) {
         g.fillRect(template[i], template[i + 1], template[i + 2], template[i + 3]);
       return;
     }
-    const dots = key && rings.size < 12 ? [] : null;
+    const dots = key && geometry.canStoreRing() ? [] : null;
     const N = Math.ceil(max(r, ry) * abs(len) * 1.25);
+    const unit = geometry.arc(N, start, len);
     const ct = cos(tilt),
       st = sin(tilt);
     ink(col, a);
@@ -190,8 +236,8 @@ export function createBrush(g, p, front) {
       h = 0;
     for (let j = 0; j <= N; j++) {
       let v = start + (len * j) / N,
-        u = cos(v) * r,
-        k = sin(v) * ry,
+        u = (unit ? unit[j * 2] : cos(v)) * r,
+        k = (unit ? unit[j * 2 + 1] : sin(v)) * ry,
         X = round(x + ct * u - st * k),
         Y = round(y + st * u + ct * k);
       if (X !== xx || Y !== yy) {
@@ -218,7 +264,7 @@ export function createBrush(g, p, front) {
       g.fillRect(left, top, w, h);
       dots?.push(left, top, w, h);
     }
-    if (dots) rings.set(key, new Int16Array(dots));
+    if (dots) geometry.keepRing(key, dots);
   }
   function glow(x, y, r, col = C, a = 0.5, ry = r) {
     if (a <= 0 || r <= 0 || ry <= 0) return;
@@ -287,10 +333,15 @@ export function createBrush(g, p, front) {
     }
   }
   function bolt(x, y, X, Y, seed) {
-    let arr = [x, y];
-    for (let j = 1; j < 8; j++)
-      arr.push(mix(x, X, j / 8) + rand(j + seed) * 7 - 3, mix(y, Y, j / 8) + rand(j * 2 + seed) * 9 - 4);
-    arr.push(X, Y);
+    const arr = scratch('bolt', 18);
+    arr[0] = x;
+    arr[1] = y;
+    for (let j = 1; j < 8; j++) {
+      arr[j * 2] = mix(x, X, j / 8) + rand(j + seed) * 7 - 3;
+      arr[j * 2 + 1] = mix(y, Y, j / 8) + rand(j * 2 + seed) * 9 - 4;
+    }
+    arr[16] = X;
+    arr[17] = Y;
     path(arr, C, 0.5, 2);
     path(arr, white, 0.94);
   }
@@ -309,6 +360,8 @@ export function createBrush(g, p, front) {
     path,
     poly,
     orb,
+    orbs,
+    scratch,
     ring,
     glow,
     star,
@@ -319,6 +372,7 @@ export function createBrush(g, p, front) {
     place,
     bolt,
   };
+  watchTools(tools);
   return (time) => {
     colour = alpha = undefined;
     tools.t = t = time;
