@@ -1,0 +1,138 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { samples } from '../src/engine/timing.js';
+import { createPool } from '../src/engine/pool.js';
+import { createCadence } from '../src/engine/cadence.js';
+import { createComparison } from '../src/lab/comparison.js';
+
+test('time-weighted FPS, nearest-rank P95, maximum and cost split use complete frames', () => {
+  const s = samples();
+  const costs = { hd: 0.75, pixel: 0.5, scene: 0.25 };
+  for (let i = 0; i < 18; i++) s.add(16, costs);
+  s.add(50, costs);
+  s.add(100, costs);
+  s.add(0, costs);
+  const a = s.summary();
+  assert.equal(a.frames, 20);
+  assert.equal(a.fps, 20000 / 438);
+  assert.equal(a.p95, 50);
+  assert.equal(a.worst, 100);
+  assert.equal(a.stalls, 2);
+  assert.equal(a.ms, 1.5);
+  assert.equal(a.hdMs + a.pixelMs + a.sceneMs, a.ms);
+  s.reset();
+  assert.equal(s.summary().fps, 0);
+  assert.equal(s.summary().worst, 0);
+});
+
+test('a healthy crowd can recover full speed and a poor P95 reduces it again', () => {
+  const c = createCadence();
+  for (let i = 0; i < 12; i++) c.add({ id: i }, 7, i === 0);
+  assert.equal(c.schedule(0, 14), 1);
+  for (let i = 1; i <= 3; i++) {
+    c.feedback(58, 0.93, 18);
+    assert.equal(c.schedule(i * 800, 14), i === 3 ? 0 : 1);
+  }
+  c.feedback(57, 1, 36);
+  assert.equal(c.schedule(3200, 14), 1);
+  c.feedback(51, 7, 28);
+  assert.equal(c.schedule(4000, 14), 2);
+  assert.equal(c.active[0].period, 2);
+});
+
+test('buffer accounting includes dynamic masks and cutouts and expires only unused surfaces', () => {
+  const c = { width: 10, height: 20 };
+  const pool = createPool(24, 6000);
+  const item = pool.get('old', () => ({
+    base: c,
+    upper: c,
+    sky: c,
+    layers: [{ canvas: c }, { g: { canvas: c } }],
+    parts: [{ tile: c }],
+  }));
+  assert.equal(pool.bytes(), 4800);
+  item.plain = { g: { canvas: c } };
+  assert.equal(pool.bytes(), 5600);
+  const fresh = pool.get('fresh', () => ({ base: c }));
+  pool.prune(100000);
+  assert.equal(pool.bytes(), 6400);
+  pool.get('fresh');
+  pool.prune(102400);
+  assert.equal(pool.get('fresh'), fresh);
+  assert.equal(pool.bytes(), 800);
+  pool.prune(103200);
+  pool.prune(114000);
+  assert.equal(pool.bytes(), 0);
+});
+
+function trial() {
+  const c = createComparison(() => 0);
+  const e = { hero: { d: { id: 5 }, rx: 1, ry: 1 } };
+  const m = { hd: 1, pixel: 1, visible: 2, drawn: 2, signature: 7, groups: 2, level: 0 };
+  const next = (t, zoom = 1) =>
+    c.next(t, e, { width: 500, height: 500 }, m, { hd: 1, pixel: 0.25, scene: 0.25 }, zoom);
+  c.begin();
+  return { c, next, m, e };
+}
+test('A/B balances four phases, drops warmups and compares FPS with unequal sample counts', () => {
+  const { c, next } = trial();
+  let time = 0;
+  let draw = next(time);
+  for (const on of [false, true, true, false]) {
+    assert.equal(draw, on);
+    draw = next((time += 1000));
+    for (let i = 0; i < (on ? 200 : 250); i++) draw = next((time += on ? 25 : 20));
+  }
+  const { off, on, changed } = c.state.result;
+  assert.equal(time, 24000);
+  assert.equal(c.state.running, false);
+  assert.equal(draw, true);
+  assert.equal(changed, false);
+  assert.equal(off.fps, 50);
+  assert.equal(on.fps, 40);
+  assert.equal(off.frames, 500);
+  assert.equal(on.frames, 400);
+  assert.equal(off.ms, 0);
+  assert.equal(on.ms, 1.5);
+  assert.equal(on.worst, 25);
+  assert.equal(off.stalls, 0);
+});
+test('a change in scene composition is flagged, subsequent runs do not inherit results', () => {
+  const { c, next, m } = trial();
+  for (let t = 0; t <= 24000; t += 20) {
+    if (t === 9000) {
+      m.pixel++;
+      m.drawn++;
+      m.visible++;
+    }
+    next(t);
+  }
+  assert.equal(c.state.result.changed, true);
+  assert.equal(c.state.result.max, 3);
+  c.begin();
+  assert.equal(c.state.result, null);
+  c.cancel();
+  assert.equal(next(100), true);
+  assert.ok(c.state.reason);
+});
+test('movement, zoom, missing resources, pauses and insufficient samples cannot produce a score', () => {
+  for (const reason of ['movement', 'zoom', 'missing', 'pause', 'few']) {
+    const { c, e, m, next } = trial();
+    assert.equal(next(0), false);
+    if (reason === 'movement') {
+      e.hero.ry++;
+      next(20);
+    }
+    if (reason === 'zoom') next(20, 1.1);
+    if (reason === 'missing') {
+      for (let t = 20; t <= 6000; t += 20) next(t);
+      m.visible++;
+      next(6020);
+    }
+    if (reason === 'pause') c.check(2501);
+    if (reason === 'few') for (let t = 1000; t <= 6000; t += 1000) next(t);
+    assert.equal(c.state.running, false, reason);
+    assert.equal(c.state.result, null);
+    assert.ok(c.state.reason);
+  }
+});

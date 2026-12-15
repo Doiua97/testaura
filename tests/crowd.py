@@ -16,9 +16,15 @@ def measure(browser, root, mode, count, trial, frames):
     stats = page.evaluate("""()=>{
       const ui=document.querySelector('#doiua-aura-lab').shadowRoot
       ui.querySelectorAll('.tab')[2].click()
-      return Array.from(ui.querySelectorAll('.metric b'),n=>n.textContent)
+      const drawn=ui.querySelector('[data-metric="drawn"]')?.textContent
+      if(drawn){
+        ui.querySelectorAll('.section-button')[1].click()
+        return [drawn,ui.querySelector('[data-metric="buffers"]').textContent]
+      }
+      const old=ui.querySelectorAll('.metric b')
+      return [old[2].textContent,old[5].textContent]
     }""")
-    assert int(stats[5]) >= groups and stats[2] == f"{count} / {count}", (stats, groups)
+    assert int(stats[1]) >= groups and stats[0] == f"{count} / {count}", (stats, groups)
     page.evaluate("runFrames(36)")
     result = page.evaluate("n=>runFrames(n)", frames)
     page.close()

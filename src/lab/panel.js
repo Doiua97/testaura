@@ -14,6 +14,7 @@ export function createPanel({
   resetError,
   shuffle,
   stats,
+  comparison,
   readStatus,
 }) {
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -77,13 +78,16 @@ export function createPanel({
     return p;
   }
   function setOpen(value, persist = true) {
+    if (!value) comparison.cancel();
     state.open = Boolean(value);
     panel.hidden = !state.open;
     toggle.setAttribute('aria-expanded', String(state.open));
+    if (state.open) setStatus();
     layout();
     if (persist) save();
   }
   function setHidden(value) {
+    if (value) comparison.cancel();
     state.hidden = Boolean(value);
     ui.hidden = state.hidden;
     if (state.hidden) state.open = false;
@@ -289,6 +293,10 @@ export function createPanel({
       shuffle,
       change,
       stats,
+      comparison,
+      version,
+      win,
+      setStatus,
     });
     shadow.append(style, toggle, panel);
     doc.documentElement.append(ui);

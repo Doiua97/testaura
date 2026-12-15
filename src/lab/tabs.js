@@ -1,4 +1,21 @@
-export function tabs({ panel, el, button, head, fields, foot, state, layout, shuffle, change, stats }) {
+import { diagnostics } from './diagnostics.js';
+export function tabs({
+  panel,
+  el,
+  button,
+  head,
+  fields,
+  foot,
+  state,
+  layout,
+  shuffle,
+  change,
+  stats,
+  comparison,
+  version,
+  win,
+  setStatus,
+}) {
   const wrap = el('div', 'tabs');
   const aura = el('div'),
     sim = el('div'),
@@ -61,47 +78,7 @@ export function tabs({ panel, el, button, head, fields, foot, state, layout, shu
     el('div', 'note', 'Tylko na Twoim ekranie. Po odświeżeniu gry symulacja jest wyłączona.'),
   );
   update();
-  const fieldsByKey = {};
-  for (const [key, name] of Object.entries({
-    fps: 'Klatki klienta / s',
-    ms: 'Obsługa aur / klatkę',
-    drawn: 'Rysowane / wybrane',
-    textures: 'Komplety HD w pamięci',
-    decoded: 'Grafiki HD (szacunek)',
-    buffers: 'Zestawy buforów',
-    loading: 'Wczytywane',
-    errors: 'Błędy zasobów',
-    groups: 'Różne aury',
-    level: 'Tempo innych aur',
-    skipped: 'Poza ekranem',
-    labelBytes: 'Pamięć ramek',
-  })) {
-    const row = el('div', 'metric'),
-      value = el('b', '', '—');
-    row.append(el('span', '', name), value);
-    diag.append(row);
-    fieldsByKey[key] = value;
-  }
-  diag.append(
-    el(
-      'div',
-      'note',
-      'Czas JS bez kosztu GPU. Tempo własnej aury pozostaje pełne. Rozmiar HD dotyczy tekstur po dekodowaniu.',
-    ),
-  );
-  function refresh() {
-    if (diag.hidden || panel.hidden) return;
-    const data = stats();
-    const values = {
-      ...data,
-      level: ['Pełne', 'Zrównoważone', 'Oszczędne'][data.level],
-      ms: data.ms.toFixed(2) + ' ms',
-      drawn: data.drawn + ' / ' + data.visible,
-      labelBytes: (data.labelBytes / 1048576).toFixed(2) + ' MiB',
-      decoded: (data.decoded / 1048576).toFixed(2) + ' MiB',
-    };
-    for (const [key, field] of Object.entries(fieldsByKey)) field.textContent = String(values[key]);
-  }
+  const refresh = diagnostics({ root: diag, el, button, layout, stats, comparison, version, win, setStatus });
   const pages = [aura, sim, diag];
   const buttons = ['Aury', 'Symulacja', 'Diagnostyka'].map((name, index) => {
     const b = button('tab', name, name);
@@ -113,6 +90,10 @@ export function tabs({ panel, el, button, head, fields, foot, state, layout, shu
     return b;
   });
   function activate(index) {
+    if (index !== 2 && comparison.state.running) {
+      comparison.cancel();
+      setStatus();
+    }
     pages.forEach((p, i) => {
       p.hidden = i !== index;
       buttons[i].setAttribute('aria-pressed', String(i === index));

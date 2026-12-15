@@ -1,3 +1,4 @@
+import { samples } from '../engine/timing.js';
 import { createLabels } from '../engine/labels.js';
 import { createCadence } from '../engine/cadence.js';
 
@@ -71,12 +72,12 @@ export function createMapAdapter({
   resolve,
   settings,
   onError,
+  comparison,
   getCanvas = () => null,
   maxOthers = () => Infinity,
 }) {
   let mapKey = null,
-    elapsed = 0,
-    frames = 0,
+    previous = null,
     since = null;
   const slots = [],
     wanted = [],
@@ -85,8 +86,21 @@ export function createMapAdapter({
     anchor = {};
   const cadence = createCadence(),
     labels = createLabels();
+  const sample = samples(),
+    cost = { scene: 0, hd: 0, pixel: 0 };
   let cacheNames = false;
-  const metrics = { labelBytes: 0, fps: 0, ms: 0, visible: 0, drawn: 0, groups: 0, level: 0, skipped: 0 };
+  const metrics = {
+    ...sample.summary(),
+    hd: 0,
+    pixel: 0,
+    signature: 0,
+    labelBytes: 0,
+    visible: 0,
+    drawn: 0,
+    groups: 0,
+    level: 0,
+    skipped: 0,
+  };
   function slot() {
     const f = { hero: null };
     const layer = (kind) => ({
@@ -110,7 +124,9 @@ export function createMapAdapter({
           onError(error, f.p);
         } finally {
           g.restore();
-          elapsed += now() - before;
+          const dt = now() - before;
+          if (f.p.kind === 'hd') cost.hd += dt;
+          else cost.pixel += dt;
         }
       },
     });
@@ -118,20 +134,31 @@ export function createMapAdapter({
   }
   function clear() {
     for (let i = 0; i < metrics.drawn; i++) slots[i].f.hero = null;
-    metrics.visible = metrics.drawn = metrics.groups = metrics.skipped = 0;
+    metrics.hd =
+      metrics.pixel =
+      metrics.signature =
+      metrics.visible =
+      metrics.drawn =
+      metrics.groups =
+      metrics.skipped =
+        0;
     seen.clear();
     wanted.length = 0;
     cadence.begin();
   }
   function resetClock() {
-    frames = elapsed = metrics.fps = metrics.ms = metrics.level = 0;
-    since = null;
+    sample.reset();
+    since = previous = null;
+    Object.assign(metrics, sample.summary());
+    metrics.level = 0;
+    cost.scene = cost.hd = cost.pixel = 0;
     cadence.reset();
     labels.clear();
     metrics.labelBytes = 0;
     cacheNames = false;
   }
   function reset(keep) {
+    comparison?.cancel('Zmieniono mapę lub postać. Powtórz test.');
     clear();
     resetClock();
     slots.length = 0;
@@ -140,36 +167,51 @@ export function createMapAdapter({
     mapKey = null;
   }
   function pause() {
+    comparison?.cancel('Ukryto kartę. Powtórz test.');
     clear();
     resetClock();
     runtime.request([]);
   }
 
   function draw(e, tm) {
-    clear();
     const current = resolve(e.hero, true);
     const key = e.map?.d?.id ?? e.map;
     if (mapKey !== null && key !== mapKey) reset(current);
     mapKey = key;
-    if (current) wanted.push(current);
     if (!e.map?.getDrawable?.() || e.battle?.getShow?.()) {
+      comparison?.cancel('Mapa jest niedostępna lub trwa walka.');
+      clear();
+      if (current) wanted.push(current);
       runtime.request(wanted);
-      if (since !== null) resetClock();
+      if (since !== null || metrics.fps) resetClock();
       return;
     }
-    if (since === null || tm < since || tm - since > 2500) {
-      resetClock();
-      since = tm;
+    const canvas = getCanvas();
+    const zoom = e.zoomManager?.getActualZoom?.() || 1;
+    let enabled = true;
+    if (comparison?.state.running) {
+      enabled = comparison.next(tm, e, canvas, metrics, cost, zoom);
+      // A test never feeds its hidden stages into normal adaptation or evicts warm assets.
+      previous = since = null;
+      sample.reset();
+    } else {
+      if (previous !== null && (tm < previous || tm - previous > 2500)) resetClock();
+      if (previous !== null) sample.add(tm - previous, cost);
+      previous = tm;
+      since ??= tm;
+      if (tm - since >= 800) {
+        labels.prune();
+        runtime.prune?.(tm);
+        Object.assign(metrics, sample.summary());
+        cadence.feedback(metrics.fps, metrics.ms, metrics.p95);
+        sample.reset();
+        since = tm;
+      }
     }
-    if (tm - since >= 800) {
-      labels.prune();
-      metrics.fps = Math.round((frames * 1000) / (tm - since));
-      metrics.ms = elapsed / Math.max(1, frames);
-      cadence.feedback(metrics.fps, metrics.ms);
-      since = tm;
-      frames = elapsed = 0;
-    }
-    frames++;
+    cost.scene = cost.hd = cost.pixel = 0;
+    clear();
+    if (!enabled) return;
+    if (current) wanted.push(current);
     const limit = maxOthers();
     if (!current && !limit) {
       runtime.request(wanted);
@@ -180,8 +222,6 @@ export function createMapAdapter({
     const list = e.renderer.getList(),
       length = list.length;
     const hasHero = e.hero && list.includes(e.hero) && position(e.hero, anchor);
-    const canvas = getCanvas();
-    const zoom = e.zoomManager?.getActualZoom?.() || 1;
     const width = canvas?.width / zoom || Infinity,
       height = canvas?.height / zoom || Infinity;
     const withNames = settings.nick && settings.mapNick;
@@ -216,6 +256,8 @@ export function createMapAdapter({
       f.opacity = !self && selfDrawn && distance < 1.25 ? 0.48 + (0.52 * distance) / 1.25 : 1;
       f.nick = withNames ? String(h.getNick?.() || h.d?.nick || '') : '';
       metrics.drawn++;
+      if (p.kind === 'hd') metrics.hd++;
+      else metrics.pixel++;
       return true;
     };
     let selfDrawn = false;
@@ -240,7 +282,11 @@ export function createMapAdapter({
     }
     metrics.groups = cadence.active.length;
     metrics.level = cadence.schedule(tm, metrics.visible);
-    for (const group of cadence.active) if (group.p !== current) wanted.push(group.p);
+    for (const group of cadence.active) {
+      if (group.p !== current) wanted.push(group.p);
+      // Order-independent fingerprint of the active preset mix, local to this scene.
+      metrics.signature = (metrics.signature + Math.imul(group.phase + 1, group.phase + 1)) | 0;
+    }
     runtime.request(wanted);
     cacheNames = withNames && metrics.drawn >= (cacheNames ? 12 : 16);
     if (!cacheNames && labels.size()) labels.clear();
@@ -271,7 +317,7 @@ export function createMapAdapter({
       try {
         draw(e, start);
       } finally {
-        elapsed += now() - start;
+        cost.scene = now() - start;
       }
     },
     clear,

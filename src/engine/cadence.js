@@ -11,23 +11,31 @@ export function createCadence() {
   let serial = 0,
     pressure = 0,
     recovery = 0,
-    dense = false;
+    dense = false,
+    headroom = 0;
   function reset() {
     groups.clear();
     active.length = 0;
     pressure = recovery = serial = 0;
     dense = false;
+    headroom = 0;
   }
-  function feedback(fps, ms) {
-    if (fps < 48 || ms > 6) {
+  function feedback(fps, ms, p95 = 0) {
+    if (fps < 48 || ms > 6 || p95 > 32) {
+      headroom = 0;
       pressure = Math.min(2, pressure + 1);
       recovery = 0;
-    } else if (fps >= 55 && ms < 4) {
+    } else if (fps >= 55 && ms < 4 && p95 <= 23) {
+      // A timer with no measurable rendering cost cannot establish spare capacity.
+      if (dense && !pressure && ms > 0) headroom = Math.min(3, headroom + 1);
       if (++recovery >= 3) {
         pressure = Math.max(0, pressure - 1);
         recovery = 0;
       }
-    } else recovery = 0;
+    } else {
+      recovery = 0;
+      if (headroom < 3 || ms > 5 || fps < 52 || p95 > 26) headroom = 0;
+    }
   }
   function begin() {
     for (const group of active) {
@@ -66,7 +74,8 @@ export function createCadence() {
   function schedule(ms, count) {
     if (!dense && (active.length >= 12 || count >= 40)) dense = true;
     if (dense && active.length <= 8 && count <= 28) dense = false;
-    const level = Math.max(pressure, dense ? 1 : 0);
+    if (!dense) headroom = 0;
+    const level = Math.max(pressure, dense && headroom < 3 ? 1 : 0);
     const frame = Math.floor(ms * 0.06);
     for (const group of active) {
       const d = group.closest;

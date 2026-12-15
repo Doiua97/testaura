@@ -1,9 +1,9 @@
 import { brush } from '../effects/pixel.js';
 import { effects } from '../auras/pixel.js';
 import { TAU, round, fl, max, min, pulse, white } from '../effects/math.js';
-import { createPool } from './pool.js';
+import { createPool, surfaceBytes } from './pool.js';
 export function createRenderer() {
-  const pool = createPool(24);
+  const pool = createPool(24, 4 * 1024 * 1024);
   const X = 116,
     Y = 120;
   function buffer(w, h) {
@@ -12,7 +12,9 @@ export function createRenderer() {
     canvas.height = h;
     return canvas.getContext('2d');
   }
-  let outlines = new WeakMap();
+  // Keys are opaque tokens. No strong references to actors survive a draw.
+  let tokens = new WeakMap();
+  const outlines = new Map();
   function setup(p) {
     const layer = () => ({ g: buffer(X * 2, Y + 68), tick: -1 });
     return { p, layers: [layer(), layer()] };
@@ -48,7 +50,9 @@ export function createRenderer() {
   function spriteOutline(hero, p) {
     if (!hero?.drawIcon) return null;
     let sprite = null;
-    let outline = outlines.get(hero);
+    let token = tokens.get(hero);
+    let outline = outlines.get(token);
+    if (outline) outline.used = true;
     const probe = {
       globalAlpha: 1,
       save() {},
@@ -81,7 +85,8 @@ export function createRenderer() {
       )
         return outline;
       const g = outline?.w === w && outline.h === h ? outline.g : buffer(w + 4, h + 4);
-      outlines.delete(hero);
+      if (!token) tokens.set(hero, (token = {}));
+      outlines.delete(token);
       g.clearRect(0, 0, w + 4, h + 4);
       g.save();
       try {
@@ -103,7 +108,8 @@ export function createRenderer() {
         g,
         p,
       };
-      outlines.set(hero, outline);
+      outline.used = true;
+      outlines.set(token, outline);
       return outline;
     } catch {
       return null;
@@ -194,8 +200,21 @@ export function createRenderer() {
     drawName,
     reset() {
       pool.clear();
-      outlines = new WeakMap();
+      tokens = new WeakMap();
+      outlines.clear();
     },
     layers: pool.size,
+    prune(t) {
+      pool.prune(t);
+      for (const [key, outline] of outlines) {
+        if (!outline.used) outlines.delete(key);
+        else outline.used = false;
+      }
+    },
+    bytes() {
+      let total = pool.bytes();
+      for (const outline of outlines.values()) total += surfaceBytes(outline.g.canvas);
+      return total;
+    },
   };
 }

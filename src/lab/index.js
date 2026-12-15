@@ -4,6 +4,7 @@ import { createMapAdapter } from '../integration/map.js';
 import { clientNames } from '../names/client.js';
 import { createPanel } from './panel.js';
 import { githubTextures } from './github.js';
+import { createComparison } from './comparison.js';
 import { simulation } from './simulation.js';
 
 export const version = __VERSION__;
@@ -59,7 +60,9 @@ export function start(host) {
     loadPair: host.loadPair ?? githubTextures(host.read),
     notify: () => panel?.setStatus(),
   });
+  const comparison = createComparison(() => win.performance.now());
   const scene = createMapAdapter({
+    comparison,
     runtime,
     now: () => win.performance.now(),
     resolve: lab.resolve,
@@ -69,6 +72,7 @@ export function start(host) {
     onError: fail,
   });
   function fail(error, p) {
+    comparison.cancel('Błąd renderowania. Sprawdź zasoby.');
     if (!fault) console.error('[Aura Lab]', p?.id, error);
     fault = true;
     panel.setStatus();
@@ -76,13 +80,15 @@ export function start(host) {
   function readStatus() {
     const p = catalog.get(state.id);
     if (fault) return { error: true, text: 'Błąd renderowania efektu.' };
+    if (comparison.state.running) return { text: 'Trwa porównanie wydajności.' };
     if (!engine) return { text: 'Oczekiwanie na klienta NI…' };
-    if (runtime.stats().errors) return { error: true, text: 'Nie udało się wczytać części efektów.' };
+    if (runtime.hasErrors()) return { error: true, text: 'Nie udało się wczytać części efektów.' };
     if (!p) return { text: state.others ? 'Symulacja aktywna.' : 'Aura wyłączona.' };
     if (!runtime.ready(p)) return { text: 'Wczytywanie aury…' };
     return { text: state.others ? 'Podgląd i symulacja aktywne.' : 'Podgląd aktywny.' };
   }
   function change() {
+    comparison.cancel('Zmieniono ustawienia. Uruchom test ponownie.');
     scene.clear();
     if (!doc.hidden && engine) runtime.request([catalog.get(state.id)]);
     panel?.setStatus();
@@ -102,7 +108,14 @@ export function start(host) {
       scene.retry();
     },
     shuffle: lab.shuffle,
-    stats: () => ({ ...scene.metrics, ...runtime.stats() }),
+    comparison,
+    stats: () => ({
+      ...scene.metrics,
+      ...runtime.stats(),
+      fault,
+      scale: state.scale,
+      mapLabels: state.nick && state.mapNick,
+    }),
     readStatus,
   });
   function onDraw() {
@@ -111,7 +124,9 @@ export function start(host) {
       return;
     }
     try {
+      const testing = comparison.state.running;
       scene.draw(engine);
+      if (testing && comparison.state.result) comparison.confirm(scene.metrics);
     } catch (error) {
       scene.clear();
       fail(error);
@@ -169,6 +184,7 @@ export function start(host) {
   }
   function poll() {
     if (stopped || doc.hidden) return;
+    comparison.check();
     gameCanvas = doc.querySelector('#GAME_CANVAS');
     if (!gameCanvas || !doc.body) {
       if (engine) detach();

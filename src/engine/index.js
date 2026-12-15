@@ -104,6 +104,9 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     renderers.clear();
     modules.clear();
   }
+  function prune(t) {
+    for (const renderer of renderers.values()) renderer.prune?.(t);
+  }
   function stats() {
     const decoded = [...images.values()].reduce(
       (sum, { art, name }) => sum + 4 * (art.width * art.height + name.width * name.height),
@@ -111,6 +114,8 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     );
     return {
       textures: images.size,
+      hdBytes: renderers.get('hd')?.bytes?.() ?? 0,
+      pixelBytes: renderers.get('pixel')?.bytes?.() ?? 0,
       decoded,
       loading: pending.size,
       errors: failed.size,
@@ -124,6 +129,8 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     reset,
     dispose,
     stats,
+    hasErrors: () => failed.size > 0,
+    prune,
     failed: (id) => failed.has(id),
     retry() {
       failed.clear();
