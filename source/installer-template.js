@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Aura Lab — Margonem NI
 // @namespace    https://github.com/Doiua97/testaura
-// @version      0.4.1
-// @description  Lokalny podgląd 17 animowanych aur HD i stylizowanych nicków.
+// @version      0.5.0
+// @description  17 aur HD i 20 aur pikselowych. Lokalny podgląd z animowanym nickiem.
 // @author       Doiua
 // @match        https://*.margonem.pl/*
 // @match        https://*.margonem.com/*
@@ -26,15 +26,17 @@
 // ==/UserScript==
 
 /*__UPGRADE__*/
+/*__PIXEL__*/
 
 (() => {
     'use strict';
-    const win=unsafeWindow,doc=win.document,original=globalThis.DoiuaAuraHD,upgrade=globalThis.DoiuaAuraUpgrade;
+    const win=unsafeWindow,doc=win.document,original=globalThis.DoiuaAuraHD,upgrade=globalThis.DoiuaAuraUpgrade,pixel=globalThis.DoiuaAuraPixel;
     if(win.__doiuaAuraLab)return;
-    if(!original||!upgrade){console.error('[Aura Lab] Brak modułu graficznego.');return;}
+    if(!original||!upgrade||!pixel){console.error('[Aura Lab] Brak modułu graficznego.');return;}
     const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-    const presets=[...original.presets,...upgrade.presets],catalog=new Map(presets.map(p=>[p.id,p]));
-    const renderer=p=>p.upgrade?upgrade:original;
+    const groups=[['Aury HD',[...original.presets,...upgrade.presets]],['Aury pikselowe',pixel.presets]];
+    const presets=groups.flatMap(([,items])=>items),catalog=new Map(presets.map(p=>[p.id,p]));
+    const renderer=p=>p.pixel?pixel:p.upgrade?upgrade:original;
     const ready=p=>p&&renderer(p).ready(p);
     const saved=GM_getValue('aura-lab',{})||{};
     const state={
@@ -73,7 +75,7 @@
         if(e.rajCharacterHide?.checkHideObject?.(h)||e.rajMassObjectHide?.checkMassObjectsHide?.(h)||e.rajCharacterImageChangerManager?.checkHideObject?.(h))return null;
         const x=h.getCharacterLeft()+h.fw/2,y=h.getCharacterTop()+h.fh-2,order=h.getOrder(),rx=h.rx,ry=h.ry;
         if(![x,y,order,rx,ry,h.fh].every(Number.isFinite)||h.fh<=0)return null;
-        return {x:Math.round(x),y:Math.round(y),order,rx,ry,p,t:win.performance.now()/1000,scale:clamp(h.fh/48,.8,1.5)*state.scale/100,height:h.fh,nick:heroNick()};
+        return {hero:h,x:Math.round(x),y:Math.round(y),order,rx,ry,p,t:win.performance.now()/1000,scale:clamp(h.fh/48,.8,1.5)*state.scale/100,height:h.fh,nick:heroNick()};
     }
     const layer=front=>({rx:0,ry:0,order:0,getOrder(){return this.order;},draw(ctx){
         if(!frame||fault||stopped)return;
@@ -245,10 +247,14 @@
             'button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #d6bd8b;outline-offset:1px}'
         ].join('');
         panel=el('section','panel');const head=el('div','head');head.title='Przeciągnij, aby przesunąć panel';
-        const title=el('strong','','Aura Lab · 0.4.1'),close=button('close','×','Zamknij panel');close.setAttribute('aria-label','Zamknij panel');head.append(title,close);
+        const title=el('strong','','Aura Lab · 0.5.0'),close=button('close','×','Zamknij panel');close.setAttribute('aria-label','Zamknij panel');head.append(title,close);
         const label=el('label','','Aura');label.htmlFor='aura-select';select=el('select');select.id='aura-select';
         const off=el('option','','Brak aury');off.value='none';select.append(off);
-        const group=el('optgroup');group.label='Aury HD';for(const p of presets){const opt=el('option','',p.name);opt.value=p.id;group.append(opt);}select.append(group);
+        for(const [name,items] of groups){
+            const group=el('optgroup');group.label=name;
+            for(const p of items){const opt=el('option','',p.name);opt.value=p.id;group.append(opt);}
+            select.append(group);
+        }
         const sizeRow=el('div','size');sizeText=el('label');sizeText.htmlFor='aura-size';const scaleReset=button('reset','100%','Przywróć wielkość 100%');sizeRow.append(sizeText,scaleReset);
         scaleInput=el('input');scaleInput.type='range';scaleInput.id='aura-size';scaleInput.min='65';scaleInput.max='145';scaleInput.step='5';
         const check=(text,sub=false)=>{const label=el('label','check'+(sub?' sub':''));const input=el('input');input.type='checkbox';label.append(input,doc.createTextNode(text));return {label,input};};

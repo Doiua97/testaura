@@ -4,6 +4,7 @@ import json
 from PIL import Image, ImageDraw
 p=Path(__file__).parent
 old_ids=['whisper','elements','wraith','guardian','dunes','nocturne']; new_ids=['abyss','astral','blood','dragon','ice','time','phoenix','storm','reaper','grove','rider']
+pixel_ids=[f'p{i:02}' for i in range(1,21)]
 # Original six renderers remain pinned @require in the delivered installer. The harness
 # verifies their selection and dispatch using a stub, not their remote image bytes.
 bootstrap='''
@@ -41,18 +42,27 @@ with sync_playwright() as pw:
  page=browser.new_page(viewport={'width':1000,'height':650});errors=[];page.on('pageerror',lambda e: errors.append(str(e)));page.on('console',lambda e:errors.append(e.text) if e.type=='error' else None)
  page.set_content('<html><head></head><body style="background:#84918b"><canvas id="GAME_CANVAS" width="500" height="500"></canvas><div class="interface-layer"><div class="heroname">Doiua (353p)</div><div class="hero-name-light-mode"><span class="hero-name-nick">Doiua</span><span class="hero-name-suffix"> (353p)</span></div></div><div id="chat-main" style="color:rgb(180,170,160)"></div><div id="chat-general" style="color:rgb(180,170,160)"></div></body></html>');page.add_script_tag(content=bootstrap);page.add_script_tag(path=str(p.parent/'aura.user.js'))
  page.wait_for_function("document.querySelector('#doiua-aura-lab')?.shadowRoot.querySelector('.status').textContent==='Podgląd aktywny.'")
- select=page.locator('#doiua-aura-lab').locator('select'); assert select.locator('option').count()==18
- assert select.input_value()=='abyss'; assert '0.4.1' in page.locator('#doiua-aura-lab').locator('strong').inner_text()
+ select=page.locator('#doiua-aura-lab').locator('select'); assert select.locator('option').count()==38
+ groups=select.locator('optgroup').evaluate_all("groups=>groups.map(g=>[g.label,Array.from(g.children,o=>o.value)])")
+ assert groups==[['Aury HD',old_ids+new_ids],['Aury pikselowe',pixel_ids]],groups
+ assert select.input_value()=='abyss'; assert '0.5.0' in page.locator('#doiua-aura-lab').locator('strong').inner_text()
  scale=page.locator('#doiua-aura-lab').locator('input[type=range]'); stats=[]; shots=[]
- for id in new_ids+old_ids:
+ for id in new_ids+pixel_ids+old_ids:
   select.select_option(id);page.wait_for_function("document.querySelector('#doiua-aura-lab')?.shadowRoot.querySelector('.status').textContent==='Podgląd aktywny.'")
   for s in [65,100,145]:
    scale.evaluate('(e,s)=>{e.value=s;e.dispatchEvent(new Event("input"));e.dispatchEvent(new Event("change"))}',s)
    for z in [.8,1,1.3]:
-    info=page.evaluate('(z)=>render(z)',z);assert info['layers']==3,(id,s,z,info,errors);assert info['count']>(900 if id in new_ids else 500),(id,s,z,info);stats.append(info)
-   if s==100 and id in new_ids:
+    info=page.evaluate('(z)=>render(z)',z);assert info['layers']==3,(id,s,z,info,errors);assert info['count']>(900 if id in new_ids+pixel_ids else 500),(id,s,z,info);stats.append(info)
+   if s==100 and id in new_ids+pixel_ids:
     page.evaluate('render(1)');shots.append((id,page.locator('#GAME_CANVAS').screenshot()))
   assert page.evaluate('saved.id')==id
+ select.select_option('p20')
+ assert page.evaluate('saved.id')=='p20'
+ assert page.evaluate('render(1).layers')==3
+ page.evaluate('setBattle(true)');assert page.evaluate('render(1).layers')==0;page.evaluate('setBattle(false)')
+ page.evaluate('setHidden(true)');assert page.evaluate('render(1).layers')==0;page.evaluate('setHidden(false)')
+ assert page.evaluate('render(1,false).layers')==0
+ assert page.evaluate('render(1).layers')==3
  # All six original preset ids dispatched through the pinned-module interface.
  assert set(page.evaluate('called.map(x=>x[0])'))==set(old_ids)
  select.select_option('rider');page.wait_for_function("document.querySelector('#doiua-aura-lab').shadowRoot.querySelector('.status').textContent==='Podgląd aktywny.'")
@@ -82,6 +92,10 @@ with sync_playwright() as pw:
  assert page.locator('.message-section').evaluate_all("es=>es.every(e=>e.textContent==='Doiua: test wiadomości'&&getComputedStyle(e).color==='rgb(180, 170, 160)')")
  assert page.locator('.channel-section,.ts-section,.guest-section,.receiver-section').evaluate_all("es=>es.every(e=>getComputedStyle(e).color==='rgb(180, 170, 160)')")
  page.evaluate('rebuildChat()');verify_chat('rgb(55, 225, 217)')
+ select.select_option('p01');verify_chat('rgb(255, 114, 48)')
+ assert page.locator('html').get_attribute('data-doiua-aura-nick')=='p01'
+ select.select_option('p20');verify_chat('rgb(255, 116, 140)')
+ assert page.locator('.heroname .doiua-aura-nick').inner_text()=='Doiua (354p)'
  select.select_option('phoenix');verify_chat('rgb(255, 107, 34)')
  checks.nth(0).uncheck();verify_chat('rgb(180, 170, 160)')
  assert page.locator('.heroname .doiua-aura-nick').evaluate("e=>getComputedStyle(e).backgroundImage")=='none'
@@ -101,12 +115,17 @@ with sync_playwright() as pw:
  page.evaluate("dispatchEvent(new Event('pagehide'))")
  assert page.evaluate('Engine.chatController.addMessage===nativeChatAdd&&Engine.chatController.getChatMessageWrapper().appendMessageToMessageWrapper===nativeChatAppend')
  assert page.locator('[data-doiua-aura-author]').count()==0
+ page.evaluate("saved.id='p20';saved.nick=true;saved.mapNick=true")
+ page.add_script_tag(path=str(p.parent/'aura.user.js'))
+ assert select.input_value()=='p20'
+ assert page.evaluate('render(1).layers')==3
+ page.evaluate("dispatchEvent(new Event('pagehide'))")
  assert not errors,errors
  # Save actual renderer samples for inspection, not as the deliverable.
  import io
- sheet=Image.new('RGB',(800,600),'#b2b6ba');d=ImageDraw.Draw(sheet)
+ sheet=Image.new('RGB',(800,200*((len(shots)+3)//4)),'#b2b6ba');d=ImageDraw.Draw(sheet)
  for i,(id,b) in enumerate(shots):
   im=Image.open(io.BytesIO(b)).convert('RGB').crop((80,45,240,240));sheet.paste(im,(i%4*200+20,i//4*200));d.text((i%4*200+10,i//4*200+180),id,fill='black')
  sheet.save(p/'renderer-test.jpg',quality=92)
- print('PASS',len(new_ids),'real new HD renderers;',len(old_ids),'original renderer dispatch stubs;',len(stats),'scale/zoom combinations; battle, hidden, camera, full HUD text, verified chat author, channel clones/rebuild, nickname toggle, account change, cleanup, panel drag/hide, selection and GM persistence; zero browser errors')
+ print('PASS',len(new_ids),'embedded HD renderers;',len(pixel_ids),'pixel renderers;',len(old_ids),'original renderer dispatch stubs;',len(stats),'scale/zoom combinations; battle, hidden, camera, full HUD text, verified chat author, channel clones/rebuild, nickname toggle, account change, cleanup, panel drag/hide, selection and GM persistence; zero browser errors')
  browser.close()

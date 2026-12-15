@@ -1,42 +1,50 @@
-# Aura Lab 0.4.1 — Margonem NI
+# Aura Lab 0.5.0 — Margonem NI
 
-17 aur HD. Dziesięć klasycznych efektów otrzymało tekstury HD, a Widmowy Jeździec jest nową, siedemnastą aurą. Sześć wcześniej zaakceptowanych aur HD nadal korzysta z niezmienionego modułu i zasobów przypiętych do commita 5cb509f112cf0389cda23f4da8aaa9a46870a00e w Doiua97/testaura.
+Dodatek zawiera 37 animowanych aur. Efekt widzisz lokalnie na swojej postaci.
 
-## Instalacja
+## Instalacja i wybór
 
-1. [Zainstaluj lub zaktualizuj Aura Lab 0.4.1 w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js).
-2. Zaktualizuj istniejący wpis Aura Lab, nie uruchamiaj dwóch kopii jednocześnie. Nazwa, namespace i klucz ustawień są zachowane. Instalator pobiera kolejne aktualizacje z gałęzi `main`.
-3. Odśwież grę, otwórz panel „✦ Aury”. Wszystkie 17 efektów znajduje się w grupie Aury HD. Zacznij od wielkości 100%.
+1. [Zaktualizuj Aura Lab w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). Wybierz aktualizację istniejącego wpisu.
+2. Odśwież grę i otwórz **✦ Aury**. W polu **Aura** są dwie grupy. **Aury HD** zawierają 17 dotychczasowych efektów. Pod nimi znajdziesz **Aury pikselowe** z 20 nowymi animacjami.
+3. Wybierz efekt lub **Brak aury**. Na początek ustaw wielkość 100%. Dodatek zapamięta wybór, wielkość, położenie panelu i ustawienia nicku pod dotychczasowym kluczem `aura-lab`.
 
-Plik instalatora zawiera 22 nowe tekstury WebP (11 aur i 11 ramek), zakodowane lokalnie. Dotychczasowe 6 aur pobiera oryginalne, niezmienione zasoby przez przypięte @require/@resource. Nowe efekty nie wymagają zewnętrznych plików ani backendu.
+## Aury pikselowe
 
-## Zmiany w 0.4.1
+Kolejność w panelu jest taka sama jak w galerii koncepcji.
+
+| Nr | Aura | Nr | Aura |
+|---:|---|---:|---|
+| 01 | Dziewięć ogonów | 11 | Strażnicy lampionów |
+| 02 | Taniec karpi | 12 | Różany urok |
+| 03 | Jeleń Gromu | 13 | Osiem pieczęci |
+| 04 | Papierowe żurawie | 14 | Chór kryształów |
+| 05 | Horyzont zdarzeń | 15 | Szept głębin |
+| 06 | Kartograf nieba | 16 | Rubinowa talia |
+| 07 | Lustrzany rozłam | 17 | Widmowa flota |
+| 08 | Deszcz komet | 18 | Kuźnia olbrzymów |
+| 09 | Ćma księżycowa | 19 | Skarabeusz słońca |
+| 10 | Grzybowy dwór | 20 | Brama snów |
+
+Każda aura ma własną animację, kolor nicku i pikselową ramkę. Warstwy za postacią i przed nią powstają w Canvas 2D. Skrypt odświeża je do 30 razy na sekundę. Do działania tej grupy nie potrzeba żadnych dodatkowych grafik. Jeśli klient nie udostępnia bieżącej klatki postaci, animacja działa bez kolorowego obrysu.
+
+## Nick w grze
 
 - Animowany gradient obejmuje pełny nick i poziom/profesję w górnym HUD-zie, także w trybie uproszczonego interfejsu. Dymek i ramka na mapie zachowują dotychczasowe działanie.
 - Na czacie autor własnej zwykłej wiadomości otrzymuje kolor aktywnej aury. Rozpoznanie korzysta z natywnych danych autora (ID konta lub, gdy brak tego pola, zgodnego ID aktualnej postaci). Nie kolorujemy na podstawie samego nicku. Treść, odbiorca, kanał, czas i specjalne/systemowe wiadomości pozostają bez zmian. Wiadomości utworzone przed podłączeniem dodatku bez wiarygodnych danych autora zachowują natywny wygląd.
 - Przełączenie aury zmienia kolor oznaczonych wiadomości, a wyłączenie animowanego nicku lub aury przywraca natywne kolory. Żadne dane czatu nie są przesyłane poza klienta gry.
-- Wszystkie 17 aur, tekstury, renderery, ustawienia panelu i instalator (poza wersją i opisaną obsługą stylizacji) pozostają zgodne z 0.4.0.
 
-## Katalog
+## Aury HD
 
-Zachowane bez zmian: Szept Otchłani, Korona Żywiołów, Widmowy Rycerz, Złoty Strażnik, Kryształowa Pustynia, Nocny Władca.
+Wszystkie 17 aur zachowuje grafikę, animacje i ramki z wersji 0.4.1.
 
-Przebudowane klasyczne: Relikwiarz Otchłani, Astralna Korona, Krwawy Księżyc, Smocza Pieczęć, Lodowy Władca, Zegar Wieczności, Feniks Odrodzenia, Serce Burzy, Żniwiarz Cieni, Pradawny Gaj.
+Szept Otchłani • Korona Żywiołów • Widmowy Rycerz • Złoty Strażnik • Kryształowa Pustynia • Nocny Władca • Relikwiarz Otchłani • Astralna Korona • Krwawy Księżyc • Smocza Pieczęć • Lodowy Władca • Zegar Wieczności • Feniks Odrodzenia • Serce Burzy • Żniwiarz Cieni • Pradawny Gaj • Widmowy Jeździec
 
-Nowa aura: Widmowy Jeździec.
+## Źródła i weryfikacja
 
-Nowe grafiki zostały przygotowane z przezroczystego atlasu i ilustracji koncepcyjnych, z usunięciem wrysowanych postaci, wygładzeniem masek i dostosowaniem zakotwiczenia. Główna ilustracja jest rastrowa, animacja korzysta z osobnych warstw, smug, drobin i rozbłysków. Część efektów ma tekstury wydzielone z makiet, więc ich ostateczna jakość na różnych tłach gry pozostaje do odbioru.
+- `source/installer-template.js` obsługuje panel, ustawienia, integrację z klientem i stylizację nicku.
+- `source/pixel.js` zawiera 20 efektów pikselowych.
+- `source/upgrade.js` i 22 pliki WebP w `source/art/` obsługują 11 aur HD. Pozostałe 6 nadal korzysta z modułu `aura.hd.js` i zasobów przypiętych do commita `5cb509f112cf0389cda23f4da8aaa9a46870a00e`.
+- Uruchom `python source/build.py` w katalogu repozytorium, aby odtworzyć `aura.user.js`. Składnię sprawdzisz przez `node --check aura.user.js`.
+- `python source/test.py` sprawdza panel i renderowanie w symulowanym NI. Wymaga Playwright, Pillow i Chromium. Test zastępuje interfejs sześciu zewnętrznych aur HD atrapą.
 
-## Weryfikacja
-
-- `node --check aura.user.js`: PASS.
-- Rzeczywisty Chromium z symulowanym NI: 11 nowych rendererów i ramek, 99 kombinacji skali/zoomu; wybór i przekazywanie wywołań 6 zachowanych aur do interfejsu dotychczasowego modułu (stub w teście lokalnym; 54 kombinacje).
-- Obsługa panelu, przeciąganie, ukrywanie, zamknięcie, zapamiętywanie ustawień, przełączanie nicku, warstwy renderowania, ruch kamery, wyłączenie efektu w czasie walki i po ukryciu postaci: PASS w modelu.
-- Dodatkowe testy 0.4.1: pełny tekst HUD-u, aktualizacja poziomu, oba warianty HUD-u, identyfikacja autora, klony i przebudowa czatu, zmiana konta, zmiana aury, wyłączenie stylizacji i sprzątanie hooków: PASS w modelu.
-- Brak błędów przeglądarki w testach. Nie testowano zalogowanej gry, rzeczywistej instalacji Tampermonkey ani pobrania dotychczasowych zasobów GitHub w tym środowisku.
-
-Wydanie 0.4.1 pozostaje niezależnym laboratorium aur, bez integracji z Doiua Addons i Cloudflare. Poprzednie wydanie 0.3.0 pozostaje dostępne z [gałęzi test-aury-hd](https://raw.githubusercontent.com/Doiua97/testaura/test-aury-hd/aura.user.js) (powrót może wymagać potwierdzenia starszej wersji).
-
-## Źródła wydania
-
-W `source/` znajdują się moduł renderujący, szablon instalatora i generator. Katalog `source/art/` zawiera 22 tekstury WebP. `python source/build.py` w katalogu repozytorium generuje instalator w jego głównym katalogu; do samego uruchomienia gry wystarcza gotowy `aura.user.js`.
+Aura Lab pozostaje niezależne od Doiua Addons i Cloudflare. [Starsza wersja 0.3.0](https://raw.githubusercontent.com/Doiua97/testaura/test-aury-hd/aura.user.js) jest dostępna na gałęzi `test-aury-hd`.
