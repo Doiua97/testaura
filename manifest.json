@@ -1,7 +1,7 @@
 {
   "contract": 1,
-  "version": "0.13.0",
-  "revision": "9574d12d13c24cd133760efa2fb3a07a5bab663c",
+  "version": "0.14.0",
+  "revision": "a7be54871828a2362bab3967dc5ab5d3750e33d1",
   "files": {
     "assets/whisper/aura.webp": "3246ce8b7daf2075a1d4c5e2a126cb1eff173616cc1e427ddf1c07a2ba2b2e9f",
     "assets/whisper/name.webp": "b1fbd1674f2891edbecf4dd84666161a77c3a7cb9e1e84f06e4f77b0a933b1d0",
@@ -37,8 +37,8 @@
     "assets/grove/name.webp": "2d076ba8a56075ca402b74613f89ad14cfd2ad96f8539d2b9880f9b9bac2e455",
     "assets/rider/aura.webp": "fb83397ab365f4311cd12d92ce6bf75cdde888aa20ab9c546de67e1ecc487d03",
     "assets/rider/name.webp": "613907b445c626807a3dab02888e94a07ad963bf9bb588f650f5278084875fa6",
-    "dist/lab.js": "8333305c41624ea9fedfeda36716943ecf0f7b2b47087818d776e8de1f4c24cd",
-    "dist/pixel.js": "a1f39bad0a607d48632e7aa73e078b0ea9c735292fe531e417ff4c5ba203610c",
-    "dist/hd.js": "2b5a1a816f89627ae90aee18c0bba786b307f7adbe6100543f1b5c6091d4b06c"
+    "dist/lab.js": "38517e8bd6c686d1818fcc3ca204efd4e2684b54ba0c372347d3fc66f40e3025",
+    "dist/pixel.js": "28dc8092dab225bba6d1013b9689449d0f153e84ac5b1f57a96587f27aa5b5c4",
+    "dist/hd.js": "3381e73a811320f59753d6c1b01a3dfe10604dacd7f039e1256e83e6f3286a19"
   }
 }
