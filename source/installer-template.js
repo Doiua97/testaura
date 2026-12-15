@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Aura Lab — Margonem NI
 // @namespace    https://github.com/Doiua97/testaura
-// @version      0.4.0
+// @version      0.4.1
 // @description  Lokalny podgląd 17 animowanych aur HD i stylizowanych nicków.
 // @author       Doiua
 // @match        https://*.margonem.pl/*
@@ -48,7 +48,9 @@
     const palettes=Object.fromEntries(presets.map(p=>[p.id,[p.c,p.light,p.metal,p.alt]]));
     const nickEnabled=()=>state.nick&&catalog.has(state.id);
     const heroNick=()=>String(engine?.hero?.getNick?.()||engine?.hero?.d?.nick||'');
-    const ATTR='data-doiua-aura-nick',MARK='doiua-aura-nick';
+    const ATTR='data-doiua-aura-nick',MARK='doiua-aura-nick',AUTHOR='data-doiua-aura-author';
+    const chatChannels=new Set(['GENERAL','GLOBAL','LOCAL','TRADE','GROUP','CLAN','PRIVATE']);
+    let chat=null,styleAccount='';
     let engine=null,api=null,event=null,tipEvent=null,frame=null,timer=null,stopped=false,fault=false;
     let ui=null,panel=null,toggle=null,status=null,nickStyle=null,mapCheck=null,scaleInput=null,sizeText=null,select=null,nickCheck=null,belowOption=null;
     const menus=[],loads=new Map(),errors=new Set();
@@ -96,14 +98,15 @@
             }
         }catch(error){fail(error);}
     }
-    function mark(root,nick){
+    function mark(root,nick,full=false){
         if(!root||!nick||root.querySelector('.'+MARK))return false;
         const walker=doc.createTreeWalker(root,4);let text;
         while((text=walker.nextNode())){
             if(!text.data.startsWith(nick))continue;
             const rest=text.data.slice(nick.length);if(rest&&!/^[\s(]/.test(rest))continue;
-            const span=doc.createElement('span');span.className=MARK;span.textContent=nick;
-            text.parentNode.insertBefore(span,text);text.data=rest;if(!rest)text.remove();return true;
+            const value=full?text.data:nick;
+            const span=doc.createElement('span');span.className=MARK;span.textContent=value;
+            text.parentNode.insertBefore(span,text);text.data=text.data.slice(value.length);if(!text.data)text.remove();return true;
         }
         return false;
     }
@@ -111,11 +114,55 @@
         if(!nickEnabled()||!data||data.object!==engine?.hero||typeof data.text!=='string')return;
         try{const tpl=doc.createElement('template');tpl.innerHTML=data.text;if(mark(tpl.content.querySelector('.info-wrapper .nick'),heroNick()))data.text=tpl.innerHTML;}catch(error){console.warn('[Aura Lab] Dymek:',error);}
     }
+    function accountId(value){return /^[1-9]\d{0,19}$/.test(String(value??''))?String(value):'';}
+    function ownAuthor(client,data){
+        if(!data||!chatChannels.has(data.channel)||data.style||data.town||data.systemRelatedBusinessCard)return null;
+        const hero=client.hero?.d,card=data.authorBusinessCard,account=accountId(hero?.account);
+        if(!account||!card)return null;
+        const raw=card.getAcc?.(),acc=accountId(raw),nick=card.getNick?.();
+        if(typeof nick!=='string'||!nick)return null;
+        if(acc){if(acc!==account)return null;}
+        else{
+            if(raw!=null&&raw!==0&&raw!=='0'&&raw!=='')return null;
+            const id=accountId(card.getId?.());if(!id||id!==accountId(hero?.id))return null;
+        }
+        return {account,channel:data.channel,nick};
+    }
+    function disconnectChat(){chat?.stop();chat=null;}
+    function connectChat(client){
+        const controller=client?.chatController,wrapper=controller?.getChatMessageWrapper?.();
+        if(chat&&chat.controller===controller&&chat.wrapper===wrapper&&chat.client===client)return;
+        disconnectChat();
+        const add=controller?.addMessage,append=wrapper?.appendMessageToMessageWrapper;
+        if(typeof add!=='function'||typeof append!=='function')return;
+        let current=null,enabled=true;
+        function receive(data,...args){
+            const previous=current;current=null;
+            if(enabled)try{current=ownAuthor(client,data);}catch{}
+            try{return add.call(this,data,...args);}finally{current=previous;}
+        }
+        function insert(channel,author,row,...args){
+            if(enabled&&current&&current.channel===channel&&current.nick===author){
+                try{
+                    const root=row?.[0]??row;
+                    if(root?.matches?.('.new-chat-message'))root.querySelector('.information-part .author-section')?.setAttribute(AUTHOR,current.account);
+                }catch{}
+            }
+            return append.call(this,channel,author,row,...args);
+        }
+        controller.addMessage=receive;wrapper.appendMessageToMessageWrapper=insert;
+        chat={client,controller,wrapper,stop(){
+            enabled=false;
+            if(controller.addMessage===receive)controller.addMessage=add;
+            if(wrapper.appendMessageToMessageWrapper===insert)wrapper.appendMessageToMessageWrapper=append;
+        }};
+    }
     function syncNick(){
-        if(!engine)return;
+        if(!engine||engine!==win.Engine){doc.documentElement.removeAttribute(ATTR);return;}
+        installNickStyle();
         if(nickEnabled()){
             if(doc.documentElement.getAttribute(ATTR)!==state.id)doc.documentElement.setAttribute(ATTR,state.id);
-            const hud=doc.querySelector('.interface-layer .heroname');if(hud)mark(hud,heroNick());
+            for(const hud of doc.querySelectorAll('.interface-layer .heroname'))mark(hud,heroNick(),true);
         }else doc.documentElement.removeAttribute(ATTR);
     }
     function removeNick(){
@@ -124,13 +171,17 @@
     }
     function refreshNick(){syncNick();try{engine?.hero?.updateTip?.();}catch(error){console.warn('[Aura Lab] Dymek:',error);}}
     function installNickStyle(){
-        if(nickStyle?.isConnected)return;
-        nickStyle=doc.createElement('style');nickStyle.id='doiua-aura-nick-style';
-        const rules=Object.entries(palettes).map(([id,colors])=>'html['+ATTR+'="'+id+'"]{--al-nick-gradient:linear-gradient(105deg,'+colors.concat(colors[0]).join(',')+')}');
-        const target='html['+ATTR+'] .'+MARK+',html['+ATTR+'] .interface-layer .hero-name-light-mode .hero-name-nick';
+        const account=accountId(engine?.hero?.d?.account);
+        if(nickStyle?.isConnected&&styleAccount===account)return;
+        if(!nickStyle?.isConnected){nickStyle=doc.createElement('style');nickStyle.id='doiua-aura-nick-style';(doc.head||doc.documentElement).append(nickStyle);}
+        styleAccount=account;
+        const rules=Object.entries(palettes).map(([id,colors])=>'html['+ATTR+'="'+id+'"]{--al-chat-color:'+colors[0]+';--al-nick-gradient:linear-gradient(105deg,'+colors.concat(colors[0]).join(',')+')}');
+        const prefix='html['+ATTR+'] ',light=prefix+'.interface-layer .hero-name-light-mode ';
+        const target=[prefix+'.'+MARK,light+'.hero-name-nick',light+'.hero-name-suffix'].join(',');
         rules.push(target+'{background-image:var(--al-nick-gradient)!important;background-color:transparent!important;background-repeat:repeat!important;background-size:250% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 1px 1px #110c18);animation:doiua-aura-nick-shine 2.8s linear infinite!important}',
             '@keyframes doiua-aura-nick-shine{from{background-position:0 0}to{background-position:250% 0}}','@media(prefers-reduced-motion:reduce){'+target+'{animation:none!important}}');
-        nickStyle.textContent=rules.join('\n');(doc.head||doc.documentElement).append(nickStyle);
+        if(account)rules.push(prefix+'.new-chat-message .information-part .author-section['+AUTHOR+'="'+account+'"]{color:var(--al-chat-color)!important;-webkit-text-fill-color:currentColor!important}');
+        nickStyle.textContent=rules.join('\n');
     }
     function el(tag,cls='',text=''){const e=doc.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e;}
     function button(cls,text,title){const b=el('button',cls,text);b.type='button';b.title=title;return b;}
@@ -194,7 +245,7 @@
             'button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #d6bd8b;outline-offset:1px}'
         ].join('');
         panel=el('section','panel');const head=el('div','head');head.title='Przeciągnij, aby przesunąć panel';
-        const title=el('strong','','Aura Lab · 0.4.0'),close=button('close','×','Zamknij panel');close.setAttribute('aria-label','Zamknij panel');head.append(title,close);
+        const title=el('strong','','Aura Lab · 0.4.1'),close=button('close','×','Zamknij panel');close.setAttribute('aria-label','Zamknij panel');head.append(title,close);
         const label=el('label','','Aura');label.htmlFor='aura-select';select=el('select');select.id='aura-select';
         const off=el('option','','Brak aury');off.value='none';select.append(off);
         const group=el('optgroup');group.label='Aury HD';for(const p of presets){const opt=el('option','',p.name);opt.value=p.id;group.append(opt);}select.append(group);
@@ -229,7 +280,7 @@
         detach();engine=e;api=a;event=e.apiData.CALL_DRAW_ADD_TO_RENDERER;
         try{api.addCallbackToEvent(event,onDraw);tipEvent=e.apiData.AFTER_CHARACTER_TIP_UPDATE||null;if(tipEvent)api.addCallbackToEvent(tipEvent,onTip);fault=false;setStatus();refreshNick();}catch(error){detach();fail(error);}
     }
-    function start(){if(stopped)return;if(doc.querySelector('#GAME_CANVAS')&&doc.body){build();connect();syncNick();}}
+    function start(){if(stopped)return;if(doc.querySelector('#GAME_CANVAS')&&doc.body){build();connect();try{connectChat(win.Engine);}catch(error){console.warn('[Aura Lab] Czat:',error);}syncNick();}}
     function boot(){
         win.__doiuaAuraLab=true;
         if(typeof GM_registerMenuCommand==='function'){
@@ -238,7 +289,7 @@
             menus.push(GM_registerMenuCommand('Aura Lab: przywróć pozycję',()=>{build();resetPosition();}));
         }
         const resize=()=>layout();win.addEventListener('resize',resize);start();timer=win.setInterval(start,1000);
-        win.addEventListener('pagehide',()=>{stopped=true;win.clearInterval(timer);win.removeEventListener('resize',resize);detach();nickStyle?.remove();ui?.remove();if(typeof GM_unregisterMenuCommand==='function')for(const id of menus)GM_unregisterMenuCommand(id);delete win.__doiuaAuraLab;},{once:true});
+        win.addEventListener('pagehide',()=>{stopped=true;win.clearInterval(timer);win.removeEventListener('resize',resize);detach();disconnectChat();for(const el of doc.querySelectorAll('['+AUTHOR+']'))el.removeAttribute(AUTHOR);nickStyle?.remove();ui?.remove();if(typeof GM_unregisterMenuCommand==='function')for(const id of menus)GM_unregisterMenuCommand(id);delete win.__doiuaAuraLab;},{once:true});
     }
     boot();
 })();
