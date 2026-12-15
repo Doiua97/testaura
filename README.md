@@ -1,10 +1,12 @@
-# Aura Lab 0.12.0 — Margonem NI
+# Aura Lab 0.13.0 — Margonem NI
 
 Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od panelu Doiua Addons i Cloudflare. Wybór wzoru, symulacja i testy są przeznaczone dla laboratorium. W docelowym panelu PA przydzieli jedną aurę na konto. Gracz nie będzie miał dostępu do katalogu.
 
+[Zmiany w 0.13.0 i wyniki porównania z 0.12.0](docs/optymalizacja-013.md) obejmują koszt generowania, pamięć, rozmiar modułów i testy zgodności obrazu. Wszystkie 37 wzorów zachowuje dotychczasowe animacje.
+
 ## Instalacja i ustawienia
 
-**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.12.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
+**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.13.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
 
 1. [Zaktualizuj Aura Lab w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). Wybierz aktualizację istniejącego skryptu. Przy przejściu z 0.5.0 Tampermonkey może poprosić o dostęp do `raw.githubusercontent.com`.
 2. Odśwież grę i otwórz **✦ Aury**. Dodatek odczytuje poprzedni wybór, skalę, ustawienia nicku i pozycję panelu z klucza `aura-lab`. Przycisk i nagłówek okna można przeciągać. Menu Tampermonkey pozwala przywrócić przycisk.
@@ -93,6 +95,8 @@ Obie rodziny korzystają z jednego silnika Canvas 2D. Scena, wybór widocznych p
 
 Pikselowy renderer przygotowuje raz na warstwę narzędzia rysowania i zachowuje szablony powtarzających się pierścieni, elips oraz gradientów. Łączy sąsiadujące punkty w linie, zachowując ponowne nakładanie półprzezroczystych pikseli. Wielokąty są rozkładane na przecięcia krawędzi z wierszami obrazu. Silnik łączy zgodne odcinki pierścieni i wypełnień, unika zbędnego ustawiania koloru i przezroczystości oraz ponownie korzysta z szablonów elips o ułamkowym promieniu. Ruch i cząstki pozostają dynamiczne. Pełne sekwencje klatek nie zajmują pamięci.
 
+Przednia warstwa pikselowa ma 216 × 164 px, tylna 196 × 156 px. Początek układu współrzędnych obu warstw pozostał w punkcie (116, 120). Rozmiar buforów wynika z zasięgu rysowania wszystkich wzorów danej rodziny. Oba układy HD używają tej samej funkcji do wyznaczania skali i rysowania warstw.
+
 ## Jak ładowane są pliki
 
 Instalator ma około 4 KB. Przy uruchomieniu pobiera z GitHuba `main/manifest.json`, a następnie moduł panelu z określonego w nim commita. Każdy moduł i plik WebP przechodzi weryfikację SHA-256 przed użyciem. Manifest z gałęzi `main` jest źródłem zaufania dla wydania.
@@ -156,16 +160,18 @@ python tests/bench.py
 
 Skrypt budujący generuje `src/catalog.js`, rejestry `src/auras/hd.js` i `src/auras/pixel.js` oraz moduły w `dist`. Nową aurę dodaj w pliku o nazwie zgodnej z jej unikatowym ID i wybierz wolny numer `order` w grupie. Dla HD rozmiary obrazów i segmentów ramek określa `src/engine/layout.js` zgodnie z tabelą powyżej. Po zmianie liczby aur zaktualizuj testy katalogu i oczekiwaną listę w teście przeglądarkowym.
 
-Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.11.0 obejmuje cztery klatki każdej aury na mapie, pełne porównanie RGBA 120 chwil na wzór pikselowy, test pojedynczych wzorów i symulację tłumu. Polecenia w Bashu wykorzystują osobny katalog wersji odniesienia.
+Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza ruch, zmienne liczby graczy i wzorów, przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie z wersją 0.12.0 obejmuje cztery klatki każdej aury na mapie, obie warstwy każdego wzoru oddzielnie przez 120 chwil animacji, ramki, złożone klatki pikselowe, koszty pojedynczych wzorów i symulację tłumu. Polecenia w Bashu wykorzystują osobny katalog wersji odniesienia.
 
 ```sh
-git worktree add --detach ../testaura-0110 15b6c543cd577d845982423daa7e2bbd8e7b38c0
+git worktree add --detach ../testaura-0120 8f48846db9961523647cdda1455a6c6e8c61c128
 python -m pip install numpy pillow
-BASELINE=../testaura-0110 python tests/browser.py
-BASELINE=../testaura-0110 python tests/pixel_frames.py
-BASELINE=../testaura-0110 python tests/memory.py
-BASELINE=../testaura-0110 TRIALS=5 python tests/profile.py
-BASELINE=../testaura-0110 CASES="pixel-17 mixed-100 mixed-200 sizes-200 same-200" python tests/crowd.py
+BASELINE=../testaura-0120 python tests/browser.py
+BASELINE=../testaura-0120 python tests/visual.py
+BASELINE=../testaura-0120 python tests/pixel_frames.py
+BASELINE=../testaura-0120 python tests/memory.py
+BASELINE=../testaura-0120 TRIALS=5 python tests/profile.py
+BASELINE=../testaura-0120 TRIALS=4 FRAMES=120 CASES="pixel-17 hd-17 same-200 mixed-100 mixed-200 sizes-200" python tests/crowd.py
+BASELINE=../testaura-0120 TRIALS=6 FRAMES=180 CASES="pixel-17 sizes-200" python tests/crowd.py
 REAL=1 python tests/bench.py
 ```
 

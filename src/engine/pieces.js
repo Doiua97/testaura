@@ -1,5 +1,4 @@
-import { updateLayer } from './frame.js';
-import { drawPlate, referenceFrame, drawSurface } from './raster.js';
+import { paintPlate, createPainter } from './raster.js';
 import { PI, sin, glow, comet, star, pulse, ground, dust, surface, CELL, WIDTH } from '../effects/pieces.js';
 import { effects } from '../auras/hd.js';
 export function piecesRenderer(images, pool) {
@@ -56,8 +55,10 @@ export function piecesRenderer(images, pool) {
     const k = px / CELL;
     const x = Math.ceil(315 * k),
       y = Math.ceil(453 * k) + lift;
-    const layers = [0, 1].map(() => {
-      const canvas = surface(2 * x, y + Math.ceil(122 * k));
+    const layers = [0, 1].map((front) => {
+      const canvas = front
+        ? surface(x + Math.ceil(288 * k) + 2, y + Math.ceil(100 * k) + 2)
+        : surface(2 * x, y + Math.ceil(122 * k));
       return { canvas, g: canvas.getContext('2d'), tick: -1 };
     });
     return { p, px, k, x, y, layers, lift, ...makeArt(p, px, lift) };
@@ -99,26 +100,10 @@ export function piecesRenderer(images, pool) {
     g.setTransform(k, 0, 0, k, x, y);
     dust(g, p, t, front);
   }
-  function paint(ctx, p, t, front, frame) {
-    // Rasterize once at the client's effective zoom. Snap the ring centre after the map transform.
-    const m = ctx.getTransform(),
-      zoom = Math.hypot(m.a, m.b);
-    if (!zoom) return;
-    const ref = referenceFrame(frame);
-    const target = Math.max(40, Math.min(CELL, Math.round(WIDTH * zoom)));
-    const px =
-      ref === frame
-        ? target
-        : Math.max(40, Math.min(CELL, Math.round((WIDTH * zoom * ref.scale) / frame.scale)));
-    const lift = ref ? Math.round((clearance(ref.scale, ref.height) * px) / (WIDTH * ref.scale)) : 0;
-    const active = pool.get([p.id, px, lift].join('/'), () => setup(p, px, lift));
-    const layer = active.layers[Number(front)];
-    const generated = updateLayer(active, layer, t, front, frame, renderFrame);
-    drawSurface(ctx, m, zoom, active, layer.canvas, target);
-    return generated;
+  function offset(p, ref, px) {
+    return ref ? Math.round((clearance(ref.scale, ref.height) * px) / (WIDTH * ref.scale)) : 0;
   }
-
-  // Three slices keep the wing, crystal, laurel, lion and rose finials the same size for long names.
+  const paint = createPainter(pool, WIDTH, CELL, offset, setup, renderFrame);
   function drawName(ctx, frame, below) {
     const { p, x, y, height, scale } = frame;
     const m = ctx.getTransform();
@@ -130,32 +115,9 @@ export function piecesRenderer(images, pool) {
     if (frame.labels?.paint(ctx, frame, cy, m, paintLabel)) return;
     paintLabel(ctx, frame, x, cy);
   }
-  function paintLabel(ctx, frame, x, cy) {
-    const { p, nick, t } = frame;
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.font = 'bold 12px Arimo, Arial, sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.textAlign = 'center';
-    ctx.lineJoin = 'round';
-    const w = Math.min(180, Math.ceil(ctx.measureText(nick).width));
-    const half = Math.max(39, Math.ceil(w / 2) + 24);
-    const plates = images.get(p.id).name;
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    drawPlate(ctx, plates, p.style, x, cy, half);
-    const g = ctx.createLinearGradient(x - half + 22, 0, x + half - 22, 0);
-    const u = 0.18 + 0.64 * pulse(2 * t);
-    g.addColorStop(0, p.metal);
-    g.addColorStop(u - 0.17, p.light);
-    g.addColorStop(u, '#ffffff');
-    g.addColorStop(u + 0.17, p.light);
-    g.addColorStop(1, p.metal);
-    ctx.strokeStyle = '#130616';
-    ctx.lineWidth = 2;
-    ctx.strokeText(nick, x, cy, 180);
-    ctx.fillStyle = g;
-    ctx.fillText(nick, x, cy, 180);
+  function paintLabel(ctx, frame, x, cy, measured) {
+    const { p, t } = frame;
+    const half = paintPlate(ctx, frame, x, cy, images.get(p.id).name, measured);
     for (const s of [-1, 1])
       star(ctx, x + s * (half - 12), cy - 4, 2.7, p.c, pulse(t * 2.35 + s * 1.52) ** 3);
   }

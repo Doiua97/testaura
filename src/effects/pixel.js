@@ -83,6 +83,7 @@ export function createBrush(g, p, front) {
     for (let i = 1; i < points.length; i += 2) first = min(first, points[i]);
     first = Math.ceil(first);
     // Visit only the scanlines crossed by each edge. Exclude its high endpoint.
+    // Slot zero counts sorted intersections. Reuse the short rows without reallocating.
     let count = 0;
     for (let i = 0, j = points.length - 2; i < points.length; j = i, i += 2) {
       const x1 = points[j],
@@ -92,18 +93,25 @@ export function createBrush(g, p, front) {
       const end = Math.ceil(max(y1, y2));
       count = max(count, end - first);
       for (let y = Math.ceil(min(y1, y2)); y < end; y++) {
-        (rows[y - first] ??= []).push(mix(x1, x2, (y - y1) / (y2 - y1)));
+        const row = (rows[y - first] ??= [0]);
+        const x = mix(x1, x2, (y - y1) / (y2 - y1));
+        let n = ++row[0];
+        while (n > 1 && row[n - 1] > x) {
+          row[n] = row[n - 1];
+          n--;
+        }
+        row[n] = x;
       }
     }
     let left,
       width,
       height = 0;
     for (let j = 0; j < count; j++) {
-      const xx = rows[j],
+      const row = rows[j],
         y = j + first;
-      if (xx?.length === 2 && !placed) {
-        const x = round(min(xx[0], xx[1])),
-          w = round(max(xx[0], xx[1])) - x + 1;
+      if (row?.[0] === 2 && !placed) {
+        const x = round(row[1]),
+          w = round(row[2]) - x + 1;
         if (left === x && width === w) height++;
         else {
           if (height) g.fillRect(left, y - height, width, height);
@@ -116,14 +124,13 @@ export function createBrush(g, p, front) {
           g.fillRect(left, y - height, width, height);
           height = 0;
         }
-        if (!xx) continue;
-        if (xx.length > 2) xx.sort((a, b) => a - b);
-        for (let n = 0; n < xx.length; n += 2) {
-          const x = round(min(xx[n], xx[n + 1]));
-          g.fillRect(x, y, round(max(xx[n], xx[n + 1])) - x + 1, 1);
+        if (!row) continue;
+        for (let i = 1; i < row[0]; i += 2) {
+          const x = round(row[i]);
+          g.fillRect(x, y, round(row[i + 1]) - x + 1, 1);
         }
       }
-      xx.length = 0;
+      row[0] = 0;
     }
     if (height) g.fillRect(left, first + count - height, width, height);
   }

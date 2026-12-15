@@ -14,7 +14,7 @@ function layerBytes(item) {
 // The reserve is soft. Never evict active layers just to meet a byte target.
 export function createPool(limit, reserve = Infinity) {
   const entries = new Map();
-  let newest,
+  let serial = 0,
     capacity = limit;
   function bytes() {
     let n = 0;
@@ -27,7 +27,6 @@ export function createPool(limit, reserve = Infinity) {
       if (v.used === null || t < v.used) v.used = t;
       const idle = t - v.used;
       if (idle > 4800 || (idle > 1800 && size > reserve)) {
-        if (newest === v) newest = undefined;
         entries.delete(k);
         size -= layerBytes(v.item);
         continue;
@@ -49,25 +48,30 @@ export function createPool(limit, reserve = Infinity) {
     },
     get(key, create) {
       let entry = entries.get(key);
-      if (entry && entry === newest) {
-        entry.used = null;
-        return entry.item;
+      if (!entry) {
+        entry = { item: create() };
+        // Scan only on eviction. Hot layers keep their Map slots on every hit.
+        while (entries.size >= capacity) {
+          let oldest = Infinity,
+            remove;
+          for (const [id, value] of entries)
+            if (value.serial < oldest) {
+              oldest = value.serial;
+              remove = id;
+            }
+          entries.delete(remove);
+        }
+        entries.set(key, entry);
       }
-      if (entry) entries.delete(key);
-      else {
-        entry = { item: create(), used: null };
-        while (entries.size >= capacity) entries.delete(entries.keys().next().value);
-      }
+      entry.serial = ++serial;
       entry.used = null;
-      entries.set(key, entry);
-      newest = entry;
       return entry.item;
     },
     bytes,
     prune,
     clear() {
       entries.clear();
-      newest = undefined;
+      serial = 0;
     },
     size() {
       return entries.size;

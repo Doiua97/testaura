@@ -6,13 +6,17 @@ import { referenceFrame } from '../src/engine/raster.js';
 import { createMapAdapter } from '../src/integration/map.js';
 const p = { id: 'abyss', kind: 'hd' };
 test('short names keep their whole plate and changing zoom stops canvas churn', (t) => {
+  let measurements = 0;
   const ctx = {
     setTransform() {},
     clearRect() {},
     save() {},
     restore() {},
     drawImage() {},
-    measureText: () => ({ width: 4 }),
+    measureText() {
+      measurements++;
+      return { width: 4 };
+    },
   };
   const allocated = [];
   globalThis.document = {
@@ -27,7 +31,9 @@ test('short names keep their whole plate and changing zoom stops canvas churn', 
   const frame = { nick: 'i', p, hero: { d: { id: 1 } }, x: 80 };
   function show(labelFrame, scale) {
     frame.labelFrame = labelFrame;
-    return labels.paint(ctx, frame, 80, { a: scale, d: scale, e: 0, f: 0 }, () => {});
+    return labels.paint(ctx, frame, 80, { a: scale, d: scale, e: 0, f: 0 }, (g, f, x, y, width) =>
+      assert.equal(width, 4),
+    );
   }
   assert.equal(show(100, 1), true);
   assert.ok(allocated[0].width >= 78);
@@ -37,6 +43,8 @@ test('short names keep their whole plate and changing zoom stops canvas churn', 
   assert.equal(allocated.length, 1);
   assert.equal(show(117, 1.3), true);
   assert.equal(allocated.length, 2);
+  assert.equal(show(125, 1.3), true);
+  assert.equal(measurements, 2);
   labels.prune();
   labels.prune();
   assert.equal(labels.size(), 0);

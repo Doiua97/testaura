@@ -116,7 +116,8 @@ export function createMapAdapter({
     skipped: 0,
   };
   function slot() {
-    const f = { hero: null };
+    // The map already isolates every draw with save/restore, including errors.
+    const f = { hero: null, isolated: true };
     const layer = (kind) => ({
       getOrder() {
         return this.order;

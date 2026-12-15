@@ -28,7 +28,8 @@ export function createLabels() {
       }
       const font = 'bold 12px Arimo, Arial, sans-serif';
       ctx.font = font;
-      const half = Math.max(41, Math.min(180, ctx.measureText(f.nick).width) / 2 + 30);
+      const textWidth = Math.min(180, ctx.measureText(f.nick).width);
+      const half = Math.max(41, textWidth / 2 + 30);
       const width = 2 * Math.ceil(zoom * half);
       const height = 2 * Math.ceil(17 * zoom);
       const size = width * height * 4;
@@ -38,7 +39,7 @@ export function createLabels() {
       canvas.height = height;
       const g = canvas.getContext('2d');
       g.setTransform(zoom, 0, 0, zoom, width / 2, height / 2);
-      row = { canvas, g, zoom, nick: f.nick, p: f.p, bytes: size, phase: phase++ % 6, tick: -1 };
+      row = { canvas, g, textWidth, zoom, nick: f.nick, p: f.p, bytes: size, phase: phase++ % 6, tick: -1 };
       bytes += size;
       cache.set(id, row);
     }
@@ -54,7 +55,7 @@ export function createLabels() {
           (2 * canvas.width) / zoom,
           (2 * canvas.height) / zoom,
         );
-        draw(g, f, 0, 0);
+        draw(g, f, 0, 0, row.textWidth);
       } finally {
         g.restore();
       }

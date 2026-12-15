@@ -13,7 +13,7 @@ function surface(w, h) {
 const fract = (x) => x - Math.floor(x),
   rnd = (n) => fract(sin(n * 134.41 + 4.1) * 47531.4),
   pulse = (x) => 0.5 + 0.5 * cos(x);
-const glows = createLightPool((c) => {
+const glows = /* @__PURE__ */ createLightPool((c) => {
   const img = surface(64, 64);
   const h = img.getContext('2d'),
     v = h.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -64,13 +64,24 @@ function comet(g, path, phase, c, r = 9, len = 0.2) {
   const u = fract(phase),
     a = Math.min(1, u * 7, (1 - u) * 7);
   let last = path(u);
-  const head = last;
+  const head = last,
+    originalAlpha = g.globalAlpha;
+  g.save();
+  g.strokeStyle = c;
   for (let i = 1; i <= 9; i++) {
     const next = path(Math.max(0, u - (len * i) / 9));
-    line(g, [...last, ...next], c, 1.8 + (r * (10 - i)) / 15, (a * (10 - i)) / 12);
+    if (a > 0) {
+      g.globalAlpha = originalAlpha * ((a * (10 - i)) / 12);
+      g.lineWidth = 1.8 + (r * (10 - i)) / 15;
+      g.beginPath();
+      g.moveTo(last[0], last[1]);
+      g.lineTo(next[0], next[1]);
+      g.stroke();
+    }
     last = next;
   }
-  star(g, ...head, r, c, a);
+  g.restore();
+  star(g, head[0], head[1], r, c, a);
 }
 function dust(g, p, t, front) {
   for (let i = 0; i < (front ? 7 : 22); i++) {

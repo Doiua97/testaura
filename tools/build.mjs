@@ -1,4 +1,4 @@
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
 import { readFileSync as read, writeFileSync as write, readdirSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -76,7 +76,19 @@ for (const [name, entry] of Object.entries({ lab: 'lab/index', pixel: 'engine/pi
   const outfile = 'dist/' + name + '.js';
   const output = await build({
     entryPoints: ['src/' + entry + '.js'],
-    loader: { '.css': 'text' },
+    plugins: [
+      {
+        name: 'panel-styles',
+        setup(b) {
+          b.onLoad({ filter: /\.css$/ }, async ({ path }) => ({
+            contents: (
+              await transform(read(path, 'utf8'), { loader: 'css', minify: true, target: 'chrome100' })
+            ).code,
+            loader: 'text',
+          }));
+        },
+      },
+    ],
     format: 'esm',
     target: 'es2022',
     bundle: true,

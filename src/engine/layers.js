@@ -1,5 +1,4 @@
-import { updateLayer } from './frame.js';
-import { drawPlate, referenceFrame, drawSurface } from './raster.js';
+import { paintPlate, createPainter } from './raster.js';
 import { sin, pulse, glow, arcs, dust, W, C, surface } from '../effects/layers.js';
 import { effects } from '../auras/hd.js';
 export function layeredRenderer(images, pool) {
@@ -26,8 +25,10 @@ export function layeredRenderer(images, pool) {
       x = Math.ceil(315 * k) + 2,
       y = Math.ceil(454 * k) + lift + 5;
     const source = images.get(p.id).art,
-      base = surface(px, px),
-      upper = surface(px, px),
+      // Keep the original gradient origin. Drop only the fully transparent rows.
+      baseOffset = Math.max(0, Math.floor((p.cut - 23) * k) - 2),
+      base = surface(px, px - baseOffset),
+      upper = surface(px, Math.min(px, Math.ceil((p.cut + 34) * k) + 2)),
       mask = surface(px, px),
       a = mask.getContext('2d'),
       v = a.createLinearGradient(0, (p.cut - 23) * k, 0, (p.cut + 34) * k);
@@ -35,22 +36,31 @@ export function layeredRenderer(images, pool) {
     v.addColorStop(1, '#0000');
     a.fillStyle = v;
     a.fillRect(0, 0, px, px);
-    for (const [img, op] of [
-      [base, 'destination-out'],
-      [upper, 'destination-in'],
-    ]) {
-      const g = img.getContext('2d');
+    // Scale before clipping to keep interpolation identical on non-native zoom.
+    let scaled = source;
+    if (px !== source.width) {
+      scaled = surface(px, px);
+      const g = scaled.getContext('2d');
       g.imageSmoothingQuality = 'high';
       g.drawImage(source, 0, 0, px, px);
+    }
+    for (const [img, op, offset] of [
+      [base, 'destination-out', baseOffset],
+      [upper, 'destination-in', 0],
+    ]) {
+      const g = img.getContext('2d');
+      g.drawImage(scaled, 0, -offset);
       g.globalCompositeOperation = op;
-      g.drawImage(mask, 0, 0);
+      g.drawImage(mask, 0, -offset);
       g.globalCompositeOperation = 'source-over';
     }
-    const layers = [false, true].map(() => {
-      const canvas = surface(2 * x, y + Math.ceil(126 * k));
+    const layers = [false, true].map((front) => {
+      const canvas = front
+        ? surface(x + Math.ceil(288 * k) + 2, y + Math.ceil(100 * k) + 2)
+        : surface(2 * x, y + Math.ceil(126 * k));
       return { canvas, g: canvas.getContext('2d'), tick: -1 };
     });
-    return { p, px, k, x, y, lift, base, upper, layers };
+    return { p, px, k, x, y, lift, base, upper, baseOffset, layers };
   }
   function drawLayer(a, l, t, front) {
     const { p, k, x, y, lift, base, upper } = a,
@@ -65,7 +75,7 @@ export function layeredRenderer(images, pool) {
       glow(g, 0, 3, 226, 57, p.c, 0.42 + 0.14 * pulse(t * 2.7));
       glow(g, 0, -120, 186, 164, p.c, 0.21 + 0.06 * pulse(t * 2));
       g.setTransform(1, 0, 0, 1, x, y);
-      g.drawImage(base, -Math.round(256 * k), -Math.round(418 * k));
+      g.drawImage(base, -Math.round(256 * k), a.baseOffset - Math.round(418 * k));
       const bob = (p.bob ?? 4) * sin(t * 1.75 + p.index) * k;
       g.drawImage(upper, -Math.round(256 * k), -Math.round(418 * k) - lift + bob);
       g.setTransform(k, 0, 0, k, x, y);
@@ -75,21 +85,10 @@ export function layeredRenderer(images, pool) {
     }
     animate(g, p, t, front, lift / k);
   }
-  function paint(ctx, p, t, front, frame) {
-    const m = ctx.getTransform(),
-      zoom = Math.hypot(m.a, m.b);
-    if (!(zoom > 0)) return;
-    const ref = referenceFrame(frame);
-    const target = Math.max(40, Math.min(C, Math.round(W * zoom)));
-    const px =
-      ref === frame ? target : Math.max(40, Math.min(C, Math.round((W * zoom * ref.scale) / frame.scale)));
-    const lift = Math.min(128, Math.round((liftFor(p, ref) * px) / (W * (ref?.scale || 1))));
-    const active = pool.get([p.id, px, lift].join('/'), () => setup(p, px, lift));
-    const l = active.layers[Number(front)];
-    const generated = updateLayer(active, l, t, front, frame, drawLayer);
-    drawSurface(ctx, m, zoom, active, l.canvas, target);
-    return generated;
+  function offset(p, ref, px) {
+    return Math.min(128, Math.round((liftFor(p, ref) * px) / (W * (ref?.scale || 1))));
   }
+  const paint = createPainter(pool, W, C, offset, setup, drawLayer);
   function drawName(ctx, frame, below) {
     const { p, x, y, nick, height, scale } = frame;
     if (!nick) return;
@@ -102,32 +101,9 @@ export function layeredRenderer(images, pool) {
     if (frame.labels?.paint(ctx, frame, cy, m, paintLabel)) return;
     paintLabel(ctx, frame, x, cy);
   }
-  function paintLabel(ctx, frame, x, cy) {
-    const { p, nick, t } = frame;
-    const img = images.get(p.id).name;
+  function paintLabel(ctx, frame, x, cy, measured) {
     ctx.save();
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.font = 'bold 12px Arimo, Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    const half = Math.max(39, Math.ceil(Math.min(180, ctx.measureText(nick).width) / 2) + 24);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    drawPlate(ctx, img, p.style, x, cy, half);
-    const g = ctx.createLinearGradient(x - half + 22, 0, x + half - 22, 0),
-      u = 0.18 + 0.64 * pulse(t * 2);
-    g.addColorStop(0, p.metal);
-    g.addColorStop(u - 0.17, p.light);
-    g.addColorStop(u, '#ffffff');
-    g.addColorStop(u + 0.17, p.light);
-    g.addColorStop(1, p.metal);
-    ctx.strokeStyle = '#130616';
-    ctx.lineWidth = 2;
-    ctx.strokeText(nick, x, cy, 180);
-    ctx.fillStyle = g;
-    ctx.fillText(nick, x, cy, 180);
+    paintPlate(ctx, frame, x, cy, images.get(frame.p.id).name, measured);
     ctx.restore();
   }
   return { paint, drawName };

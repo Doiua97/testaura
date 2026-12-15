@@ -1,0 +1,97 @@
+// Test canvases only. Never read the client's pixels.
+window.compareLayers = async (ticks) => {
+  const { presets } = await import('/src/catalog.js');
+  const versions = ['/previous', ''];
+  const labels = await Promise.all(
+    versions.map(async (prefix) => (await import(prefix + '/src/engine/labels.js')).createLabels),
+  );
+  const result = { count: 0, layers: 0, labels: 0, mismatches: 0, examples: [] };
+  function same(a, b, id, step, layer) {
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) {
+        result.mismatches++;
+        if (result.examples.length < 8) result.examples.push({ id, step, layer, i });
+        break;
+      }
+    }
+  }
+  function target(w, h) {
+    const g = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    g.canvas.width = w;
+    g.canvas.height = h;
+    return (paint) => {
+      g.clearRect(0, 0, w, h);
+      g.save();
+      paint(g);
+      g.restore();
+      return new Uint32Array(g.getImageData(0, 0, w, h).data.buffer);
+    };
+  }
+  const aura = target(384, 384),
+    plate = target(650, 320);
+  const images = new Map();
+  for (const kind of ['hd', 'pixel']) {
+    const renderers = await Promise.all(
+      versions.map(async (prefix) => (await import(prefix + '/dist/' + kind + '.js')).createRenderer(images)),
+    );
+    for (const p of presets.filter((p) => p.kind === kind)) {
+      if (kind === 'hd') {
+        const pair = {};
+        for (const key of ['art', 'name']) {
+          const img = new Image();
+          img.src = '/assets/' + p.id + '/' + (key === 'art' ? 'aura' : 'name') + '.webp';
+          await img.decode();
+          pair[key] = img;
+        }
+        images.set(p.id, pair);
+      }
+      for (let j = 0; j < ticks; j++) {
+        const z = [1, 0.8, 1.3, 1, 1, 1.1, 1, 1][j % 8];
+        const height = [48, 48, 48, 40, 64, 60, 48, 48][j % 8];
+        const scale = (height / 48) * (kind === 'hd' ? 0.7 : [1, 0.65, 1.45, 1, 1, 1, 1, 1][j % 8]);
+        const ratio = scale * z;
+        const t = (j + 0.001) / 30;
+        for (const front of [false, true]) {
+          const [a, b] = renderers.map((r) =>
+            aura((g) => {
+              g.setTransform(ratio, 0, 0, ratio, 192, 238);
+              r.paint(g, p, t, front, { self: true, scale, height, isolated: j % 2 === 0 });
+            }),
+          );
+          same(a, b, p.id, j, front ? 'front' : 'back');
+          result.layers++;
+        }
+      }
+      for (const zoom of [1, 0.8, 1.3, 1.5, 2])
+        for (const nick of ['i', 'Doiua', 'Fioletowa Żmija', 'Bardzo bardzo długi nick z testu']) {
+          const [a, b] = renderers.map((r, i) =>
+            plate((g) => {
+              g.setTransform(zoom, 0, 0, zoom, 0, 0);
+              r.drawName(
+                g,
+                {
+                  x: 325 / zoom,
+                  y: 120 / zoom,
+                  nick,
+                  p,
+                  height: 48,
+                  scale: kind === 'hd' ? 0.7 : 1,
+                  t: 10,
+                  hero: { d: { id: 123 } },
+                  labelFrame: 600,
+                  labels: labels[i](),
+                },
+                true,
+              );
+            }),
+          );
+          same(a, b, p.id, zoom, nick);
+          result.labels++;
+        }
+      result.count++;
+      renderers.forEach((r) => r.reset());
+      images.clear();
+    }
+  }
+  return result;
+};

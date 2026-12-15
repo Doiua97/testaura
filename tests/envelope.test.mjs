@@ -52,18 +52,19 @@ test('sampled animation geometry stays within the common pixel surface', () => {
     },
   };
   for (let p of presets.filter((p) => p.kind === 'pixel')) {
-    minX = minY = 0;
-    maxX = maxY = 0;
     for (let front of [true, false]) {
+      minX = minY = maxX = maxY = 0;
       const brush = createBrush(g, p, front);
-      for (let n = 0; n < 2400; n += 11) {
+      for (let n = 0; n < 3600; n += 11) {
         effects[p.id](brush(n / 30));
       }
+      const { x, y } = pixelFrame;
+      const width = front ? pixelFrame.width : pixelFrame.backWidth;
+      const height = front ? pixelFrame.height : pixelFrame.backHeight;
+      assert.ok(
+        minX > -x && maxX < width - x && minY > -y && maxY < height - y,
+        JSON.stringify({ id: p.id, front, minX, maxX, minY, maxY }),
+      );
     }
-    const { x, y, width, height } = pixelFrame;
-    assert.ok(
-      minX >= -x && maxX <= width - x && minY >= -y && maxY <= height - y,
-      JSON.stringify({ id: p.id, minX, maxX, minY, maxY }),
-    );
   }
 });

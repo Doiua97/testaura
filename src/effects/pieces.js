@@ -26,7 +26,7 @@ function pigment(c) {
   a.fillRect(0, 0, 96, 96);
   return canvas;
 }
-const lights = createLightPool(pigment);
+const lights = /* @__PURE__ */ createLightPool(pigment);
 function glow(g, x, y, w, h, c, alpha) {
   if (alpha <= 0) return;
   const old = g.globalAlpha;
@@ -70,11 +70,19 @@ function comet(g, path, phase, color, r = 10, tail = 0.21, alpha = 1) {
     a = alpha * Math.min(1, 7 * u, 7 * (1 - u));
   const [x, y] = path(u);
   let last = [x, y];
+  const originalAlpha = g.globalAlpha;
+  g.strokeStyle = color;
   for (let j = 1; j <= 9; j++) {
     const next = path(Math.max(0, u - (j * tail) / 9));
-    line(g, [...last, ...next], color, 1 + (r * (10 - j)) / 24, a * (10 - j) * 0.095);
+    g.globalAlpha = originalAlpha * (a * (10 - j) * 0.095);
+    g.lineWidth = 1 + (r * (10 - j)) / 24;
+    g.beginPath();
+    g.moveTo(last[0], last[1]);
+    g.lineTo(next[0], next[1]);
+    g.stroke();
     last = next;
   }
+  g.globalAlpha = originalAlpha;
   star(g, x, y, r, color, a);
 }
 function ground(g, p, t, front) {

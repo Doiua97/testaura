@@ -133,3 +133,18 @@ test('catalogue discovery, loading errors, timeouts and a restart do not strand 
   assert.equal(bench.view, null);
   assert.equal(bench.state.reports.profile.length, 2);
 });
+test('a hot pair survives eviction even if it was created first', () => {
+  const pool = createPool(2);
+  const a = pool.get('a', () => ({}));
+  const b = pool.get('b', () => ({}));
+  for (let i = 0; i < 1000; i++) assert.equal(pool.get('a'), a);
+  pool.get('c', () => ({}));
+  assert.equal(pool.get('a'), a);
+  assert.notEqual(
+    pool.get('b', () => ({})),
+    b,
+  );
+  assert.equal(pool.size(), 2);
+  pool.clear();
+  assert.equal(pool.size(), 0);
+});

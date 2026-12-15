@@ -17,8 +17,8 @@ export function createRenderer() {
   let tokens = new WeakMap();
   const outlines = new Map();
   function setup(p) {
-    const layer = () => ({ g: buffer(width, height), tick: -1 });
-    return { p, layers: [layer(), layer()] };
+    const layer = (w, h) => ({ g: buffer(w, h), tick: -1 });
+    return { p, layers: [layer(pixelFrame.backWidth, pixelFrame.backHeight), layer(width, height)] };
   }
   function render(active, layer, t, front, head) {
     const { p } = active;
@@ -52,7 +52,7 @@ export function createRenderer() {
     }
   }
   // Capture only the active sprite frame. Never read pixels from the game canvas.
-  let sprite = null;
+  const sprite = { image: null, sx: 0, sy: 0, w: 0, h: 0 };
   const probe = {
     globalAlpha: 1,
     save() {},
@@ -61,14 +61,13 @@ export function createRenderer() {
     strokeRect() {},
     fillText() {},
     drawImage(image, sx, sy, w, h) {
-      if (arguments.length === 9 && w > 0 && h > 0 && w <= 256 && h <= 256 && (!sprite || sprite.h < h))
-        sprite = {
-          image,
-          sx,
-          sy,
-          w,
-          h,
-        };
+      if (arguments.length === 9 && w > 0 && h > 0 && w <= 256 && h <= 256 && sprite.h < h) {
+        sprite.image = image;
+        sprite.sx = sx;
+        sprite.sy = sy;
+        sprite.w = w;
+        sprite.h = h;
+      }
     },
   };
   function spriteOutline(hero, p) {
@@ -79,7 +78,7 @@ export function createRenderer() {
     if (outline) outline.used = true;
     try {
       hero.drawIcon(probe, true);
-      if (!sprite) return null;
+      if (!sprite.image) return null;
       const { image, sx, sy, w, h } = sprite;
       if (
         outline?.image === image &&
@@ -120,7 +119,8 @@ export function createRenderer() {
     } catch {
       return null;
     } finally {
-      sprite = null;
+      sprite.image = null;
+      sprite.h = 0;
     }
   }
   function paint(ctx, p, t, front, frame) {
@@ -136,7 +136,7 @@ export function createRenderer() {
       : active.layers[Number(front)];
     if (clip) layer.idle = null;
     const generated = updateLayer(active, layer, t, front, frame, render, mask);
-    ctx.save();
+    if (!frame.isolated) ctx.save();
     try {
       ctx.imageSmoothingEnabled = false;
       const scale = frame.scale;
@@ -156,7 +156,7 @@ export function createRenderer() {
         }
       }
     } finally {
-      ctx.restore();
+      if (!frame.isolated) ctx.restore();
     }
     return generated;
   }
@@ -172,14 +172,14 @@ export function createRenderer() {
     if (frame.labels?.paint(g, frame, cy, m, paintLabel)) return;
     paintLabel(g, frame, x, cy);
   }
-  function paintLabel(g, frame, x, cy) {
+  function paintLabel(g, frame, x, cy, measured) {
     const { p, nick, t } = frame;
     g.font = 'bold 12px Arimo, Arial, sans-serif';
     g.textBaseline = 'middle';
     g.textAlign = 'center';
     g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
-    const half = max(34, Math.ceil(min(180, g.measureText(nick).width) / 2) + 15);
+    const half = max(34, Math.ceil((measured ?? min(180, g.measureText(nick).width)) / 2) + 15);
     g.fillStyle = '#100f1cef';
     g.fillRect(x - half, cy - 9, half * 2, 19);
     g.fillStyle = p.c;
