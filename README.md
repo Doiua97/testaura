@@ -1,10 +1,10 @@
-# Aura Lab 0.8.0 — Margonem NI
+# Aura Lab 0.9.0 — Margonem NI
 
 Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od panelu Doiua Addons i Cloudflare.
 
 ## Instalacja i ustawienia
 
-**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.8.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
+**Masz loader 0.6.0?** Odśwież grę. W oknie **✦ Aury** zobaczysz numer silnika 0.9.0. Wersja instalatora w Tampermonkey pozostaje 0.6.0. Przy pierwszej instalacji lub starszym skrypcie wykonaj poniższe kroki.
 
 1. [Zaktualizuj Aura Lab w Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). Wybierz aktualizację istniejącego skryptu. Przy przejściu z 0.5.0 Tampermonkey może poprosić o dostęp do `raw.githubusercontent.com`.
 2. Odśwież grę i otwórz **✦ Aury**. Dodatek odczytuje poprzedni wybór, skalę, ustawienia nicku i pozycję panelu z klucza `aura-lab`. Przycisk i nagłówek okna można przeciągać. Menu Tampermonkey pozwala przywrócić przycisk.
@@ -12,16 +12,41 @@ Lokalne laboratorium 37 animowanych aur. Repozytorium pozostaje niezależne od p
 4. Włącz **Symulację**, aby podejrzeć aury innych graczy. Prawy koniec suwaka oznacza **Wszyscy widoczni gracze**. Pozostałe pozycje pozwalają ręcznie wybrać limit od 1 do 200 innych graczy. Dostępne są aury losowe, tylko HD, tylko pikselowe lub takie jak Twoja. Przypisania są lokalne i nie opisują ustawień tych osób. Po odświeżeniu symulacja jest wyłączona.
 5. W **Diagnostyce** wybierz **Na żywo**, **Pamięć** albo **Test A/B**. Przełączanie widoków nie zmienia zapisanej konfiguracji.
 
-## Jak zmierzyć wpływ aur na płynność gry
+## Automatyczny test wydajności
 
-1. Wybierz aurę i opcjonalnie włącz symulację. Poczekaj na załadowanie grafik. Do porównania HD i efektów pikselowych możesz wykonać osobne próby z różnymi grupami w zakładce **Symulacja**.
-2. Zostań w jednym miejscu. Wybierz **Diagnostyka → Test A/B → Rozpocznij test**. Przez około 24 sekundy pozostaw ten widok otwarty. Unikaj zmiany powiększenia, rozmiaru okna i innych obciążających czynności.
-3. Porównaj obie kolumny. Różnica FPS oznacza wynik z aurami pomniejszony o wynik bez nich. Przy limicie 60 FPS oba odczyty mogą być identyczne. Sprawdź również P95, najdłuższą klatkę i liczbę klatek trwających co najmniej 50 ms.
-4. **Kopiuj wynik** kopiuje lokalny raport z warunkami i pomiarami bez nicków, pozycji i identyfikatorów graczy. Jeśli schowek jest niedostępny, użyj Ctrl+C na zaznaczonym tekście. Raport zostaje w pamięci karty do następnej próby lub odświeżenia gry.
+1. Stań w miejscu, w którym widać innych graczy. Otwórz **✦ Aury → Diagnostyka → Test A/B** i kliknij **Rozpocznij test**. Nie musisz wybierać aury ani włączać symulacji.
+2. Zostaw ten widok otwarty i nie ruszaj postacią. Osiem prób trwa około 3 min 25 s plus czas ładowania i ewentualnych powtórek. Panel pokazuje numer próby, etap i ostatnią liczbę graczy z narysowaną aurą. Własną postać pokazuje osobno.
+3. Po zakończeniu wybierz **Kopiuj raport**. Jeśli przeglądarka blokuje schowek, użyj Ctrl+C na zaznaczonym tekście. Raport zostaje w pamięci karty do nowego testu lub odświeżenia. Nie zawiera danych identyfikujących graczy. Dodatek nigdzie go nie wysyła.
 
-Test ma cztery etapy po 6 sekund w kolejności bez aur, z aurami, z aurami, bez aur. Pierwszą sekundę każdego etapu pomija, co daje około 10 sekund pomiaru na wariant. Wariant bez aur pomija przygotowanie i rysowanie warstw aur oraz ramek nicków na mapie. Nie zmienia ustawień, przypisań symulacji, HUD-u ani czatu. Zachowuje załadowane zasoby i wstrzymuje automatyczną zmianę tempa na podstawie FPS do zakończenia próby. Po teście wraca normalne rysowanie.
+| Próba | Postacie | Aury | Skala | Ramki nicków |
+|---|---|---|---:|---|
+| 1 | Własna | HD | 65% | Wył. |
+| 2 | Własna | Ten sam wzór HD | 145% | Wył. |
+| 3 | Własna | Pikselowa | 100% | Wył. |
+| 4 | Wszyscy widoczni | HD | 100% | Wył. |
+| 5 | Wszyscy widoczni | Pikselowe | 100% | Wył. |
+| 6 | Wszyscy widoczni | HD i pikselowe | 100% | Wył. |
+| 7 | Wszyscy widoczni | Wspólny wzór HD | 100% | Wył. |
+| 8 | Wszyscy widoczni | Te same przypisania co w próbie 6 | 100% | Wł. |
 
-Ruch własnej postaci, zmiana mapy lub powiększenia, walka, zamknięcie panelu, opuszczenie widoku testu i ukrycie karty przerywają próbę. Test można też przerwać ręcznie. Przy zbyt małej liczbie próbek lub brakujących aurach w trakcie pomiaru program nie wystawia wyniku. Jeśli podczas rysowania wykryje zmianę liczby lub zestawu efektów, oznaczy wynik jako orientacyjny. Na pomiar wpływają także inne elementy gry, pozostałe dodatki i obciążenie komputera. Warto powtórzyć test w tym samym miejscu.
+Seria przejmuje wybrany wzór dla własnej postaci w próbach odpowiedniej rodziny. Dla drugiej rodziny lub wyłączonej aury korzysta z **Relikwiarza Otchłani** i **Dziewięciu ogonów**. W próbach 4 i 5 silnik losuje kolejność wzorów w każdej rodzinie. Gracze powtarzający dany wzór HD dostają wspólny wzór pikselowy. Przy tej samej grupie liczba wzorów i rozkład powtórzeń w obu próbach są takie same. Dla porównywalności silnik wykorzystuje do 17 wzorów na rodzinę. Po przekroczeniu tej liczby wzory się powtarzają, a wszyscy widoczni gracze zachowują aury. W próbach mieszanych postać własna nosi HD, a pozostali gracze dostają na przemian wzory pikselowe i HD. Przypisania mieszane są wspólne dla prób 6 i 8. Liczą się rzeczywiście widoczne postacie z mapy. Ręczny limit symulacji nie obowiązuje w trakcie testu.
+
+Każda próba czeka na grafiki i przygotowuje bufory przez co najmniej 1,2 s. Potem rozpoczyna cztery etapy po 6 sekund w kolejności bez aur, z aurami, z aurami, bez aur. Pierwszą sekundę każdego etapu pomija, co daje około 10 sekund pomiaru na wariant. Wariant bez aur pomija przygotowanie i rysowanie warstw aur oraz ramek nicków na mapie. HUD i czat pozostają bez zmian. Silnik stosuje reguły odległości i liczebności grupy. Na czas serii wstrzymuje zmianę tempa na podstawie FPS.
+
+Po zakończeniu lub przerwaniu wracają zwykłe ustawienia podglądu i symulacji. Seria korzysta z odrębnych ustawień tymczasowych. Zachowuje już zdekodowane grafiki między próbami, aby nie pobierać ich ponownie, a bufory rysowania przygotowuje od nowa. Pamięć w raporcie obejmuje grafiki aktualnie wymagane przez próbę oraz zachowane bufory tej próby po rozgrzaniu. Zakończenie serii przywraca zwykłe zasady zwalniania zasobów.
+
+### Jak liczona jest grupa
+
+Liczba graczy wynika z bieżącego rysowania mapy. Jedna postać liczy się raz po narysowaniu pierwszej warstwy jej aury. Druga warstwa i ramka nicku nie zwiększają licznika. Gracze korzystający z tego samego wzoru liczą się osobno. Postacie ukryte, poza obszarem rysowania i czekające na grafikę są pomijane.
+
+W trakcie próby liczba graczy może rosnąć albo maleć. Samo wejście i wyjście innych graczy nie uruchamia pomiaru od początku. W etapach bez aur panel zachowuje ostatni odczyt. Kolumna **Osób** podaje liczbę lub zakres, a raport dodatkowo średnią na klatkę i liczbę innych graczy. Statystyki obejmują tylko mierzone klatki z włączonymi efektami, po rozgrzaniu. Próbę grupową bez innych graczy w całej mierzonej części program oznacza jako pominiętą.
+
+### Kiedy wynik wymaga ostrożności
+
+- Jeśli przez około 3 s nie ma innych widocznych graczy, program pomija daną próbę grupową i podaje przyczynę w raporcie. Przy chwilowym braku własnej postaci podczas pomiaru próba może powtórzyć się raz. Nieudana próba nie blokuje następnych.
+- Ruch postaci, zmiana mapy lub widoku, walka, zamknięcie panelu, opuszczenie widoku testu i ukrycie karty przerywają serię. Można ją też zatrzymać przyciskiem **Przerwij test**. Ukończone wyniki pozostają dostępne do skopiowania.
+- Różnica FPS oznacza wynik z aurami pomniejszony o wynik bez nich. Przy limicie klatek oba odczyty mogą być identyczne. Sprawdź również P95, najdłuższą klatkę i liczbę klatek trwających co najmniej 50 ms.
+- Gwiazdka oznacza wykrytą zmianę składu lub tempa aur podczas pomiaru. Przed porównaniem dwóch prób sprawdź liczbę postaci i wzorów. Gracze mogą się przemieszczać. Na wynik wpływają także inne elementy gry, pozostałe dodatki i obciążenie komputera.
 
 ### Jak czytać diagnostykę
 
@@ -92,13 +117,13 @@ python tests/diagnostics.py
 
 Skrypt budujący generuje `src/catalog.js`, rejestry `src/auras/hd.js` i `src/auras/pixel.js` oraz moduły w `dist`. Nową aurę dodaj w pliku o nazwie zgodnej z jej unikatowym ID i wybierz wolny numer `order` w grupie. Dla HD dodaj obraz 512 × 512 i ramkę 512 × 128 dla stylu `layers` lub 512 × 110 dla stylu `pieces`. Po zmianie liczby aur zaktualizuj testy katalogu i oczekiwaną listę w teście przeglądarkowym.
 
-Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie czterech klatek każdej aury z wersją 0.7.0 oraz test obciążenia można uruchomić w powłoce Bash.
+Testy korzystają z lokalnych plików wydania i symulacji API klienta oraz Tampermonkey. Zmienna `CHROMIUM` pozwala podać ścieżkę do własnego Chromium. Test diagnostyki sprawdza przebieg prób, przywracanie podglądu, pamięć i kopiowanie wyniku przy sterowanym zegarze. Porównanie czterech klatek każdej aury z wersją 0.8.0 oraz test obciążenia można uruchomić w powłoce Bash.
 
 ```sh
-git worktree add --detach ../testaura-070 140e088597f111bea950bfa5a7000a9516542aa1
-BASELINE=../testaura-070 python tests/browser.py
-BASELINE=../testaura-070 CASES="mixed-100 mixed-200 same-200" python tests/crowd.py
-BASELINE=../testaura-070 CASES="sizes-200" TRIALS=1 FRAMES=60 python tests/crowd.py
+git worktree add --detach ../testaura-080 f744c7cd16a87a42a4d339ca2405f3ff228b4f91
+BASELINE=../testaura-080 python tests/browser.py
+BASELINE=../testaura-080 CASES="mixed-100 mixed-200 same-200" python tests/crowd.py
+BASELINE=../testaura-080 CASES="sizes-200" TRIALS=1 FRAMES=60 python tests/crowd.py
 ```
 
 Test obciążenia działa w Chromium bez GPU przy symulowanym zegarze 60 Hz. Mierzy czas rysowania całej uproszczonej sceny po rozgrzaniu buforów. Stały zegar ułatwia porównanie przy takim samym przebiegu animacji. Reakcję na spadek FPS sprawdzają osobne testy jednostkowe. Przy porównaniu z wersją 0.6.0 test rozszerza jej suwak liczby postaci wyłącznie w przeglądarce testowej. Wyniki w grze zależą od sprzętu, skali oraz pozostałych elementów mapy.

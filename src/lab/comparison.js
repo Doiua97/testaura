@@ -15,12 +15,12 @@ export function createComparison(now) {
     first = null;
     enabled = baseline = null;
   }
-  function begin(context = {}) {
+  function begin(context = {}, startedAt = now()) {
     state.context = context;
     first = null;
     since = null;
     index = count = 0;
-    previous = now();
+    previous = startedAt;
     enabled = samples();
     baseline = samples();
     Object.assign(state, { running: true, result: null, reason: '', step: 1, on: false, progress: 0 });
@@ -33,6 +33,8 @@ export function createComparison(now) {
     check(t);
     if (!state.running) return true;
     const h = e.hero;
+    const applied = metrics.painted ?? metrics.drawn;
+    const hdApplied = metrics.paintedHD ?? metrics.hd;
     if (!first) {
       if (!metrics.drawn || metrics.drawn !== metrics.visible) {
         cancel('Poczekaj na wczytanie efektów.');
@@ -45,11 +47,12 @@ export function createComparison(now) {
         width: canvas?.width,
         height: canvas?.height,
         zoom,
-        min: metrics.drawn,
-        max: metrics.drawn,
+        min: Infinity,
+        max: 0,
+        total: 0,
         groups: metrics.groups,
-        hd: metrics.hd,
-        pixel: metrics.pixel,
+        hd: hdApplied,
+        pixel: applied - hdApplied,
         level: metrics.level,
         signature: metrics.signature,
         changed: false,
@@ -70,22 +73,26 @@ export function createComparison(now) {
       return true;
     }
     if (state.on) {
-      if (!metrics.drawn || metrics.drawn !== metrics.visible) {
+      if (!applied || (!state.context.crowd && metrics.drawn !== metrics.visible)) {
         cancel('Zmieniła się dostępność aur. Poczekaj na wczytanie efektów.');
         return true;
       }
-      a.min = Math.min(a.min, metrics.drawn);
-      a.max = Math.max(a.max, metrics.drawn);
       if (
+        applied !== metrics.visible ||
         a.groups !== metrics.groups ||
-        a.hd !== metrics.hd ||
-        a.pixel !== metrics.pixel ||
+        a.hd !== hdApplied ||
+        a.pixel !== applied - hdApplied ||
         a.signature !== metrics.signature ||
         a.level !== metrics.level
       )
         a.changed = true;
     }
     if (previous - since >= warmup && t > previous) {
+      if (state.on) {
+        a.min = Math.min(a.min, applied);
+        a.max = Math.max(a.max, applied);
+        a.total += applied;
+      }
       (state.on ? enabled : baseline).add(t - previous, state.on ? cost : null);
       count++;
     }
@@ -99,12 +106,14 @@ export function createComparison(now) {
       count = 0;
       if (++index === phases.length) {
         const { min, max, groups, hd, pixel, level, changed } = a;
+        const on = enabled.summary();
         state.result = {
           context: state.context,
           zoom: a.zoom,
           signature: a.signature,
           off: baseline.summary(),
-          on: enabled.summary(),
+          on,
+          average: a.total / on.frames,
           min,
           max,
           groups,

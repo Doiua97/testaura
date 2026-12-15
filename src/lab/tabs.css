@@ -97,24 +97,39 @@ fieldset:disabled {
   border-color: #9c8450;
   background: #39342b;
 }
+.test-help > div {
+  padding-top: 5px;
+}
+.test-help strong {
+  font-size: 12px;
+}
+.phase {
+  font-size: 11px;
+  color: #ded9cc;
+  text-align: center;
+  margin: 2px 0 7px;
+}
 .results {
   display: grid;
-  grid-template-columns: 0.82fr 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  column-gap: 4px;
   font-variant-numeric: tabular-nums;
+  line-height: 1.28;
 }
 .results > * {
   padding: 3px 0;
   border-bottom: 1px solid #363640;
 }
 .results b {
+  font-weight: normal;
   color: #f5dc9c;
   text-align: right;
   white-space: nowrap;
 }
-.result-meta {
-  grid-column: 1/-1;
+.results > *:nth-child(-n + 4) {
+  color: #c1becc;
+  font-size: 10px;
 }
-.results .warning,
 .metric b.warning {
   color: #ffa392;
 }
@@ -125,4 +140,14 @@ fieldset:disabled {
   padding: 4px;
   background: #101117;
   border: 1px solid #484550;
+}
+.population {
+  font-size: 11px;
+  text-align: center;
+  color: #e9d8bb;
+  padding-bottom: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.results span {
+  overflow-wrap: anywhere;
 }

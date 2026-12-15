@@ -4,7 +4,7 @@ import { createMapAdapter } from '../integration/map.js';
 import { clientNames } from '../names/client.js';
 import { createPanel } from './panel.js';
 import { githubTextures } from './github.js';
-import { createComparison } from './comparison.js';
+import { createSeries } from './series.js';
 import { simulation } from './simulation.js';
 
 export const version = __VERSION__;
@@ -60,7 +60,7 @@ export function start(host) {
     loadPair: host.loadPair ?? githubTextures(host.read),
     notify: () => panel?.setStatus(),
   });
-  const comparison = createComparison(() => win.performance.now());
+  const comparison = createSeries({ now: () => win.performance.now(), catalog, settings: state, runtime });
   const scene = createMapAdapter({
     comparison,
     runtime,
@@ -113,8 +113,7 @@ export function start(host) {
       ...scene.metrics,
       ...runtime.stats(),
       fault,
-      scale: state.scale,
-      mapLabels: state.nick && state.mapNick,
+      connected: Boolean(engine),
     }),
     readStatus,
   });
@@ -126,7 +125,7 @@ export function start(host) {
     try {
       const testing = comparison.state.running;
       scene.draw(engine);
-      if (testing && comparison.state.result) comparison.confirm(scene.metrics);
+      if (testing) comparison.confirm(scene.metrics);
     } catch (error) {
       scene.clear();
       fail(error);

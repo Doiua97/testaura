@@ -42,6 +42,7 @@ def check(browser):
     assert metric("fps") == "50,0"
     assert metric("hdMs") == "0,03 ms" and metric("pixelMs") == "0,06 ms"
     assert metric("drawn") == "3 / 3"
+    assert metric("people") == "3 (1 + 2)"
     lab.get_by_text("Pamięć", exact=True).click()
     assert int(metric("buffers")) >= 3
 
@@ -53,27 +54,61 @@ def check(browser):
     lab.get_by_text("Test A/B", exact=True).click()
     button = lab.locator("#compare")
     copy = lab.locator("#copy-result")
-    button.click()
-    assert page.evaluate("step()") == 0
-    assert page.evaluate("repeat(299)") == 0
-    assert page.evaluate("step()") == 9
-    assert page.evaluate("repeat(599)") == 9
-    assert page.evaluate("step()") == 0
-    assert page.evaluate("repeat(300)") == 9
-    copy.wait_for(state="visible")
-    report = lab.locator(".report").input_value()
-    assert (
-        "50,0 FPS" in report and "500 klatek" in report and "0,06 ms" in report
-    ), report
+
+    def series():
+        button.click()
+        assert button.inner_text() == "Przerwij test"
+        # Yield between bursts to let the asynchronous, verified WebP loader finish.
+        for _ in range(160):
+            page.evaluate("""()=>{
+                const root = document.querySelector('#doiua-aura-lab').shadowRoot;
+                const before = requestLog.length;
+                for(let n=0;n<40;n++) {
+                    if(window.testRoster){
+                      if(n%4===0)root.querySelectorAll('.section-button')[2].click();
+                      const vary=root.querySelector('.test-info').textContent.includes('Próba 7 / 8');
+                      window.extras=vary?testRoster.slice(0,[2,8,4][n%3]):testRoster;
+                    }
+                    step(100);
+                    if (requestLog.length!==before)break;
+                }
+                root.querySelectorAll('.section-button')[2].click();
+            }""")
+            if copy.is_visible():
+                break
+            page.wait_for_timeout(12)
+        assert copy.is_visible(), lab.locator(".test-info").inner_text()
+        return lab.locator(".report").input_value()
+
+    report = series()
+    assert "8/8 pomiarów" in report and report.count("Bez aur  ") == 8, report
     assert (
         "Doiua" not in report
         and "Tester" not in report
         and "orientacyjny" not in report
     )
     assert "Pamięć" in report and "100%" in report
-    assert page.evaluate(
-        "JSON.stringify(saved)===before && requestLog.length===downloads"
+    assert "NaN" not in report and "undefined" not in report
+    parts = report.split("\n\n")[1:9]
+    assert (
+        "65%" in parts[0] and "145%" in parts[1] and "Relikwiarz Otchłani" in parts[1]
     )
+    assert "HD 0 • pikselowe 1" in parts[2]
+    assert "HD 3 • pikselowe 0" in parts[3]
+    assert "HD 0 • pikselowe 3" in parts[4]
+    assert "HD 2 • pikselowe 1" in parts[5]
+    assert "HD 3 • pikselowe 0" in parts[6] and "wzory 1 " in parts[6]
+    assert "ramki wył." in parts[5] and "ramki wł. (3)" in parts[7]
+    assert parts[5].splitlines()[2] == parts[7].splitlines()[2]
+    # The fixture timer charges every layer the same amount, including names.
+    assert "HD 0,04 ms" in parts[5] and "HD 0,06 ms" in parts[7]
+    assert page.evaluate("step()") == 9
+    assert page.evaluate("JSON.stringify(saved)===before")
+    assert lab.locator("#simulate").is_checked()
+    assert lab.locator("#sim-mode").input_value() == "pixel"
+    assert lab.locator("#aura-select").input_value() == "abyss"
+    assert lab.locator(".results").evaluate("(e)=>e.scrollWidth<=e.clientWidth")
+    assert page.evaluate("requestLog.length===new Set(requestLog).size")
     page.evaluate(
         "Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}},configurable:true})"
     )
@@ -96,7 +131,8 @@ def check(browser):
         "timeout",
     ]:
         button.click()
-        assert page.evaluate("step()") == 0, change
+        assert page.evaluate("step()") == 2, change
+        assert page.evaluate("repeat(70)") == 0, change
         if change == "battle":
             assert page.evaluate("setBattle(true);step()") == 0
             page.evaluate("setBattle(false)")
@@ -128,12 +164,10 @@ def check(browser):
         assert button.is_enabled() and button.inner_text() == "Rozpocznij test", change
         assert not copy.is_visible(), change
     button.click()
-    assert page.evaluate("step()") == 0
-    assert page.evaluate("repeat(901)") == 0
-    page.evaluate("showOthers(1)")
-    assert page.evaluate("repeat(299)") == 6
-    copy.wait_for(state="visible")
-    assert "orientacyjny" in lab.locator(".report").input_value()
+    page.evaluate("repeat(1270)")
+    button.click()
+    assert "1/8 pomiarów" in lab.locator(".report").input_value()
+    assert page.evaluate("step()") == 9
     lab.get_by_text("Symulacja", exact=True).click()
     lab.locator("#simulate").uncheck()
     page.evaluate("repeat(650)")
@@ -145,11 +179,36 @@ def check(browser):
     assert page.evaluate("step()") == 0
     lab.get_by_text("Diagnostyka", exact=True).click()
     lab.get_by_text("Test A/B", exact=True).click()
-    assert button.is_disabled()
+    assert button.is_enabled()
+    page.evaluate("showOthers(0)")
+    report = series()
+    assert "3/8 pomiarów" in report and report.count("Pominięto") == 5, report
+    assert (
+        page.evaluate("step()") == 0
+        and lab.locator("#aura-select").input_value() == "none"
+    )
+    assert not lab.locator("#simulate").is_checked()
+    page.evaluate("showOthers(13);window.testRoster=extras.slice()")
+    saved = page.evaluate("JSON.stringify(saved)")
+    report = series()
+    assert "8/8 pomiarów" in report and page.evaluate("step()") == 0
+    parts = report.split("\n\n")[1:9]
+    assert "HD 14 • pikselowe 0 • wzory 14 " in parts[3], report
+    assert "HD 0 • pikselowe 14 • wzory 14 " in parts[4]
+    assert "HD 7 • pikselowe 7 • wzory 14 " in parts[5]
+    assert "wzory 1 " in parts[6]
+    assert "Gracze z aurą  3–9" in parts[6] and "pozostali 2–8" in parts[6], parts[6]
+    assert "orientacyjny" in parts[6]
+    assert "Gracze z aurą  14 • średnio 14,0" in parts[5]
+    assert "Gracze z aurą  1 • średnio 1,0" in parts[0]
+    assert "ramki wł. (14)" in parts[7], parts[7]
+    assert parts[5].splitlines()[2] == parts[7].splitlines()[2]
+    assert page.evaluate("JSON.stringify(window.saved)") == saved
+    assert not lab.locator("#simulate").is_checked()
     assert not errors, errors
     page.close()
     print(
-        "PASS A/B, live timings, memory accounting, automatic cleanup, copy and fallback, 9 interruptions, changed scene and no settings/network side effects"
+        "PASS 8 automatic A/B trials, preserved settings, live timings, memory cleanup, copying, fallback, 9 interruptions, partial results, solo skips and restart from disabled"
     )
 
 

@@ -125,7 +125,7 @@ if __name__ == "__main__":
         assert select.input_value() == "abyss"
         assert (
             json.loads((ROOT / "manifest.json").read_text())["version"]
-            in page.locator("#doiua-aura-lab").locator("strong").inner_text()
+            in page.locator("#doiua-aura-lab").locator(".head strong").inner_text()
         )
         scale = page.locator("#doiua-aura-lab").locator("#aura-size")
         stats = []

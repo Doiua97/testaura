@@ -88,9 +88,15 @@ export function createMapAdapter({
     labels = createLabels();
   const sample = samples(),
     cost = { scene: 0, hd: 0, pixel: 0 };
-  let cacheNames = false;
+  let cacheNames = false,
+    trial = null;
   const metrics = {
     ...sample.summary(),
+    painted: 0,
+    own: 0,
+    paintedHD: 0,
+    selfDrawn: false,
+    names: 0,
     hd: 0,
     pixel: 0,
     signature: 0,
@@ -118,6 +124,13 @@ export function createMapAdapter({
             g.scale(f.scale, f.scale);
             if (f.opacity < 1) g.globalAlpha *= f.opacity;
             f.renderer.paint(g, f.p, f.t, kind === 'front', f);
+            // Count an actor once after a successful aura layer. A label alone is not an aura.
+            if (!f.painted) {
+              f.painted = true;
+              metrics.painted++;
+              if (f.self) metrics.own = 1;
+              if (f.p.kind === 'hd') metrics.paintedHD++;
+            }
           }
         } catch (error) {
           broken.add(f.p.id);
@@ -134,6 +147,9 @@ export function createMapAdapter({
   }
   function clear() {
     for (let i = 0; i < metrics.drawn; i++) slots[i].f.hero = null;
+    metrics.painted = metrics.paintedHD = metrics.own = 0;
+    metrics.names = 0;
+    metrics.selfDrawn = false;
     metrics.hd =
       metrics.pixel =
       metrics.signature =
@@ -163,6 +179,7 @@ export function createMapAdapter({
     resetClock();
     slots.length = 0;
     broken.clear();
+    trial = null;
     runtime.reset(keep);
     mapKey = null;
   }
@@ -170,16 +187,25 @@ export function createMapAdapter({
     comparison?.cancel('Ukryto kartę. Powtórz test.');
     clear();
     resetClock();
+    if (trial) {
+      trial = null;
+      runtime.setTrial(false);
+    }
     runtime.request([]);
   }
 
   function draw(e, tm) {
-    const current = resolve(e.hero, true);
     const key = e.map?.d?.id ?? e.map;
-    if (mapKey !== null && key !== mapKey) reset(current);
+    if (mapKey !== null && key !== mapKey) reset(resolve(e.hero, true));
     mapKey = key;
     if (!e.map?.getDrawable?.() || e.battle?.getShow?.()) {
       comparison?.cancel('Mapa jest niedostępna lub trwa walka.');
+      if (trial) {
+        trial = null;
+        runtime.setTrial(false);
+        resetClock();
+      }
+      const current = resolve(e.hero, true);
       clear();
       if (current) wanted.push(current);
       runtime.request(wanted);
@@ -210,9 +236,18 @@ export function createMapAdapter({
     }
     cost.scene = cost.hd = cost.pixel = 0;
     clear();
+    const nextTrial = comparison?.profile ?? null;
+    if (nextTrial !== trial) {
+      trial = nextTrial;
+      runtime.setTrial(Boolean(trial));
+      resetClock();
+    }
     if (!enabled) return;
+    const view = trial ?? settings;
+    const choose = trial?.resolve ?? resolve;
+    const current = choose(e.hero, true);
     if (current) wanted.push(current);
-    const limit = maxOthers();
+    const limit = trial ? (trial.crowd ? Infinity : 0) : maxOthers();
     if (!current && !limit) {
       runtime.request(wanted);
       labels.clear();
@@ -224,14 +259,14 @@ export function createMapAdapter({
     const hasHero = e.hero && list.includes(e.hero) && position(e.hero, anchor);
     const width = canvas?.width / zoom || Infinity,
       height = canvas?.height / zoom || Infinity;
-    const withNames = settings.nick && settings.mapNick;
+    const withNames = view.nick && view.mapNick;
     const consider = (h, self) => {
       if (!visible(e, h)) return false;
       const item = slots[metrics.drawn] ?? (slots[metrics.drawn] = slot()),
         f = item.f;
       if (self) Object.assign(f, anchor);
       else if (!position(h, f)) return false;
-      f.scale = (Math.max(0.8, Math.min(1.5, f.height / 48)) * settings.scale) / 100;
+      f.scale = (Math.max(0.8, Math.min(1.5, f.height / 48)) * view.scale) / 100;
       // Retain partially visible rings, ornaments and wide nameplates at the edges.
       const pad = Math.max(136, Math.ceil(126 * f.scale) + 20);
       if (
@@ -243,18 +278,20 @@ export function createMapAdapter({
         metrics.skipped++;
         return false;
       }
-      const p = self ? current : resolve(h, false);
+      const p = self ? current : choose(h, false);
       if (!p || broken.has(p.id)) return false;
       const distance = hasHero ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
       f.self = self;
       f.group = cadence.add(p, distance, self, f);
       metrics.visible++;
       if (!runtime.ready(p)) return true;
+      f.painted = false;
       f.p = p;
       f.renderer = runtime.renderer(p);
       f.hero = h;
       f.opacity = !self && selfDrawn && distance < 1.25 ? 0.48 + (0.52 * distance) / 1.25 : 1;
       f.nick = withNames ? String(h.getNick?.() || h.d?.nick || '') : '';
+      if (f.nick) metrics.names++;
       metrics.drawn++;
       if (p.kind === 'hd') metrics.hd++;
       else metrics.pixel++;
@@ -263,7 +300,7 @@ export function createMapAdapter({
     let selfDrawn = false;
     if (current && hasHero) {
       consider(e.hero, true);
-      selfDrawn = metrics.drawn > 0;
+      metrics.selfDrawn = selfDrawn = metrics.drawn > 0;
     }
     if (limit > 0 && e.others) {
       const actors = typeof e.others.getById === 'function' ? null : e.others.getAll?.();

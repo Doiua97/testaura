@@ -5,6 +5,8 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     images = new Map(),
     pending = new Map(),
     failed = new Map();
+  let testing = false,
+    trimNext = false;
   let wanted = new Map(),
     closed = false;
   const ready = (p) => !!p && renderers.has(p.kind) && (p.kind === 'pixel' || images.has(p.id));
@@ -25,6 +27,7 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     return modules.get(kind);
   }
   function trim() {
+    if (testing) return;
     let spare = 0;
     for (const key of [...images.keys()].reverse()) {
       if (!wanted.has(key) && ++spare > 3) images.delete(key);
@@ -94,6 +97,7 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
   }
   // Keep the hero's texture across maps, but drop the previous crowd and all frame buffers.
   function reset(keep) {
+    testing = trimNext = false;
     request(keep ? [keep] : []);
     for (const id of images.keys()) if (id !== keep?.id) images.delete(id);
     for (const r of renderers.values()) r.reset();
@@ -107,12 +111,22 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
   function prune(t) {
     for (const renderer of renderers.values()) renderer.prune?.(t);
   }
+  function setTrial(value) {
+    testing = value;
+    trimNext = !value;
+    // Keep decoded images between scenarios, but measure only this scenario's surfaces.
+    for (const r of renderers.values()) r.reset();
+  }
   function stats() {
     const decoded = [...images.values()].reduce(
       (sum, { art, name }) => sum + 4 * (art.width * art.height + name.width * name.height),
       0,
     );
+    let activeDecoded = 0;
+    for (const [id, { art, name }] of images)
+      if (wanted.has(id)) activeDecoded += 4 * (art.width * art.height + name.width * name.height);
     return {
+      activeDecoded,
       textures: images.size,
       hdBytes: renderers.get('hd')?.bytes?.() ?? 0,
       pixelBytes: renderers.get('pixel')?.bytes?.() ?? 0,
@@ -123,7 +137,15 @@ export function createEngine({ loadModule, loadPair, notify = () => {} }) {
     };
   }
   return {
-    request,
+    request(presets) {
+      request(presets);
+      if (trimNext) {
+        trimNext = false;
+        trim();
+      }
+    },
+    setTrial,
+    loading: () => pending.size,
     ready,
     renderer,
     reset,
