@@ -1,0 +1,189 @@
+export function clientNames({ win, doc, getEngine, state, catalog }) {
+  let nickStyle = null;
+  const palettes = Object.fromEntries(
+    [...catalog.values()].map((p) => [p.id, [p.c, p.light, p.metal, p.alt]]),
+  );
+  const nickEnabled = () => state.nick && catalog.has(state.id);
+  const heroNick = () => String(getEngine()?.hero?.getNick?.() || getEngine()?.hero?.d?.nick || '');
+  const ATTR = 'data-doiua-aura-nick',
+    MARK = 'doiua-aura-nick',
+    AUTHOR = 'data-doiua-aura-author';
+  const chatChannels = new Set(['GENERAL', 'GLOBAL', 'LOCAL', 'TRADE', 'GROUP', 'CLAN', 'PRIVATE']);
+  let chat = null,
+    styleAccount = '';
+  function mark(root, nick, full = false) {
+    if (!root || !nick || root.querySelector('.' + MARK)) return false;
+    const walker = doc.createTreeWalker(root, 4);
+    let text;
+    while ((text = walker.nextNode())) {
+      if (!text.data.startsWith(nick)) continue;
+      const rest = text.data.slice(nick.length);
+      if (rest && !/^[\s(]/.test(rest)) continue;
+      const value = full ? text.data : nick;
+      const span = doc.createElement('span');
+      span.className = MARK;
+      span.textContent = value;
+      text.parentNode.insertBefore(span, text);
+      text.data = text.data.slice(value.length);
+      if (!text.data) text.remove();
+      return true;
+    }
+    return false;
+  }
+  function onTip(data) {
+    if (!nickEnabled() || !data || data.object !== getEngine()?.hero || typeof data.text !== 'string') return;
+    try {
+      const tpl = doc.createElement('template');
+      tpl.innerHTML = data.text;
+      if (mark(tpl.content.querySelector('.info-wrapper .nick'), heroNick())) data.text = tpl.innerHTML;
+    } catch (error) {
+      console.warn('[Aura Lab] Dymek:', error);
+    }
+  }
+  function accountId(value) {
+    return /^[1-9]\d{0,19}$/.test(String(value ?? '')) ? String(value) : '';
+  }
+  function ownAuthor(client, data) {
+    if (!data || !chatChannels.has(data.channel) || data.style || data.town || data.systemRelatedBusinessCard)
+      return null;
+    const hero = client.hero?.d,
+      card = data.authorBusinessCard,
+      account = accountId(hero?.account);
+    if (!account || !card) return null;
+    const raw = card.getAcc?.(),
+      acc = accountId(raw),
+      nick = card.getNick?.();
+    if (typeof nick !== 'string' || !nick) return null;
+    if (acc) {
+      if (acc !== account) return null;
+    } else {
+      if (raw != null && raw !== 0 && raw !== '0' && raw !== '') return null;
+      const id = accountId(card.getId?.());
+      if (!id || id !== accountId(hero?.id)) return null;
+    }
+    return { account, channel: data.channel, nick };
+  }
+  function disconnectChat() {
+    chat?.stop();
+    chat = null;
+  }
+  function connectChat(client) {
+    const controller = client?.chatController,
+      wrapper = controller?.getChatMessageWrapper?.();
+    if (chat && chat.controller === controller && chat.wrapper === wrapper && chat.client === client) return;
+    disconnectChat();
+    const add = controller?.addMessage,
+      append = wrapper?.appendMessageToMessageWrapper;
+    if (typeof add !== 'function' || typeof append !== 'function') return;
+    let current = null,
+      enabled = true;
+    function receive(data, ...args) {
+      const previous = current;
+      current = null;
+      if (enabled)
+        try {
+          current = ownAuthor(client, data);
+        } catch {}
+      try {
+        return add.call(this, data, ...args);
+      } finally {
+        current = previous;
+      }
+    }
+    function insert(channel, author, row, ...args) {
+      if (enabled && current && current.channel === channel && current.nick === author) {
+        try {
+          const root = row?.[0] ?? row;
+          if (root?.matches?.('.new-chat-message'))
+            root.querySelector('.information-part .author-section')?.setAttribute(AUTHOR, current.account);
+        } catch {}
+      }
+      return append.call(this, channel, author, row, ...args);
+    }
+    controller.addMessage = receive;
+    wrapper.appendMessageToMessageWrapper = insert;
+    chat = {
+      client,
+      controller,
+      wrapper,
+      stop() {
+        enabled = false;
+        if (controller.addMessage === receive) controller.addMessage = add;
+        if (wrapper.appendMessageToMessageWrapper === insert) wrapper.appendMessageToMessageWrapper = append;
+      },
+    };
+  }
+  function syncNick() {
+    if (!getEngine() || getEngine() !== win.Engine) {
+      doc.documentElement.removeAttribute(ATTR);
+      return;
+    }
+    installNickStyle();
+    if (nickEnabled()) {
+      if (doc.documentElement.getAttribute(ATTR) !== state.id)
+        doc.documentElement.setAttribute(ATTR, state.id);
+      for (const hud of doc.querySelectorAll('.interface-layer .heroname')) mark(hud, heroNick(), true);
+    } else doc.documentElement.removeAttribute(ATTR);
+  }
+  function removeNick() {
+    doc.documentElement.removeAttribute(ATTR);
+    for (const el of doc.querySelectorAll('.' + MARK)) el.replaceWith(doc.createTextNode(el.textContent));
+  }
+  function refreshNick() {
+    syncNick();
+    try {
+      getEngine()?.hero?.updateTip?.();
+    } catch (error) {
+      console.warn('[Aura Lab] Dymek:', error);
+    }
+  }
+  function installNickStyle() {
+    const account = accountId(getEngine()?.hero?.d?.account);
+    if (nickStyle?.isConnected && styleAccount === account) return;
+    if (!nickStyle?.isConnected) {
+      nickStyle = doc.createElement('style');
+      nickStyle.id = 'doiua-aura-nick-style';
+      (doc.head || doc.documentElement).append(nickStyle);
+    }
+    styleAccount = account;
+    const rules = Object.entries(palettes).map(
+      ([id, colors]) =>
+        'html[' +
+        ATTR +
+        '="' +
+        id +
+        '"]{--al-chat-color:' +
+        colors[0] +
+        ';--al-nick-gradient:linear-gradient(105deg,' +
+        colors.concat(colors[0]).join(',') +
+        ')}',
+    );
+    const prefix = 'html[' + ATTR + '] ',
+      light = prefix + '.interface-layer .hero-name-light-mode ';
+    const target = [prefix + '.' + MARK, light + '.hero-name-nick', light + '.hero-name-suffix'].join(',');
+    rules.push(
+      target +
+        '{background-image:var(--al-nick-gradient)!important;background-color:transparent!important;background-repeat:repeat!important;background-size:250% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 1px 1px #110c18);animation:doiua-aura-nick-shine 2.8s linear infinite!important}',
+      '@keyframes doiua-aura-nick-shine{from{background-position:0 0}to{background-position:250% 0}}',
+      '@media(prefers-reduced-motion:reduce){' + target + '{animation:none!important}}',
+    );
+    if (account)
+      rules.push(
+        prefix +
+          '.new-chat-message .information-part .author-section[' +
+          AUTHOR +
+          '="' +
+          account +
+          '"]{color:var(--al-chat-color)!important;-webkit-text-fill-color:currentColor!important}',
+      );
+    nickStyle.textContent = rules.join('\n');
+  }
+
+  function dispose() {
+    disconnectChat();
+    removeNick();
+    for (const el of doc.querySelectorAll('[' + AUTHOR + ']')) el.removeAttribute(AUTHOR);
+    nickStyle?.remove();
+  }
+  return { onTip, refreshNick, syncNick, removeNick, connectChat, disconnectChat, installNickStyle, dispose };
+}

@@ -1,0 +1,184 @@
+import { brush } from '../effects/pixel.js';
+import { effects } from '../auras/pixel.js';
+import { TAU, round, fl, max, min, pulse, white } from '../effects/math.js';
+import { createPool } from './pool.js';
+export function createRenderer() {
+  const pool = createPool(24);
+  const X = 116,
+    Y = 120;
+  function buffer(w, h) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    return canvas.getContext('2d');
+  }
+  let outlines = new WeakMap();
+  function setup(p) {
+    const layer = () => ({ g: buffer(X * 2, Y + 68), tick: -1 });
+    return { p, layers: [layer(), layer()] };
+  }
+  function render(layer, p, t, front, head) {
+    const g = layer.g;
+    g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+    g.save();
+    try {
+      g.translate(X, Y);
+      g.imageSmoothingEnabled = false;
+      if (!front) {
+        g.globalAlpha = 0.55;
+        g.fillStyle = '#030612';
+        g.beginPath();
+        g.ellipse(0, 0, 14, 4, 0, 0, TAU);
+        g.fill();
+        const light = g.createRadialGradient(0, -19, 0, 0, -19, 43);
+        light.addColorStop(0, p.c);
+        light.addColorStop(0.38, p.c + '75');
+        light.addColorStop(1, p.c + '00');
+        g.fillStyle = light;
+        g.globalAlpha = 0.12 + 0.07 * pulse(4 * t);
+        g.fillRect(-43, -62, 86, 86);
+      }
+      effects[p.id](brush(g, p, t, front));
+      if (front) g.clearRect(-10 * head, -43 * head, 20 * head, 16 * head);
+    } finally {
+      g.restore();
+    }
+  }
+  // Capture only the active sprite frame. Never read pixels from the game canvas.
+  function spriteOutline(hero, p) {
+    if (!hero?.drawIcon) return null;
+    let sprite = null;
+    let outline = outlines.get(hero);
+    const probe = {
+      globalAlpha: 1,
+      save() {},
+      restore() {},
+      fillRect() {},
+      strokeRect() {},
+      fillText() {},
+      drawImage(image, sx, sy, w, h) {
+        if (arguments.length === 9 && w > 0 && h > 0 && w <= 256 && h <= 256 && (!sprite || sprite.h < h))
+          sprite = {
+            image,
+            sx,
+            sy,
+            w,
+            h,
+          };
+      },
+    };
+    try {
+      hero.drawIcon(probe, true);
+      if (!sprite) return null;
+      const { image, sx, sy, w, h } = sprite;
+      if (
+        outline?.image === image &&
+        outline.sx === sx &&
+        outline.sy === sy &&
+        outline.w === w &&
+        outline.h === h &&
+        outline.p === p
+      )
+        return outline;
+      const g = outline?.w === w && outline.h === h ? outline.g : buffer(w + 4, h + 4);
+      outlines.delete(hero);
+      g.clearRect(0, 0, w + 4, h + 4);
+      g.save();
+      try {
+        for (const [x, y] of [
+          [1, 2],
+          [3, 2],
+          [2, 1],
+          [2, 3],
+        ])
+          g.drawImage(image, sx, sy, w, h, x, y, w, h);
+        g.globalCompositeOperation = 'source-in';
+        g.fillStyle = p.c;
+        g.fillRect(0, 0, w + 4, h + 4);
+      } finally {
+        g.restore();
+      }
+      outline = {
+        ...sprite,
+        g,
+        p,
+      };
+      outlines.set(hero, outline);
+      return outline;
+    } catch {
+      return null;
+    }
+  }
+  function paint(ctx, p, t, front, frame) {
+    const active = pool.get(p.id, () => setup(p));
+    const layer = active.layers[Number(front)],
+      tick = fl(t * 30);
+    const head = front ? frame.height / (48 * frame.scale) : 0;
+    if (layer.tick !== tick || layer.head !== head) {
+      render(layer, p, tick / 30, front, head);
+      layer.head = head;
+      layer.tick = tick;
+    }
+    ctx.save();
+    try {
+      ctx.imageSmoothingEnabled = false;
+      const scale = frame.scale;
+      ctx.drawImage(layer.g.canvas, -X, -Y);
+      if (!front) {
+        const sprite = spriteOutline(frame.hero, p);
+        if (sprite) {
+          ctx.scale(1 / scale, 1 / scale);
+          ctx.globalAlpha = 0.6 + 0.32 * pulse(t * 3);
+          ctx.drawImage(sprite.g.canvas, -round(sprite.w / 2) - 2, -sprite.h);
+        }
+      }
+    } finally {
+      ctx.restore();
+    }
+  }
+  function drawName(g, frame, below) {
+    const { x, y, height, p, scale, nick, t } = frame;
+    const m = g.getTransform();
+    const top = y - max(height, p.above * scale) - 15,
+      bottom = y + p.below * scale + 16;
+    const fits = (cy) => (cy - 12) * m.d + m.f >= 0 && (cy + 12) * m.d + m.f <= g.canvas.height;
+    const preferred = below ? bottom : top;
+    const alternate = below ? top : bottom;
+    const cy = round(fits(preferred) || !fits(alternate) ? preferred : alternate);
+    g.font = 'bold 12px Arimo, Arial, sans-serif';
+    g.textBaseline = 'middle';
+    g.textAlign = 'center';
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1;
+    const half = max(34, Math.ceil(min(180, g.measureText(nick).width) / 2) + 15);
+    g.fillStyle = '#100f1cef';
+    g.fillRect(x - half, cy - 9, half * 2, 19);
+    g.fillStyle = p.c;
+    for (const s of [-1, 1]) {
+      g.fillRect(x - half + 3, cy + s * 9, 2 * half - 6, 1);
+      g.fillRect(x + s * half, cy - 6, 1, 13);
+      g.fillRect(x + s * (half - 2) - 1, cy - 7, 3, 1);
+      g.fillRect(x + s * (half - 2) - 1, cy + 7, 3, 1);
+      g.fillRect(x + s * (half - 4) - 2, cy - 2, 5, 5);
+    }
+    g.fillStyle = p.light;
+    for (const s of [-1, 1]) g.fillRect(x + s * (half - 4) - 1, cy - 1, 3, 3);
+    const gradient = g.createLinearGradient(x - half, cy, x + half, cy);
+    gradient.addColorStop(0, p.c);
+    gradient.addColorStop(0.2, p.light);
+    gradient.addColorStop(0.26 + 0.48 * pulse(t * 2), white);
+    gradient.addColorStop(0.8, p.light);
+    gradient.addColorStop(1, p.c);
+    g.fillStyle = gradient;
+    g.fillText(nick, x, cy, 180);
+  }
+  return {
+    paint,
+    drawName,
+    reset() {
+      pool.clear();
+      outlines = new WeakMap();
+    },
+    layers: pool.size,
+  };
+}

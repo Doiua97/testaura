@@ -1,0 +1,209 @@
+import { presets } from '../catalog.js';
+import { createEngine } from '../engine/index.js';
+import { createMapAdapter } from '../integration/map.js';
+import { clientNames } from '../names/client.js';
+import { createPanel } from './panel.js';
+import { githubTextures } from './github.js';
+import { simulation } from './simulation.js';
+
+export const version = __VERSION__;
+export function start(host) {
+  const win = host.client,
+    doc = win.document;
+  if (win.__doiuaAuraLab) return;
+  const catalog = new Map(presets.map((p) => [p.id, p]));
+  const groups = [
+    ['Aury HD', presets.filter((p) => p.kind === 'hd')],
+    ['Aury pikselowe', presets.filter((p) => p.kind === 'pixel')],
+  ];
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const saved = host.load() || {};
+  const state = {
+    id: saved.id === 'none' || catalog.has(saved.id) ? saved.id : 'whisper',
+    scale: clamp(Number(saved.scale) || 100, 65, 145),
+    nick: saved.nick !== false,
+    mapNick: saved.mapNick !== false,
+    below: saved.below !== false,
+    open: saved.open === true,
+    hidden: saved.hidden === true,
+    pos:
+      Number.isFinite(saved.pos?.x) && Number.isFinite(saved.pos?.y)
+        ? { x: saved.pos.x, y: saved.pos.y }
+        : null,
+  };
+  const save = () => {
+    try {
+      const { id, scale, nick, mapNick, below, open, hidden, pos } = state;
+      host.save({ id, scale, nick, mapNick, below, open, hidden, pos });
+    } catch (error) {
+      console.warn('[Aura Lab] Zapis:', error);
+    }
+  };
+
+  state.others = 0;
+  state.mode = 'mixed';
+  let engine = null,
+    api = null,
+    event = null,
+    tipEvent = null,
+    stopped = false,
+    fault = false,
+    panel,
+    interval;
+  const menus = [];
+  const names = clientNames({ win, doc, state, catalog, getEngine: () => engine });
+  const lab = simulation(catalog, state);
+  const runtime = createEngine({
+    loadModule: host.loadModule,
+    loadPair: githubTextures(host.read),
+    notify: () => panel?.setStatus(),
+  });
+  const scene = createMapAdapter({
+    runtime,
+    now: () => win.performance.now(),
+    resolve: lab.resolve,
+    settings: state,
+    onError: fail,
+  });
+  function fail(error, p) {
+    if (!fault) console.error('[Aura Lab]', p?.id, error);
+    fault = true;
+    panel.setStatus();
+  }
+  function readStatus() {
+    const p = catalog.get(state.id);
+    if (fault) return { error: true, text: 'Błąd renderowania efektu.' };
+    if (!engine) return { text: 'Oczekiwanie na klienta NI…' };
+    if (runtime.stats().errors) return { error: true, text: 'Nie udało się wczytać części efektów.' };
+    if (!p) return { text: state.others ? 'Symulacja aktywna.' : 'Aura wyłączona.' };
+    if (!runtime.ready(p)) return { text: 'Wczytywanie aury…' };
+    return { text: state.others ? 'Podgląd i symulacja aktywne.' : 'Podgląd aktywny.' };
+  }
+  function change() {
+    scene.clear();
+    runtime.request([catalog.get(state.id)]);
+    panel?.setStatus();
+  }
+  panel = createPanel({
+    win,
+    doc,
+    version,
+    state,
+    save,
+    groups,
+    catalog,
+    refreshNick: names.refreshNick,
+    change,
+    resetError: () => {
+      fault = false;
+      scene.retry();
+    },
+    shuffle: lab.shuffle,
+    stats: () => ({ ...scene.metrics, ...runtime.stats() }),
+    readStatus,
+  });
+  function onDraw() {
+    if (stopped || doc.hidden || win.Engine !== engine) {
+      scene.clear();
+      return;
+    }
+    try {
+      scene.draw(engine);
+    } catch (error) {
+      scene.clear();
+      fail(error);
+    }
+  }
+  function detach() {
+    try {
+      if (api && event) api.removeCallbackFromEvent(event, onDraw);
+    } catch {}
+    try {
+      if (api && tipEvent) api.removeCallbackFromEvent(tipEvent, names.onTip);
+    } catch {}
+    const old = engine;
+    api = event = tipEvent = engine = null;
+    names.disconnectChat();
+    names.removeNick();
+    scene.reset();
+    try {
+      old?.hero?.updateTip?.();
+    } catch {}
+  }
+  function connect() {
+    const e = win.Engine,
+      a = win.API;
+    if (engine && (e !== engine || a !== api)) detach();
+    if (
+      !e?.allInit ||
+      !e.hero?.d?.id ||
+      !e.renderer?.add ||
+      !e.renderer?.getList ||
+      !e.apiData?.CALL_DRAW_ADD_TO_RENDERER ||
+      !a?.addCallbackToEvent ||
+      !a?.removeCallbackFromEvent
+    )
+      return;
+    if (e === engine && a === api) return;
+    engine = e;
+    api = a;
+    event = e.apiData.CALL_DRAW_ADD_TO_RENDERER;
+    try {
+      api.addCallbackToEvent(event, onDraw);
+      tipEvent = e.apiData.AFTER_CHARACTER_TIP_UPDATE || null;
+      if (tipEvent) api.addCallbackToEvent(tipEvent, names.onTip);
+      fault = false;
+      change();
+      names.refreshNick();
+    } catch (error) {
+      detach();
+      fail(error);
+    }
+  }
+  function poll() {
+    if (stopped) return;
+    if (!doc.querySelector('#GAME_CANVAS') || !doc.body) {
+      if (engine) detach();
+      return;
+    }
+    panel.build();
+    connect();
+    if (engine)
+      try {
+        names.connectChat(engine);
+      } catch (error) {
+        console.warn('[Aura Lab] Czat:', error);
+      }
+    names.syncNick();
+    panel.setStatus();
+  }
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    win.clearInterval(interval);
+    win.removeEventListener('resize', panel.layout);
+    win.removeEventListener('pagehide', stop);
+    detach();
+    runtime.dispose();
+    names.dispose();
+    panel.dispose();
+    for (const id of menus) host.unmenu?.(id);
+    delete win.__doiuaAuraLab;
+  }
+  win.__doiuaAuraLab = true;
+  try {
+    if (host.menu) {
+      menus.push(host.menu('Aura Lab: otwórz / zamknij panel', panel.openMenu));
+      menus.push(host.menu('Aura Lab: ukryj / pokaż przycisk', panel.toggleHidden));
+      menus.push(host.menu('Aura Lab: przywróć pozycję', panel.reset));
+    }
+    win.addEventListener('resize', panel.layout);
+    win.addEventListener('pagehide', stop, { once: true });
+    poll();
+    interval = win.setInterval(poll, 1000);
+    return stop;
+  } catch (err) {
+    stop();
+    throw err;
+  }
+}

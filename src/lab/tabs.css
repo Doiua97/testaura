@@ -1,0 +1,52 @@
+.tabs {
+  display: flex;
+  gap: 3px;
+  margin: 6px 0 10px;
+}
+.tab,
+.action {
+  background: #252732;
+  border: 1px solid #494958;
+  color: #e3ddcf;
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 6px 4px;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.tab {
+  flex: 1;
+}
+.tab[aria-pressed='true'] {
+  color: #fff3d4;
+  background: #393745;
+  border-color: var(--al-accent);
+}
+.action {
+  margin: 6px 0 0;
+  width: 100%;
+}
+button:disabled,
+fieldset:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sim-controls {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.metric {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  padding: 4px 0;
+  border-bottom: 1px solid #363640;
+  color: #c7c7d1;
+}
+.metric b {
+  color: #f5dc9c;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,137 @@
+const C = 512,
+  W = 118,
+  TAU = Math.PI * 2,
+  { sin, cos, PI } = Math;
+function surface(w, h) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, w);
+  c.height = Math.max(1, h);
+  return c;
+}
+const fract = (x) => x - Math.floor(x),
+  rnd = (n) => fract(sin(n * 134.41 + 4.1) * 47531.4),
+  pulse = (x) => 0.5 + 0.5 * cos(x);
+const glows = new Map();
+function glow(g, x, y, w, h, c, a) {
+  if (a <= 0 || w <= 0 || h <= 0) return;
+  let img = glows.get(c);
+  if (!img) {
+    img = surface(64, 64);
+    const h = img.getContext('2d'),
+      v = h.createRadialGradient(32, 32, 0, 32, 32, 32);
+    v.addColorStop(0, c + 'df');
+    v.addColorStop(0.24, c + '7a');
+    v.addColorStop(0.65, c + '24');
+    v.addColorStop(1, c + '00');
+    h.fillStyle = v;
+    h.fillRect(0, 0, 64, 64);
+    glows.set(c, img);
+  }
+  const old = g.globalAlpha;
+  g.globalAlpha *= Math.min(1, a);
+  g.drawImage(img, x - w, y - h, w * 2, h * 2);
+  g.globalAlpha = old;
+}
+function star(g, x, y, r, c, a = 1) {
+  if (r <= 0 || a <= 0.01) return;
+  glow(g, x, y, r * 3, r * 3, c, a);
+  g.save();
+  g.globalAlpha *= a;
+  g.fillStyle = '#fffef5';
+  g.beginPath();
+  g.moveTo(x, y - r * 1.35);
+  g.quadraticCurveTo(x + r * 0.16, y - r * 0.16, x + r, y);
+  g.quadraticCurveTo(x + r * 0.16, y + r * 0.16, x, y + r * 1.35);
+  g.quadraticCurveTo(x - r * 0.16, y + r * 0.16, x - r, y);
+  g.quadraticCurveTo(x - r * 0.16, y - r * 0.16, x, y - r * 1.35);
+  g.fill();
+  g.restore();
+}
+function line(g, points, c, w, a) {
+  if (a <= 0) return;
+  g.save();
+  g.globalAlpha *= Math.min(1, a);
+  g.strokeStyle = c;
+  g.lineWidth = w;
+  g.beginPath();
+  g.moveTo(points[0], points[1]);
+  for (let i = 2; i < points.length; i += 2) g.lineTo(points[i], points[i + 1]);
+  g.stroke();
+  g.restore();
+}
+function comet(g, path, phase, c, r = 9, len = 0.2) {
+  const u = fract(phase),
+    a = Math.min(1, u * 7, (1 - u) * 7);
+  let last = path(u);
+  const head = last;
+  for (let i = 1; i <= 9; i++) {
+    const next = path(Math.max(0, u - (len * i) / 9));
+    line(g, [...last, ...next], c, 1.8 + (r * (10 - i)) / 15, (a * (10 - i)) / 12);
+    last = next;
+  }
+  star(g, ...head, r, c, a);
+}
+function dust(g, p, t, front) {
+  for (let i = 0; i < (front ? 7 : 22); i++) {
+    const seed = p.index * 53 + i * 9 + (front ? 923 : 1),
+      u = fract(t * (0.14 + 0.24 * rnd(seed)) + rnd(seed + 1)),
+      a = sin(PI * u),
+      s = i % 2 ? -1 : 1,
+      x = s * (76 + rnd(seed + 2) * 150 + 17 * sin(u * 8 + seed)),
+      y = 28 - rnd(seed + 3) * 47 - u * (front ? 94 : 315),
+      r = 2 + rnd(seed + 4) * 3,
+      c = i % 3 ? p.c : p.metal;
+    if (i % 5 === 0) star(g, x, y, r * 1.9, c, a * pulse(seed + u * 7));
+    else {
+      glow(g, x, y, r * 3, r * 3, c, a * 0.8);
+      g.save();
+      g.globalAlpha = a * 0.85;
+      g.fillStyle = p.light;
+      g.fillRect(x - r / 2, y - r / 2, r, r);
+      g.restore();
+    }
+  }
+}
+function arcs(g, p, t, front) {
+  for (let i = 0; i < 2; i++)
+    comet(
+      g,
+      (u) => [165 * cos(PI * u), 4 + (front ? 1 : -1) * 36 * sin(PI * u)],
+      t * 0.35 + i * 0.5,
+      i ? p.metal : p.c,
+      8,
+      0.18,
+    );
+  if (front) star(g, 0, 44, 7 + 7 * pulse(t * 2.9), p.c, 0.55 + 0.44 * pulse(t * 2.9));
+}
+function bolt(g, x, y, dx, dy, p, phase) {
+  const a = Math.max(0, 1 - phase / 0.18);
+  if (!a) return;
+  const pts = [x, y];
+  for (let j = 1; j <= 7; j++) {
+    const u = j / 7;
+    pts.push(x + dx * u + (j === 7 ? 0 : (rnd(j + Math.floor(phase * 10)) * 2 - 1) * 23), y + dy * u);
+  }
+  line(g, pts, p.c, 17, a * 0.35);
+  line(g, pts, p.light, 4, a * 0.92);
+}
+export {
+  rnd,
+  PI,
+  cos,
+  sin,
+  TAU,
+  glow,
+  line,
+  comet,
+  fract,
+  star,
+  pulse,
+  bolt,
+  arcs,
+  dust,
+  W,
+  C,
+  surface,
+  glows,
+};
