@@ -44,7 +44,7 @@ export function createRig(
   const timer = detail ? { now, ms: 0 } : null;
   if (timer) scene.metrics.outlines.timer = timer;
   function render(tick, move, on, clock = ((tick + 0.001) * 1000) / 60, visible = count) {
-    if (timer) timer.ms = 0;
+    if (timer) timer.ms = timer.batch = 0;
     time = clock;
     sprites.place(tick, width, height, move);
     g.fillStyle = '#566070';
@@ -78,7 +78,14 @@ export function createRig(
         }
       }
     }
-    return { scene: sceneMs, pixel, sky, rear, front, outline: timer?.ms ?? 0 };
+    return {
+      scene: Math.max(0, sceneMs - (timer?.batch ?? 0)),
+      pixel: pixel + (timer?.batch ?? 0),
+      sky,
+      rear,
+      front,
+      outline: timer ? timer.ms + timer.batch : 0,
+    };
   }
   return {
     render,

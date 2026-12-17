@@ -26,14 +26,15 @@ CHECK = """async () => {
     return r.paint(g,p,t,false,f);
   }
   function matches(data,hex){
-    return data[3] && [0,1,2].every(i=>Math.abs(data[i]-parseInt(hex.slice(i*2+1,i*2+3),16))<=1);
+    return data[3] && [0,1,2].every(i=>Math.abs(data[i]-parseInt(hex.slice(i*2+1,i*2+3),16))*data[3]/255<=1);
   }
   for(const p of presets){
     expect(paint(p),p.id+' cold');
     expect(matches(colour(9,8),p.light),p.id+' highlight');
     expect(matches(colour(8,8),p.c),p.id+' colour');
-    expect(matches(colour(7,7),p.dark),p.id+' shadow');
+    expect(Math.abs(colour(7,7)[3]-0.38*colour(9,8)[3])<2&&matches(colour(7,7),p.dark),p.id+' shadow');
     expect(!colour(16,12)[3]&&!colour(16,24)[3]&&!colour(2,8)[3],p.id+' body and reach');
+    for(let y=5;y<12;y++)expect(colour(7,y)[3]>0&&colour(5,y)[3]>0,'holes in glow');
     const before=colour(9,8)[3];
     expect(!paint(p,1)&&colour(9,8)[3]<before,p.id+' pulse without rebuild');
     expect(!r.layers(),p.id+' should skip animation surfaces');
@@ -64,7 +65,7 @@ CHECK = """async () => {
     paint(presets[i%presets.length]);
   }
   expect(stats.hits===180&&stats.misses===20,'shared colours for 200 actors');
-  expect(r.bytes()===22*46*62*4+128,'count two shared working masks and two repeat tiles');
+  expect(r.bytes()===22*46*62*4,'count two shared working masks');
   r.reset();
   expect(!r.bytes(),'free all buffers');
   sheet.close();

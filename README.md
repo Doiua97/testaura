@@ -1,6 +1,15 @@
-# Aura Lab 0.24.0 — Margonem NI
+# Aura Lab 0.25.0 — Margonem NI
 
 Laboratorium zawiera **20 klasycznych aur pikselowych i 6 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20 i ustawienia dotychczasowych aur zostają zachowane.
+
+## Zmiany w 0.25.0
+
+- W sześciu aurach c07–c12 światło łagodnie zanika na zewnętrznej krawędzi. Pierwszy piksel przylega do aktualnej pozy stroju. W samym obrysie i wariancie awaryjnym jednolite pasma zastępują wzór z kropek.
+- Silnik odczytuje rozpoznane arkusze strojów partiami. Po pierwszym odczycie komórka 32 × 48 zajmuje 192 B w masce widoczności. Zmiana kroku korzysta z przygotowanej maski. Odczyty dotyczą tylko grafik strojów na prywatnym płótnie.
+- Identyczne sylwetki korzystają z jednego pola odległości po sprawdzeniu wszystkich 48 wierszy. Każdy wzór zachowuje własną paletę, fazę animacji i ozdoby. Silnik przerywa przeszukiwanie kolumny, gdy bliższy wiersz zapewnia co najmniej tak samo dobry wynik dla wszystkich dalszych pikseli.
+- Pamięć kolorowych obrysów rośnie na żądanie o maksymalnie 12 płócien przy aktualizacji sceny, do 48. Po zapełnieniu silnik ponownie wykorzystuje najdawniej używane płótno. Każda widoczna postać nadal otrzymuje właściwy obrys.
+- Po wykryciu ruchu w obrębie wiersza silnik w wolnym czasie przygotowuje następną klatkę zgodnie z kierunkiem kroku. W razie zmiany kierunku lub braku czasu obrys powstaje od razu z wycinka podanego przez klienta.
+- W raporcie symulacji A/B wiersz „Kontury” podaje liczbę odczytów masek przy pierwszym wejściu i podczas pomiaru, liczbę ponownie wykorzystanych kształtów przy tworzeniu pozy oraz liczbę kolorowań. Raport nie wymaga dodatkowego testu. [Pomiary i ograniczenia](docs/kontury-025.md).
 
 ## Zmiany w 0.24.0
 
@@ -33,7 +42,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.24.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.25.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -148,9 +157,9 @@ Dodaj plik w `src/auras/pixel` z unikatowym identyfikatorem i kolejnością, pal
 
 `spriteCell` w `src/engine/layout.js` opisuje bazową klatkę. Jeśli klient udostępnia własne wymiary, adapter je respektuje. `src/engine/outlines.js` pobiera aktualny wycinek postaci z `drawIcon`, bez odczytywania pikseli mapy. Podgląd `outlineOnly` śledzi wycinek klatki także podczas kroku i obrotu. Jeśli klient nie udostępnia klatki, pomija obrys. Pełna aura może wtedy nadal się animować.
 
-W pełnych aurach konturowych `src/engine/silhouette.js` oblicza kwadraty odległości od najbliższego widocznego piksela stroju. Pole 52 × 68 zajmuje 3536 B na pozę. Wartość 0 oznacza wnętrze, a 121 kończy zasięg światła. Koszt obejmuje także wspólne bufory robocze i maksymalnie 18 kolorowych płócien przydzielanych w miarę potrzeb. Do tworzenia nowych konturów używaj `mantle.band` z paletą i falą szerokości. Pozostaw śledzenie krawędzi silnikowi. Sylwetka zastępcza służy wyłącznie do podglądów i pomiarów bez postaci.
+W pełnych aurach konturowych `src/engine/silhouette.js` oblicza kwadraty odległości od najbliższego widocznego piksela stroju. Pole 52 × 68 zajmuje 3536 B na pozę. Przy pierwszym użyciu pozy silnik wygładza odległości w poziomie i pionie z wagami 1, 2, 1. Zapisuje je z dokładnością do 1/16 px. Wartość 0 oznacza wnętrze stroju, 16 bezpośrednie sąsiedztwo, a 255 obszar poza zasięgiem. Tablica barw i przezroczystości zajmuje 1 KiB na aktywny wzór. Koszt obejmuje także wspólne bufory robocze i maksymalnie 48 kolorowych płócien przydzielanych w miarę potrzeb. Do tworzenia nowych konturów używaj `mantle.band` z paletą i falą szerokości. Pozostaw śledzenie krawędzi silnikowi. Sylwetka zastępcza służy wyłącznie do podglądów i pomiarów bez postaci.
 
-W trybie samego obrysu, przy innym wymiarze klatki konturowej lub blokadzie odczytu pikseli `src/engine/aura-edge.js` rozszerza maskę sylwetki do 1, 2, 4 i 7 px. Odejmowanie poprzedniej maski od następnej daje cztery pasma. Pierwsze korzysta z `preset.light`, drugie z `preset.c`, dwa ostatnie z `preset.dark`. Wzór rozproszenia pikseli jest zakotwiczony w klatce postaci. Przezroczysty środek pozostawia strój i twarz bez zmian. Rozwiązanie korzysta tylko z operacji Canvas 2D i działa również wtedy, gdy przeglądarka blokuje bezpośredni odczyt pikseli grafiki.
+W trybie samego obrysu, przy innym wymiarze klatki konturowej lub blokadzie odczytu pikseli `src/engine/aura-edge.js` rozszerza maskę sylwetki do 1, 2, 4 i 7 px. Odejmowanie poprzedniej maski od następnej daje cztery pasma. Pierwsze korzysta z `preset.light`, drugie z `preset.c`, dwa ostatnie z `preset.dark`. Krycie kolejnych pasm wynosi 100%, 82%, 38% i 12% przed uwzględnieniem pulsowania. Przezroczysty środek pozostawia strój i twarz bez zmian. Rozwiązanie korzysta tylko z operacji Canvas 2D i działa również wtedy, gdy przeglądarka blokuje bezpośredni odczyt pikseli grafiki.
 
 Dla klatki 32 × 48 ta otoczka zajmuje do 46 × 62 px. Dwa robocze płótna silnik współdzieli między postaciami. Gotową otoczkę przechowuje według źródła, wycinka i palety. Pulsowanie zmienia przezroczystość przy nakładaniu gotowej warstwy. Profil par warstw mierzy ozdobę i podłoże bez postaci. Koszt dopasowania obrysu do kroku widać w próbach tłumu oraz w serii A/B.
 
@@ -196,7 +205,7 @@ python tests/gpu.py
 python tests/bench.py
 ```
 
-Dla testów `tests/visual.py`, `tests/foreground.py` i `tests/atmosphere.py` ustaw `BASELINE` na osobny katalog wydania 0.23.0. Dla `tests/pixel_frames.py` punktem odniesienia pozostaje 0.18.1. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
+Dla testów `tests/visual.py`, `tests/foreground.py`, `tests/atmosphere.py` i `tests/contour_compare.py` ustaw `BASELINE` na osobny katalog wydania 0.24.0. Dla `tests/pixel_frames.py` punktem odniesienia pozostaje 0.18.1. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
 
 ### Wydanie
 

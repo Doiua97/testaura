@@ -6,6 +6,7 @@ export function actors(doc, count, styles = 1, stagger = false) {
   const list = Array.from({ length: count }, (_, slot) => ({
     slot,
     virtualWearer: true,
+    sprite: sheets[slot % styles],
     d: { id: slot + 1 },
     imgLoaded: true,
     fw: 32,

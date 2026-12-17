@@ -1,3 +1,4 @@
+import { animationKey, stable } from './masks.js';
 import { createAuraEdge, edgePad } from './aura-edge.js';
 import { visibleBox, spriteGrid, aligned } from './sprite-bounds.js';
 import { surfaceBytes } from './pool.js';
@@ -44,11 +45,11 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
     return group;
   }
   function cost(frame) {
-    return frame.field?.byteLength ?? surfaceBytes(frame.g.canvas);
+    return frame.field ? shapes.size : surfaceBytes(frame.g.canvas);
   }
   function release(frame) {
     if (frame.field) {
-      fields -= frame.field.byteLength;
+      fields -= shapes.size;
       shapes.release(frame);
     } else frame.g.canvas.width = 0;
   }
@@ -75,11 +76,8 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
     // NI can decode a whole outfit into a canvas. Bind that sheet to its
     // animation metadata. Unidentified dynamic canvases stay actor-local.
     const url = image.currentSrc;
-    const animation =
-      !url && hero.sprite === image && hero.frames?.length && typeof hero.getBgY === 'function'
-        ? hero.frames
-        : null;
-    if (!url && !animation && !(typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)) {
+    const animation = animationKey(hero, image);
+    if (!stable(image, animation)) {
       let group = actors.get(hero);
       if (!group || !groups.has(group)) {
         group = create();
@@ -110,7 +108,7 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
   function cell(group, w, h, pad) {
     if (group.field) {
       fields += shapes.size;
-      return { field: new Uint8Array(shapes.size), w, h, pad };
+      return { field: true, sheet: group.sheet, w, h, pad };
     }
     const box = group.box;
     const stride = pad === edgePad ? 4 : 1;
@@ -121,9 +119,9 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
     const g = buffer(width, height);
     return { g, w, h, pad, x: left - pad, y: top - pad };
   }
-  function paint(frame, image, sx, sy, p) {
+  function paint(frame, image, sx, sy, p, stats) {
     const { g, w, h, pad, x, y } = frame;
-    if (frame.field) shapes.capture(frame, image, sx, sy);
+    if (frame.field) shapes.capture(frame, image, sx, sy, frame.sheet, stats);
     else {
       g.clearRect(0, 0, g.canvas.width, g.canvas.height);
       g.save();
@@ -165,8 +163,8 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
   function compact(group, image, grid) {
     const f = group.frames[0],
       sheet = group.sheet;
-    if (sheet.box === undefined) sheet.box = visibleBox(image, grid, f.w, f.h);
-    const box = sheet.box;
+    if (sheet.box === undefined && !group.field) sheet.box = visibleBox(image, grid, f.w, f.h);
+    const box = group.field ? sheet.contour : sheet.box;
     if (!box) return;
     group.box = box;
     for (let i = 0; i < group.frames.length; i++) {
@@ -198,23 +196,61 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
       dims.height !== grid.height
     )
       return;
-    compact(group, image, grid);
-    if (grid.rows !== 4) return;
+    if (!group.compacted) {
+      compact(group, image, grid);
+      group.compacted = true;
+    }
     const base = frames[0],
       size = cost(base);
-    for (let y = 0; y < grid.height; y += base.h) {
-      if (frames.some((f) => f.sx === group.anchor && f.sy === y)) continue;
-      if (
-        frames.length >= grid.columns + 3 ||
-        budget.used + size > (job.self ? (budget.ceiling ?? budget.limit) : budget.limit)
-      )
-        break;
+    const cap = capacity(group);
+    const limit = job.self || group.walk ? (budget.ceiling ?? budget.limit) : budget.limit;
+    function warm(x, y) {
+      x = column(group, x, y);
+      if (frames.some((f) => f.sx === x && f.sy === y)) return true;
+      if (frames.length >= cap || budget.used + size > limit) return false;
       const frame = cell(group, base.w, base.h, base.pad);
-      paint(frame, image, group.anchor, y, p);
+      try {
+        paint(frame, image, x, y, p);
+      } catch {
+        release(frame);
+        return false;
+      }
       frames.push(frame);
       bytes += size;
       budget.used += size;
+      return true;
     }
+    if (grid.rows === 4) {
+      for (let y = 0; y < grid.height; y += base.h) if (!warm(0, y)) break;
+    }
+    // Predict only the active row once a walk has actually started.
+    // At most one extra step per job, in addition to the direction anchors.
+    if (group.walk && base.sy === group.walk.sy && base.sx === group.walk.sx) {
+      warm(group.walk.next, base.sy);
+    }
+    group.walk = null;
+  }
+  function capacity(group) {
+    const grid = group.grid;
+    if (grid?.rows !== 4) return grid?.rows === 1 ? grid.columns : 3;
+    return group.own && group.field ? grid.columns * 4 : grid.columns + 3;
+  }
+  function predict(group, image, p, self, sx, sy, prev) {
+    const grid = group.grid;
+    if (
+      !grid ||
+      !budget.requestIdle ||
+      group.unreadable ||
+      grid.columns < 2 ||
+      group.frames.length >= capacity(group)
+    )
+      return;
+    const delta = prev === (sx + 32) % grid.width ? -32 : 32;
+    const next = column(group, (sx + delta + grid.width) % grid.width, sy);
+    if (group.frames.some((f) => f.sx === next && f.sy === sy)) return;
+    group.walk = { sx, sy, next };
+    if (!jobs.has(group)) jobs.set(group, { image, p, grid, self });
+    schedule();
   }
   function schedule() {
     if (idle !== null || !jobs.size) return;
@@ -282,7 +318,8 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
           frames[0].pad !== pad)
       ) {
         jobs.delete(group);
-        group.box = group.grid = null;
+        group.walk = group.box = group.grid = null;
+        group.compacted = false;
         trim(group);
       }
       if (!frames.length)
@@ -304,6 +341,7 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
         if (f.sx === sx && f.sy === sy) {
           if (i) {
             group.moved = true;
+            if (frames[0].sy === sy) predict(group, image, p, self, sx, sy, frames[0].sx);
             for (let j = i; j > 0; j--) frames[j] = frames[j - 1];
             frames[0] = f;
           }
@@ -315,12 +353,14 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
       }
       group.moved = true;
       const old = frames[0];
+      const prev = old?.sx,
+        prevRow = old?.sy;
       const size = old ? cost(old) : 0;
       // A verified, finite grid can retain steps immediately. Unknown sheets
       // still need to demonstrate a repeated crop before borrowing capacity.
       const grid = group.grid;
       const directional = grid?.rows === 4;
-      const capacity = directional ? (group.own && group.field ? grid.columns * 4 : grid.columns + 3) : 3;
+      const cap = capacity(group);
       let frame,
         expand = false;
       if (old && group.sheet) {
@@ -333,11 +373,11 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
 
         const room =
           budget.used + size <= (group.reuse || grid ? (budget.ceiling ?? budget.limit) : budget.limit);
-        expand = frames.length < capacity && room;
+        expand = frames.length < cap && room;
         if (stats && stats.evicted !== undefined) {
           if (known) stats.returns++;
           if (!expand) stats.evicted++;
-          if (!room && frames.length < capacity) stats.denied++;
+          if (!room && frames.length < cap) stats.denied++;
           if (expand && budget.used + size > budget.limit) stats.grown++;
         }
       }
@@ -352,7 +392,7 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
       }
       frames.unshift(frame);
       try {
-        paint(frame, image, sx, sy, p);
+        paint(frame, image, sx, sy, p, stats);
       } catch (error) {
         if (!frame.field) throw error;
         trim(group);
@@ -362,8 +402,9 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
         frame = cell(group, w, h, edgePad);
         frames.push(frame);
         bytes += cost(frame);
-        paint(frame, image, sx, sy, p);
+        paint(frame, image, sx, sy, p, stats);
       }
+      if (old && group.grid && prevRow === sy) predict(group, image, p, self, sx, sy, prev);
       frame.generated = true;
       if (stats) stats.misses++;
       return frame;

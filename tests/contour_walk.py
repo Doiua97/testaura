@@ -58,10 +58,48 @@ CHECK = """async () => {
         checks++;
       }
     }
-    if(f.outlines.misses!==13)throw Error('walking poses '+p.id);
+    if(f.outlines.reads!==1)throw Error("read during a later step");
+    if(f.outlines.misses!==5)throw Error('walking poses '+p.id+' '+f.outlines.misses);
     r.reset();
     if(budget.used||r.bytes()||r.geometryBytes())throw Error('retained surfaces');
   }
+  // Equal silhouettes may reuse a field across colours, never the other tint.
+  const a=await createImageBitmap(sheet.canvas),b=await createImageBitmap(sheet.canvas);
+  const stats={hits:0,misses:0,reads:0,tints:0,shared:0};
+  function actor(sprite){
+    return {hero:{sprite,fw:32,fh:48,drawIcon(ctx){
+      ctx.drawImage(this.sprite,0,0,32,48,0,0,32,48)
+    }},height:48,scale:1,outlines:stats};
+  }
+  const left=actor(a),right=actor(b);
+  r.stage(left.hero);r.stage(right.hero);r.batch(stats);
+  function paint(view,p){
+    g.clearRect(0,0,144,120);g.save();g.translate(72,86);
+    r.paint(g,p,0.3,true,view);g.restore();
+    return g.getImageData(67,55,1,1).data.join();
+  }
+  const jade=paint(left,contours[0]),blood=paint(right,contours[5]);
+  if(jade===blood||paint(right,contours[0])!==jade||stats.reads!==1||stats.tints!==2||stats.shared!==2)
+    throw Error('shared colour or redundant work '+JSON.stringify(stats));
+  r.prune(0);r.prune(6000);r.prune(12000);
+  if(r.bytes()||r.geometryBytes()||budget.used)throw Error('cache after leaving');
+  r.reset();
+  // Refuse the batch and just the first single read, as if one source were
+  // cross-origin. The other actor must still use its own exact shape.
+  const proto=CanvasRenderingContext2D.prototype,read=proto.getImageData;
+  let failures=2;
+  proto.getImageData=function(...args){
+    if(failures>0&&this.canvas!==g.canvas){
+      failures--;throw new DOMException('blocked','SecurityError');
+    }
+    return read.apply(this,args);
+  };
+  try{
+    r.stage(left.hero);r.stage(right.hero);r.batch(stats);
+    paint(left,contours[5]);
+    if(paint(right,contours[0])!==jade||failures!==0)throw Error('tainted neighbour');
+  }finally{proto.getImageData=read;r.reset();a.close();b.close()}
+  if(budget.used||r.bytes()||r.geometryBytes())throw Error('fallback retention');
   return {checks};
 }"""
 

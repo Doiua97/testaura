@@ -102,7 +102,17 @@ export function createMapAdapter({
     phase = 0;
   const metrics = {
     ...sample.summary(),
-    outlines: { hits: 0, misses: 0, evicted: 0, returns: 0, denied: 0, grown: 0 },
+    outlines: {
+      reads: 0,
+      tints: 0,
+      shared: 0,
+      hits: 0,
+      misses: 0,
+      evicted: 0,
+      returns: 0,
+      denied: 0,
+      grown: 0,
+    },
     layerDraws: 0,
     generated: 0,
     painted: 0,
@@ -209,7 +219,7 @@ export function createMapAdapter({
     metrics.layerDraws = metrics.generated = 0;
     if (detailed) {
       const o = metrics.outlines;
-      o.hits = o.misses = o.evicted = o.returns = o.denied = o.grown = 0;
+      o.reads = o.tints = o.shared = o.hits = o.misses = o.evicted = o.returns = o.denied = o.grown = 0;
     }
     metrics.selfDrawn = false;
     metrics.pixel =
@@ -458,6 +468,7 @@ export function createMapAdapter({
       if (detailed) metrics.signature = (metrics.signature + Math.imul(group.phase + 1, group.phase + 1)) | 0;
     }
     runtime.request(wanted);
+    let staged;
     const terrain = e.map.getOrder?.() ?? 0;
     for (let i = 0; i < metrics.drawn; i++) {
       const { f, back, front } = slots[i];
@@ -471,11 +482,21 @@ export function createMapAdapter({
         // NI sorts the opaque terrain at 0 and its first markers at 0.09.
         back.order = terrain + 0.02;
         front.order = f.order - 0.005;
+        if (view.silhouette !== false && f.renderer.stage) {
+          staged = f.renderer;
+          staged.stage(f.hero);
+        }
         if (f.ground && view.silhouette !== false) e.renderer.add(back, front);
         else if (f.ground) e.renderer.add(back);
         else if (view.silhouette !== false) e.renderer.add(front);
       } else if (f.outlineOnly) e.renderer.add(back);
       else e.renderer.add(back, front);
+    }
+    if (staged) {
+      const stats = detailed ? metrics.outlines : null;
+      const mark = stats?.timer?.now();
+      staged.batch(stats);
+      if (mark !== undefined) stats.timer.batch = stats.timer.now() - mark;
     }
     if (owner) {
       metrics.skyId = owner.p.id;

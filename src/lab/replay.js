@@ -169,6 +169,10 @@ export function createReplay(doc, now, catalog, runtime, preview) {
         generated: 0,
         bursts: [],
         skies: 0,
+        reads: 0,
+        tints: 0,
+        shared: 0,
+        coldReads: 0,
         hits: 0,
         misses: 0,
         maxMisses: 0,
@@ -263,6 +267,7 @@ export function createReplay(doc, now, catalog, runtime, preview) {
       enabled,
     );
     if (cold && round === 0) {
+      stats.coldReads = rig.metrics.outlines.reads;
       stats.entry = cost.pixel + cost.sky + cost.scene;
       previous = { cold: true };
     }
@@ -284,6 +289,9 @@ export function createReplay(doc, now, catalog, runtime, preview) {
         stats.generated += m.generated;
         stats.skies += m.skies;
         stats.bursts.push(m.generated);
+        stats.reads += m.outlines.reads;
+        stats.tints += m.outlines.tints;
+        stats.shared += m.outlines.shared;
         stats.hits += m.outlines.hits;
         stats.misses += m.outlines.misses;
         stats.maxMisses = Math.max(stats.maxMisses, m.outlines.misses);
@@ -405,6 +413,17 @@ export function replayReport(lines, { rows, w, h, dpr, gpu, breakdown: parts }) 
           r.denied +
           ' • rozszerzenia ' +
           r.grown,
+      );
+    if (r.tints || r.reads || r.coldReads)
+      lines.push(
+        'Kontury • odczyty przy pierwszym wejściu ' +
+          r.coldReads +
+          ' • w pomiarze ' +
+          r.reads +
+          ' • współdzielone kształty przy generowaniu ' +
+          r.shared +
+          ' • kolorowania ' +
+          r.tints,
       );
     if (r.worstJS && (r.count >= 50 || a.slow)) {
       const describe = (e) =>

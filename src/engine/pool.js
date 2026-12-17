@@ -95,8 +95,10 @@ export function createPool(limit, reserve = Infinity) {
     bytes,
     auxiliaryBytes() {
       let total = 0;
-      for (const entry of entries.values())
-        total += entry.item.layers?.[1]?.overlay?.style.width.byteLength ?? 0;
+      for (const entry of entries.values()) {
+        const style = entry.item.layers?.[1]?.overlay?.style;
+        if (style) total += style.width.byteLength + (style.ramp?.byteLength ?? 0);
+      }
       return total;
     },
     prune,

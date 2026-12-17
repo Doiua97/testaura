@@ -22,8 +22,18 @@ export function createMapRenderer(reserve) {
         band(palette, span, lum = 0.43) {
           this.palette = palette;
           this.lum = lum;
-          for (let i = 0; i < 256; i++) this.width[i] = span(i / 256, 0, 0, 0);
-          this.variation = span(0, 0, 0, 1) - this.width[0];
+          // Preserve the mean radius and animation phase. Remove independent
+          // per-pixel jitter and soften the highest angular frequencies.
+          const bias = (span(0, 0, 0, 1) - span(0, 0, 0, 0)) / 2;
+          let mean = 0;
+          for (let i = 0; i < 256; i++) {
+            const value = span(i / 256, 0, 0, 0) + bias;
+            this.width[i] = value;
+            mean += value;
+          }
+          mean /= 256;
+          for (let i = 0; i < 256; i++)
+            this.width[i] = Math.round(16 * (mean + 0.62 * (this.width[i] - mean)));
           this.tick++;
         },
       },
@@ -82,7 +92,7 @@ export function createMapRenderer(reserve) {
               ctx.save();
               ctx.scale(1 / frame.scale, 1 / frame.scale);
             }
-            shapes.draw(ctx, o, layer.overlay.style, -16, -46);
+            shapes.draw(ctx, o, layer.overlay.style, -16, -46, frame.outlines);
             if (frame.scale !== 1) ctx.restore();
           }
           if (layer.overlay.attachment) {
@@ -108,6 +118,8 @@ export function createMapRenderer(reserve) {
   }
   return {
     paint,
+    stage: shapes.stage,
+    batch: shapes.batch,
     observe,
     fork: createMapRenderer,
     sky: sky.paint,
@@ -130,8 +142,7 @@ export function createMapRenderer(reserve) {
       shapes.bytes() +
       sky.bytes() +
       art.surfaceBytes(),
-    geometryBytes: () =>
-      sky.geometry() + art.bytes() + outlines.fieldBytes() + shapes.geometry() + pool.auxiliaryBytes(),
+    geometryBytes: () => sky.geometry() + art.bytes() + shapes.geometry() + pool.auxiliaryBytes(),
     reset() {
       pool.clear();
       outlines.clear();
