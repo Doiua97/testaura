@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAssignedScene } from '../src/integration/assigned.js';
 import { createMapAdapter } from '../src/integration/map.js';
+import { contours } from '../src/auras/contours.js';
 import { presets } from '../src/catalog.js';
 
 const other = presets[1];
@@ -46,7 +47,7 @@ function fixture() {
       renderer: () => ({ paint }),
     },
   };
-  const ctx = { save() {}, restore() {}, translate() {}, scale() {} };
+  const ctx = { canvas: { width: 500, height: 500 }, save() {}, restore() {}, translate() {}, scale() {} };
   function render(scene) {
     calls.length = 0;
     list.length = 0;
@@ -134,4 +135,41 @@ test('approaching actors warm a pattern once without fetching anything off scree
   render(scene);
   assert.deepEqual(jobs, [[pixel]]);
   assert.ok(requested.every((items) => !items.length));
+});
+
+test('only the local account controls the sky, independent of arrivals and outfit loading', () => {
+  const { options, hero, others, render } = fixture();
+  const skies = [], warm = [];
+  const [own, remote] = contours;
+  const assignments = new Map([['222', remote]]);
+  const renderer = options.runtime.renderer();
+  renderer.sky = (g, p, t) => skies.push([p.id, t]);
+  options.runtime.renderer = () => renderer;
+  options.runtime.anticipate = (items, sky) => warm.push([items.map(p => p.id), sky]);
+  const scene = createAssignedScene({ ...options, assignments });
+  scene.prepare([hero, ...others]);
+  assert.deepEqual(warm, [[[remote.id], false]]);
+  assert.deepEqual(render(scene), [[2, remote.id, 1]]);
+  assert.equal(scene.metrics.skyId, null);
+  assignments.set('111', pixel);
+  render(scene);
+  assert.deepEqual(skies, []);
+  assignments.set('111', own);
+  warm.length = 0;
+  scene.prepare([hero, ...others], hero);
+  assert.deepEqual(warm, [[[own.id], true], [[remote.id], false]]);
+  render(scene);
+  others[0].getCharacterLeft = () => 40;
+  assignments.set('222', contours[5]);
+  hero.imgLoaded = false;
+  render(scene);
+  hero.imgLoaded = true;
+  assignments.delete('222');
+  render(scene);
+  assert.deepEqual(skies, Array.from({length: 3}, () => [own.id, 1.4]));
+  assignments.set('222', remote);
+  assignments.delete('111');
+  render(scene);
+  assert.equal(skies.length, 3);
+  assert.equal(scene.metrics.skyId, null);
 });

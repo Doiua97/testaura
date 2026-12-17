@@ -226,7 +226,7 @@ export function createPanel({
       return { label, input };
     };
     const extra = ['silhouette', 'ground', 'atmosphere'].map((key, i) => {
-      const item = check(['Sylwetka konturowa', 'Podłoże pod postaciami', 'Atmosfera mapy'][i]);
+      const item = check(['Sylwetka konturowa', 'Podłoże pod postaciami', 'Atmosfera tylko mojej aury'][i]);
       item.input.id = 'aura-' + key;
       item.input.checked = state[key];
       item.input.addEventListener('change', () => {

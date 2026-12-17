@@ -25,16 +25,18 @@ export function createAssignedScene({
     resolve,
     settings: { scale: 100 },
   });
-  scene.prepare = (actors) => {
+  scene.prepare = (actors, hero) => {
+    const own = hero && resolve(hero);
     const known = new Map();
     for (const actor of actors) {
       const pattern = resolve(actor);
       if (pattern) {
-        known.set(pattern.id, pattern);
+        if (pattern !== own) known.set(pattern.id, pattern);
         runtime.anticipateActor?.(actor, pattern);
       }
     }
-    runtime.anticipate?.([...known.values()]);
+    if (own) runtime.anticipate?.([own], true);
+    if (known.size) runtime.anticipate?.([...known.values()], false);
   };
   return scene;
 }

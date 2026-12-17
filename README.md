@@ -1,6 +1,11 @@
-# Aura Lab 0.26.0 — Margonem NI
+# Aura Lab 0.26.1 — Margonem NI
 
 Laboratorium zawiera **20 klasycznych aur pikselowych i 6 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20 i ustawienia dotychczasowych aur zostają zachowane.
+
+## Zmiany w 0.26.1
+
+- Atmosferę mapy określa wyłącznie aura lokalnej postaci. Zbliżenie się innego gracza, oddalenie i zmiana jego aury pozostawiają widok mapy bez zmian. Sylwetka i podłoże pozostają widoczne u każdego posiadacza aury.
+- Po wybraniu klasycznej aury lub wyłączeniu własnej aury mapa zachowuje zwykły wygląd. Ustawienie „Atmosfera tylko mojej aury” nadal można wyłączyć.
 
 ## Zmiany w 0.26.0
 
@@ -49,7 +54,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.26.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.26.1** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -73,7 +78,7 @@ Domyślnie wszystkie cztery elementy są aktywne. Zachowana preferencja nicku ma
 
 - **Sylwetka** łączy ruchomy ornament i obrys aktualnej klatki postaci. Podgląd „Sam obrys postaci” tymczasowo pomija ozdoby, podłoże i atmosferę.
 - **Podłoże** porusza się ze stopami gracza. Każdy gracz ma własne położenie, a osoby z takim samym wzorem współdzielą animację.
-- **Atmosfera** zajmuje widok mapy. Jedna warstwa obsługuje cały ekran gry. Priorytet ma własna widoczna aura konturowa. W pozostałych przypadkach silnik wybiera najbliższą widoczną postać z takim efektem. Przy remisie decyduje ID wzoru. Bez widocznego źródła atmosfera znika.
+- **Atmosfera** jest przypisana do własnej aury konturowej. Animacja trwa również podczas zmiany klatki stroju i przesuwania kamery. Tryb samego obrysu, ukrycie postaci przez klienta i walka nadal wyłączają tę warstwę. Silnik nie przygotowuje atmosfer mijanych graczy.
 - **Tożsamość** korzysta z palety wybranej aury na czacie, w HUD-zie i w dymku własnej postaci. Symulacja innych graczy dotyczy tylko mapy.
 
 ## Klasyczne aury pikselowe
@@ -189,7 +194,7 @@ Gdy `mount.back.overhead` jest włączone, warstwa `far` służy wyłącznie ozd
 
 Ten adapter jest testowany w repozytorium jako część do późniejszej integracji. Nie jest ładowany w instalatorze laboratoryjnym. Nie nawiązuje połączenia z PA ani nie zapisuje przydziałów.
 
-Punktem wejścia jest `createEngine({ loadModule, notify, requestIdle, cancelIdle, clock })`. Opcjonalne funkcje bezczynności odpowiadają metodom przeglądarki, a zegar zwraca milisekundy. Jeśli lista nadchodzących postaci jest znana wcześniej, host może wywołać `scene.prepare(actors)`. Kolejka przechowuje tylko definicje wzorów. Przy zmianie sceny wywołaj `scene.reset()`, aby anulować przygotowanie. Host mapuje klucz `pixel` na `dist/classic.js` z funkcją `createRenderer`, a klucz `map` na `dist/map.js` z funkcją `createMapRenderer`. Plik `dist/pixel.js` służy wyłącznie do zgodności ze starszymi instalatorami. Adapter mapy otrzymuje `resolve(actor, self)`. Dane przypisań są odczytywane lokalnie poza żądaniami sieciowymi podczas rysowania.
+Punktem wejścia jest `createEngine({ loadModule, notify, requestIdle, cancelIdle, clock })`. Opcjonalne funkcje bezczynności odpowiadają metodom przeglądarki, a zegar zwraca milisekundy. Jeśli lista nadchodzących postaci jest znana wcześniej, host może wywołać `scene.prepare(actors, hero)`. Drugi argument wskazuje lokalną postać, dla której można przygotować atmosferę. Bez niego `scene.prepare(actors)` przygotowuje tylko warstwy postaci i ich pozy. Silnik ustala aktywną atmosferę z bieżącego przypisania lokalnej postaci podczas rysowania. Przy zmianie sceny wywołaj `scene.reset()`, aby anulować przygotowanie. Host mapuje klucz `pixel` na `dist/classic.js` z funkcją `createRenderer`, a klucz `map` na `dist/map.js` z funkcją `createMapRenderer`. Plik `dist/pixel.js` służy wyłącznie do zgodności ze starszymi instalatorami. Adapter mapy otrzymuje `resolve(actor, self)`. Dane przypisań są odczytywane lokalnie poza żądaniami sieciowymi podczas rysowania.
 
 ## Budowa i testy
 

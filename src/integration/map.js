@@ -3,9 +3,8 @@ import { spriteCell } from '../engine/layout.js';
 import { samples } from '../engine/timing.js';
 import { createCadence } from '../engine/cadence.js';
 
-function visible(e, h) {
+function shown(e, h) {
   return (
-    !!h?.imgLoaded &&
     !h.isHide?.() &&
     !e.rajCharacterHide?.checkHideObject?.(h) &&
     !e.rajMassObjectHide?.checkMassObjectsHide?.(h) &&
@@ -128,9 +127,9 @@ export function createMapAdapter({
     level: 0,
     skipped: 0,
   };
-  // The sky belongs to the viewport. Only one drawable can reach the renderer.
-  let owner = null,
-    nearest = Infinity,
+  // The viewport follows the local assignment, independently of sprite culling.
+  let theme = null,
+    skyTime = 0,
     skyFailed = false;
   const sky = {
     getAlwaysDraw: () => true,
@@ -138,18 +137,18 @@ export function createMapAdapter({
       return this.order;
     },
     draw(g) {
-      if (!owner?.hero || skyFailed) return;
+      if (!theme || skyFailed) return;
       const before = measuring ? now() : 0;
       g.save();
       try {
         const scale = g.getTransform?.();
         const w = g.canvas.width / (scale?.a || 1),
           h = g.canvas.height / (scale?.d || 1);
-        owner.renderer.sky(g, owner.p, owner.t, w, h);
+        runtime.renderer(theme).sky(g, theme, skyTime, w, h);
         metrics.skies++;
       } catch (error) {
         skyFailed = true;
-        onError(error, owner.p);
+        onError(error, theme);
       } finally {
         g.restore();
         if (measuring) cost.sky += now() - before;
@@ -229,8 +228,7 @@ export function createMapAdapter({
       metrics.groups =
       metrics.skipped =
         0;
-    owner = null;
-    nearest = Infinity;
+    theme = null;
     metrics.skies = 0;
     metrics.skyId = null;
     seen.clear();
@@ -353,9 +351,10 @@ export function createMapAdapter({
     const hasHero = e.hero && list.includes(e.hero) && position(e.hero, anchor);
     const width = canvas?.width / zoom || Infinity,
       height = canvas?.height / zoom || Infinity;
+    const selfShown = current && e.hero && shown(e, e.hero);
     let classicCount = 0;
     const consider = (h, self, virtual = false) => {
-      if (!virtual && !visible(e, h)) return false;
+      if (!virtual && (!h?.imgLoaded || !(self ? selfShown : shown(e, h)))) return false;
       const item = slots[metrics.drawn] ?? (slots[metrics.drawn] = slot()),
         f = item.f;
       if (self) Object.assign(f, anchor);
@@ -391,7 +390,7 @@ export function createMapAdapter({
               if (!entry.done && gap < entry.gap) {
                 entry.done = true;
                 if (runtime.renderer(p)?.has?.(p.id) === false)
-                  runtime.anticipate([p], view.atmosphere !== false);
+                  runtime.anticipate([p], false);
                 runtime.anticipateActor?.(h, p);
               }
               entry.gap = gap;
@@ -419,22 +418,6 @@ export function createMapAdapter({
       f.p = p;
       f.renderer = runtime.renderer(p);
       f.hero = h;
-      if (
-        p.kind === 'contour' &&
-        !f.outlineOnly &&
-        view.atmosphere !== false &&
-        !skyFailed &&
-        f.x >= 0 &&
-        f.x < width &&
-        f.y >= 0 &&
-        f.y - f.height < height
-      ) {
-        const rank = self ? -1 : distance;
-        if (rank < nearest || (rank === nearest && p.id < owner.p.id)) {
-          owner = f;
-          nearest = rank;
-        }
-      }
       f.opacity = !self && selfDrawn && distance < 1.25 ? 0.48 + (0.52 * distance) / 1.25 : 1;
       if (!f.outlineOnly && p.kind === 'pixel') classicCount++;
       metrics.drawn++;
@@ -512,10 +495,21 @@ export function createMapAdapter({
       staged.batch(stats);
       if (mark !== undefined) stats.timer.batch = stats.timer.now() - mark;
     }
-    if (owner) {
-      metrics.skyId = owner.p.id;
-      sky.rx = owner.rx;
-      sky.ry = owner.ry;
+    if (
+      selfShown &&
+      current.kind === 'contour' &&
+      !current.outlineOnly &&
+      !view.outlineOnly &&
+      view.atmosphere !== false &&
+      !skyFailed &&
+      !broken.has(current.id) &&
+      runtime.ready(current)
+    ) {
+      theme = current;
+      skyTime = tm / 1000;
+      metrics.skyId = current.id;
+      sky.rx = e.hero.rx ?? 0;
+      sky.ry = e.hero.ry ?? 0;
       // Atmosphere belongs behind the floor, actors, names and map markers.
       sky.order = terrain + 0.01;
       e.renderer.add(sky);

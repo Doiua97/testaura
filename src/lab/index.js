@@ -190,20 +190,24 @@ export function start(host) {
     if (!doc.hidden && engine) {
       const current = catalog.get(state.id);
       runtime.request([current]);
-      const upcoming = [current];
+      const upcoming = [];
       if (state.others) {
+        let count = 0;
         const all = engine.others?.getAll?.();
         for (const actor of engine.renderer?.getList?.() ?? []) {
           if (!actor || actor === engine.hero) continue;
           const id = actor.d?.id;
           if (!id || (engine.others?.getById?.(id) ?? all?.[id]) !== actor) continue;
           const p = lab.resolve(actor, false);
-          upcoming.push(p);
+          if (p && p !== current) upcoming.push(p);
           if (!state.outlineOnly) runtime.anticipateActor(actor, p);
-          if (upcoming.length > state.others) break;
+          if (++count >= state.others) break;
         }
       }
-      if (!state.outlineOnly) runtime.anticipate(upcoming, state.atmosphere);
+      if (!state.outlineOnly) {
+        if (current) runtime.anticipate([current], state.atmosphere);
+        if (upcoming.length) runtime.anticipate(upcoming, false);
+      }
     }
     panel?.setStatus();
   }

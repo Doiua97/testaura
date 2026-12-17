@@ -66,7 +66,8 @@ with sync_playwright() as pw:
     page.get_by_label('Sam obrys postaci',exact=True).uncheck()
     assert ev('setBattle(true);render().layers')==0
     assert ev('setBattle(false);setHidden(true);render().layers')==0
-    assert ev('setHidden(false);move(2000);render().layers')==0
+    assert ev('setHidden(false);move(2000);render().layers')==1
+    assert ev('list.filter(x=>x.getAlwaysDraw?.()).length===1')
     assert ev('move(0);render().layers')==3
     assert ev('requestLog.length')==3
     choose.select_option('p01')
@@ -117,8 +118,15 @@ with sync_playwright() as pw:
      results.push({n,ms:avg(times),p95:times.sort((a,b)=>a-b)[91],peak,draws,gens,allocations:allocations-alloc});
      if(n>1){
       A(allocations===alloc,'new canvases after warm-up');
-      eng.hero.p=null;frame();A(scene.metrics.skyId===actors[1].p.id,'nearest');
-      actors[1].imgLoaded=false;frame();A(scene.metrics.skyId===actors[20].p.id,'hidden');
+      eng.hero.p=null;frame();
+      A(scene.metrics.skyId===null && !scene.metrics.skies && q.length===2*(n-1),'no borrowed sky');
+      actors[1].imgLoaded=false;frame();
+      A(!scene.metrics.skies && scene.metrics.painted===n-2,'hidden neighbour');
+      eng.hero.p=contours[0];frame();
+      A(scene.metrics.skyId===contours[0].id && scene.metrics.skies===1,'own sky restored');
+      actors[1].p=contours[5];actors[1].imgLoaded=true;eng.hero.imgLoaded=false;frame();
+      A(scene.metrics.skyId===contours[0].id && scene.metrics.painted===n-1,'outfit reload');
+      eng.hero.imgLoaded=true;
       settings.atmosphere=false;frame();A(!scene.metrics.skies,'disabled');settings.atmosphere=true
      }
      scene.reset();A(r.bytes()===0&&r.geometryBytes()===0,'release')
@@ -140,6 +148,25 @@ with sync_playwright() as pw:
     assert ev('requestLog')==['manifest.json','dist/lab.js','dist/pixel.js']
     assert not errors,errors
     print('PASS legacy loader, single shared download')
+
+    # Exercise switching the local theme with the packaged module and real lab controls.
+    page=prepare(browser,errors,initial='p01')
+    ui=page.locator('#doiua-aura-lab')
+    ev=page.evaluate
+    ev('showOthers(4)')
+    ui.get_by_text('Symulacja',exact=True).click()
+    ui.locator('#simulate').check()
+    ui.locator('#sim-mode').select_option('contour')
+    page.wait_for_function('render().layers===10')
+    assert ev('list.every(x=>!x.getAlwaysDraw?.())')
+    ui.locator('.tab').first.click()
+    choose=ui.locator('#aura-select')
+    for key, layers, skies in [('none',8,0),('c09',11,1),('c12',11,1),('p01',10,0)]:
+        choose.select_option(key)
+        assert ev('render().layers')==layers,key
+        assert ev('list.filter(x=>x.getAlwaysDraw?.()).length')==skies,key
+    assert not errors,errors
+    print('PASS local atmosphere only with four simulated contour wearers',flush=True)
 
     # Advance only the test clock. Confirm that the series includes sky costs
     # exclusively during the three scenarios that request an atmosphere.
