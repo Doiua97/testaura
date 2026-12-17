@@ -1039,15 +1039,17 @@ export function createArt() {
     oval(0, 1, 25, 6, base, 0.86);
     ring(25, p.light, 0.91, 1, 0, 1, 0.24, 0, 1);
   }
+  // Ground, silhouette and padded floor bounds relative to the feet.
   const patterns = {
-    c07: [palace, dragon],
-    c08: [rift, gaze],
-    c09: [winter, frost],
-    c10: [garden, silk],
-    c11: [holy, seraph],
-    c12: [blood, nocturne],
+    c07: [palace, dragon, [172, 124, 184]],
+    c08: [rift, gaze, [140, 148, 208]],
+    c09: [winter, frost, [156, 116, 182]],
+    c10: [garden, silk, [140, 116, 174]],
+    c11: [holy, seraph, [156, 176, 242]],
+    c12: [blood, nocturne, [170, 122, 184]],
   };
   return {
+    extent: (p) => patterns[p.id][2],
     layer(ctx, p, t, decoration) {
       g = ctx;
       colour = alpha = null;

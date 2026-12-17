@@ -23,7 +23,14 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
       }
       state.label = 'Canvas 2D i WebGL 2 · prostokąty';
       state.progress = limit * 0.8;
-      hybrid ??= createHybrid(doc, now);
+      hybrid ??= createHybrid(
+        doc,
+        now,
+        deck
+          .slice(0, 2)
+          .filter((p) => runtime.ready(p))
+          .map((p) => ({ p, renderer: runtime.renderer(p) })),
+      );
       const result = hybrid.next();
       if (result) return { rows, rotation, hybrid: result };
       return;
@@ -115,6 +122,7 @@ export function startupReport(lines, { rows, rotation, hybrid }) {
       ' • ' +
       hybrid.samples +
       ' par prób po rozgrzewce. JS z przeniesieniem obrazu do Canvas 2D, bez oczekiwania na GPU. Kontrola RGBA ostatniej pary poza pomiarem.',
+    'Wiersze z nazwami odtwarzają wypełnienia z 4 klatek tylnej warstwy. Liczba i kontrola pikseli dotyczą ostatniej pary. Bez kosztu zapisu poleceń, ścieżek i gradientów.',
     'Prostokąty | Canvas 2D śr. / P95 | WebGL 2 → Canvas 2D śr. / P95 | różne piksele',
   );
   const pair = (a) => ms(a.avg) + ' / ' + ms(a.p95);

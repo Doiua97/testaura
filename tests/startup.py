@@ -62,6 +62,7 @@ def check(pw, webgl):
     assert "Błąd" not in report and "Limit czasu" not in report
     if webgl:
         assert "256 | " in report and "2048 | " in report
+        assert "Dziewięć ogonów (" in report and "Szept głębin (" in report
     else:
         assert "WebGL 2 niedostępne" in report
     browser.close()

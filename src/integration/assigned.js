@@ -17,7 +17,7 @@ export function createAssignedScene({
     const preset = assignments.get(String(id));
     if (preset?.id && ['pixel', 'contour'].includes(preset.kind)) return preset;
   };
-  return createMapAdapter({
+  const scene = createMapAdapter({
     runtime,
     now,
     getCanvas,
@@ -25,4 +25,13 @@ export function createAssignedScene({
     resolve,
     settings: { scale: 100 },
   });
+  scene.prepare = (actors) => {
+    const known = new Map();
+    for (const actor of actors) {
+      const pattern = resolve(actor);
+      if (pattern) known.set(pattern.id, pattern);
+    }
+    runtime.anticipate?.([...known.values()]);
+  };
+  return scene;
 }

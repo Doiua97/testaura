@@ -1,10 +1,16 @@
-# Aura Lab 0.20.0 — Margonem NI
+# Aura Lab 0.21.0 — Margonem NI
 
 Laboratorium zawiera **20 klasycznych aur pikselowych i 6 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20 i ustawienia dotychczasowych aur zostają zachowane.
 
-## Zmiany w 0.20.0
+## Zmiany w 0.21.0
 
-**Diagnostyka → Silnik → Pełny test silnika** uruchamia całą serię w pojedynkę. Przy 57 FPS zarezerwuj około 6 minut i czas pobierania modułów. Pozostaw aktywną kartę z otwartym panelem. Po zakończeniu użyj **Kopiuj raport**. Zmiana zakładki w panelu, walka, ukrycie karty lub ręczne zatrzymanie przerywa serię i przywraca ustawienia. Samą nową część uruchamia **Symulacja A/B i GPU**.
+- Każda z sześciu atmosfer korzysta z jednego mechanizmu rysowania. Efekt dostarcza paletę, elementy graficzne i reguły ruchu. Na mapie działa jedna atmosfera z pierwszeństwem własnej postaci.
+- Klasyczne i konturowe aury dzielą 512 KiB na dodatkowe pozy chodu. Aktywny obrys pozostaje dostępny również przy wyczerpaniu zapasu. Limit obejmuje tylko dodatkowe pozy. Raport pokazuje ich koszt jako część łącznej pamięci buforów.
+- Gdy użytkownicy klasycznej aury bez mocowania patrzą w różnych kierunkach, silnik może wyciąć miejsce na głowę z gotowej warstwy przedniej. Zachowuje przy tym osobne kierunki postaci.
+- Silnik pobiera wcześniej moduł wybranej aury. Gdy przeglądarka udostępnia czas bezczynności, kolejka przygotowuje po jednym wzorze. Widoczne postacie są rysowane od razu po udostępnieniu modułu. Przy nagłym pojawieniu się nieznanej grupy pierwsza klatka może nadal być droższa.
+- Próby dla tłumu obejmują też osobne arkusze strojów. Test WebGL 2 odtwarza prostokąty z czterech klatek tylnej warstwy każdego z dwóch rzeczywistych wzorów i porównuje RGBA ostatniej pary. Pomija ścieżki, gradienty i koszt rejestracji poleceń. W grze działa Canvas 2D.
+
+**Diagnostyka → Silnik → Pełny test silnika** uruchamia całą serię w pojedynkę. Przy 57 FPS zarezerwuj około 7 minut i czas pobierania modułów. Pozostaw aktywną kartę z otwartym panelem. Po zakończeniu użyj **Kopiuj raport**. Zmiana zakładki w panelu, walka, ukrycie karty lub ręczne zatrzymanie przerywa serię i przywraca ustawienia. Samą symulację uruchamia **Symulacja A/B i GPU**.
 
 ## Zmiany w 0.19.1
 
@@ -14,7 +20,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.20.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.21.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -83,17 +89,17 @@ Dla klasycznych wzorów seria obejmuje własną aurę przy 65%, 100% i 145%, sam
 
 ### Jak czytać symulację
 
-- Stały zegar 60 Hz steruje pozycjami i animacją. Pomiary FPS i odstępów pochodzą z rzeczywistych wywołań klienta. Każdy etap odrzuca 8 klatek rozgrzewki i mierzy 60 kolejnych. Ten sam arkusz z 3 pozami 32×48 ułatwia porównania, ale różne stroje graczy mogą wymagać większej liczby obrysów. Rozdzielczość dotyczy płótna podglądu. Pełny koszt strony zależy też od mapy, pozostałych dodatków i kompozytora.
-- P95 i P99 są percentylami odstępów między wywołaniami. Odchylenie standardowe opisuje ich rozrzut. 1% low to 1000 podzielone przez średnią najwolniejszego 1% odstępów w ms. Przy 120 próbkach skrajne wyniki zależą od dwóch klatek. Warto powtórzyć test przy ostrzeżeniu. Czas wejścia obejmuje pierwszą klatkę z pustymi buforami po załadowaniu modułów. Progi JS, spadki FPS i wzrost P95 służą ocenie wyników i nie sterują jakością gry.
+- Stały zegar 60 Hz steruje pozycjami i animacją. Pomiary FPS i odstępów pochodzą z rzeczywistych wywołań klienta. Każdy etap odrzuca 8 klatek rozgrzewki i mierzy 60 kolejnych. Standardowy test współdzieli jeden arkusz z trzema pozami 32×48. Próby strojów używają 4 arkuszy dla 50 osób, 8 dla 100 i 200 oraz 200 dla 200. Arkusze to syntetyczne sylwetki. Porównuj te same sceny i liczby arkuszy. Rozdzielczość dotyczy płótna podglądu. Pełny koszt strony zależy też od mapy, pozostałych dodatków i kompozytora.
+- P95 i P99 są percentylami odstępów między wywołaniami. Odchylenie standardowe opisuje ich rozrzut. 1% low to 1000 podzielone przez średnią najwolniejszego 1% odstępów w ms. Przy 120 próbkach skrajne wyniki zależą od dwóch klatek. Mix 20, Mix 200 i ruch w 1920×1080 łączą trzy serie, dając po 360 odstępów na wariant i cztery próbki w 1% low. Przy ostrzeżeniu powtórz test. Czas wejścia obejmuje pierwszą klatkę z pustymi buforami po załadowaniu modułów. Dla mieszanych grup 50, 100 i 200 raport zawiera również koszt pierwszego rysowania po rozłożeniu pracy na wcześniejsze wywołania, sumę czasu przygotowania i najdroższy krok. Porównaj oba koszty, bo przeniesienie pracy w czasie nie gwarantuje zmniejszenia jej sumy. Progi JS, spadki FPS i wzrost P95 służą ocenie wyników i nie sterują jakością gry.
 - Canvas 2D nie udostępnia zegara wykonania poleceń GPU. Oddzielny test WebGL 2 używa EXT_disjoint_timer_query_webgl2. Mierzy czyszczenie i składanie dwóch gotowych warstw Księcia nocy z opcjonalnym tłem, z 20 odczytów na wariant. Tekstury są przesyłane przed pomiarem. Renderer może być programowy. Brak rozszerzenia, utrata kontekstu, niestabilny zegar lub przekroczenie czasu kończą tylko tę próbę. Wynik nie opisuje kosztu GPU gry ani Canvas 2D. Nie należy odejmować czasu JS od czasu klatki w celu wyliczenia GPU.
 
 Czas JS nie obejmuje pracy GPU. Rozmiary powierzchni są szacunkowe i nie obejmują całej pamięci przeglądarki. Dane porównawcze zostają lokalnie.
 
 ## Jak działa optymalizacja Canvas 2D
 
-Moduł `dist/map.js` zawiera efekty konturowe i atmosferę. `src/engine/map.js` współpracuje ze wspólnym zegarem i adapterem gry. `src/effects/map/sky.js` przygotowuje małe elementy w atlasie 320 × 256 i tło gradientowe 176 × 99. Pozycje cząstek trafiają do jednej wielokrotnie wykorzystywanej tablicy. Koszt przygotowania atmosfery nie zależy od liczby graczy. Silnik nie kopiuje pełnego ekranu ani nie odczytuje obrazu mapy.
+Moduł `dist/map.js` zawiera efekty konturowe i atmosferę. `src/engine/map.js` współpracuje ze wspólnym zegarem i adapterem gry. `src/engine/atmosphere.js` tworzy atlas 320 × 256 i tło gradientowe 176 × 99 z definicji w `src/effects/map/sky.js`. Dynamiczny arkusz zawiera tylko potrzebne wiersze. Przy szybkiej zmianie motywu silnik używa go ponownie. Zwalnia arkusz po pełnym okresie bez użycia lub przy resecie. Dla lodu oznacza to 280 × 128 px i 70 KiB mniej łącznie dla płótna i roboczej tablicy RGBA. Pozycje cząstek trafiają do jednej wielokrotnie wykorzystywanej tablicy. Koszt przygotowania atmosfery nie zależy od liczby graczy. Silnik nie kopiuje pełnego ekranu ani nie odczytuje obrazu mapy.
 
-`src/effects/map/art.js` rysuje lokalne motywy. Gęste grupy pikseli składa w buforze RGBA z `src/effects/map/raster.js`. Bufor roboczy podłoża jest wspólny i zwalniany po bezczynności. Przy dodawaniu wzoru sprawdź granice obu warstw w całym cyklu, przezroczystość przy nakładaniu i powrót pamięci po zmianie wzoru.
+`src/effects/map/art.js` rysuje lokalne motywy. Gęste grupy pikseli składa w buforze RGBA z `src/effects/map/raster.js`. Pełny kolor można zapisać jednym słowem 32-bitowym. Dla półprzezroczystego prostokąta wynik mieszania można wykorzystać ponownie tylko przy identycznym kolorze i kryciu pikseli docelowych w obrębie tego samego polecenia. Kolejność nakładania pozostaje stała. Bufor roboczy podłoża jest wspólny i zwalniany po bezczynności. Przy dodawaniu wzoru sprawdź granice obu warstw w całym cyklu, przezroczystość przy nakładaniu i powrót pamięci po zmianie wzoru.
 
 - Twoja aura zachowuje priorytet i dotychczasowe tempo do 30 aktualizacji na sekundę. Gdy ktoś stoi bezpośrednio na Tobie, jego efekt płynnie traci część intensywności.
 - Dla jednego wzoru obowiązuje wspólny czas animacji. Wybiera go najbliższa postać z daną aurą. Własny wzór ma zawsze pierwszy priorytet. Zgodne warstwy są używane ponownie.
@@ -115,6 +121,14 @@ Podczas budowy skrypt analizuje geometrię każdego wzoru. Zapisuje rozmiary obu
 ## Tworzenie kolejnych efektów
 
 Dodaj plik w `src/auras/pixel` z unikatowym identyfikatorem i kolejnością, paletą oraz funkcją `draw`. Używaj wspólnych narzędzi z `src/effects/pixel.js`. Stałe punkty oblicz raz poza pętlą. Unikaj nowych płócien, pomiarów tekstu i odczytów pikseli w klatce. Nie łącz półprzezroczystych warstw, jeśli zmienia to ich krycie. Generator tworzy katalog, rejestr i granice warstw przy budowie.
+
+### Atmosfera nowej aury
+
+1. Dodaj wpis w `src/auras/contours.js` i przypisz mu w `src/effects/map/art.js` funkcje podłoża i sylwetki oraz granice podłoża. Sprawdź najdalszy punkt animacji względem stóp. Wymiary samej postaci pozostają niezależne od obszaru ozdoby.
+2. W `src/effects/map/sky.js` dodaj wpis w `definitions` pod tym samym ID. Funkcja `theme(tint, opacity, capacity, tracks, sheet)` opisuje kolor tła, krycie, pojemność listy, kolejność ruchu elementów i opcjonalny arkusz dynamiczny. Wzory 07–12 mają okres 240 kroków przy 30 Hz.
+3. Korzystaj ze wspólnych funkcji `climate`, `sides`, `trails` i `distance`. Własna funkcja otrzymuje atlas, funkcję `add` i fazę cyklu od zera do jedności. Zgłasza kolejne elementy przez `add(indeks, x, y, krycie, szerokość, wysokość)`. Współrzędne są względne wobec punktu (702, 408) na planszy 1408 × 791. Zachowaj kolejność przezroczystych warstw. Pomiń własne zegary, płótna, odczyty z mapy i osobne pętle animacji.
+4. Motywy wielokrotnego użytku rejestruj raz w `motifs` przez `tile`. Domyślnie mają ostre krawędzie. Tylko miękkie elementy, np. mgła, potrzebują interpolacji. Dla zmiennej geometrii przekaż `sheet` z wymiarami komórki, liczbami kolumn i wierszy oraz funkcją `paint(raster, t)`. Pierwsza komórka ma indeks −1, kolejna −2. Nie zapisuj całej animacji w atlasie.
+5. Ustal pojemność z maksymalnej liczby zgłoszeń w jednym kroku. Sprawdź cały okres, zmianę wzoru, zmianę rozmiaru okna i zwolnienie buforów. Przepełnienie atlasu lub listy oznacza błąd definicji. Testy zgodności z poprzednią wersją obejmują jej wzory. Dla nowego efektu dodaj własną próbę pełnego cyklu.
 
 ### Sylwetka 32 × 48 px
 
@@ -141,7 +155,7 @@ Gdy `mount.back.overhead` jest włączone, warstwa `far` służy wyłącznie ozd
 
 Ten adapter jest testowany w repozytorium jako część do późniejszej integracji. Nie jest ładowany w instalatorze laboratoryjnym. Nie nawiązuje połączenia z PA ani nie zapisuje przydziałów.
 
-Punktem wejścia jest `createEngine({ loadModule, notify })`. Host mapuje klucz `pixel` na `dist/classic.js` z funkcją `createRenderer`, a klucz `map` na `dist/map.js` z funkcją `createMapRenderer`. Plik `dist/pixel.js` służy wyłącznie do zgodności ze starszymi instalatorami. Adapter mapy otrzymuje `resolve(actor, self)`. Dane przypisań są odczytywane lokalnie poza żądaniami sieciowymi podczas rysowania.
+Punktem wejścia jest `createEngine({ loadModule, notify, requestIdle, cancelIdle, clock })`. Opcjonalne funkcje bezczynności odpowiadają metodom przeglądarki, a zegar zwraca milisekundy. Jeśli lista nadchodzących postaci jest znana wcześniej, host może wywołać `scene.prepare(actors)`. Kolejka przechowuje tylko definicje wzorów. Przy zmianie sceny wywołaj `scene.reset()`, aby anulować przygotowanie. Host mapuje klucz `pixel` na `dist/classic.js` z funkcją `createRenderer`, a klucz `map` na `dist/map.js` z funkcją `createMapRenderer`. Plik `dist/pixel.js` służy wyłącznie do zgodności ze starszymi instalatorami. Adapter mapy otrzymuje `resolve(actor, self)`. Dane przypisań są odczytywane lokalnie poza żądaniami sieciowymi podczas rysowania.
 
 ## Budowa i testy
 
@@ -164,7 +178,7 @@ python tests/gpu.py
 python tests/bench.py
 ```
 
-Dla testów `tests/visual.py` i `tests/pixel_frames.py` ustaw `BASELINE` na katalog wydania 0.18.1. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
+Dla testów `tests/visual.py`, `tests/foreground.py` i `tests/atmosphere.py` ustaw `BASELINE` na osobny katalog wydania 0.20.0. Dla `tests/pixel_frames.py` punktem odniesienia pozostaje 0.18.1. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
 
 ### Wydanie
 

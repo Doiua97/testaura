@@ -4,10 +4,11 @@ import { surfaceBytes } from './pool.js';
 // One current frame per source and colour. Share immutable sheets across actors.
 // Retain at most two previous walking poses per sheet within a global allowance.
 export function createOutlines(buffer, reserve = 256 * 1024) {
+  // The current crop is required. Only additional walking cells consume the shared reserve.
+  const budget = typeof reserve === 'number' ? { limit: reserve, used: 0 } : reserve;
   let sheets = new WeakMap(),
     actors = new WeakMap(),
-    bytes = 0,
-    spare = 0;
+    bytes = 0;
   const groups = new Set();
   const edge = createAuraEdge(buffer);
   const palettes = new WeakMap();
@@ -40,7 +41,9 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
     for (let i = keep; i < group.frames.length; i++) {
       const c = group.frames[i].g.canvas,
         size = surfaceBytes(c);
-      if (i) spare -= size;
+      if (i) {
+        budget.used -= size;
+      }
       bytes -= size;
       c.width = 0;
     }
@@ -122,10 +125,10 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
       const old = frames[0];
       const size = old ? surfaceBytes(old.g.canvas) : 0;
       let frame;
-      if (!old || (group.sheet && frames.length < 3 && spare + size <= reserve)) {
+      if (!old || (group.sheet && frames.length < 3 && budget.used + size <= budget.limit)) {
         const g = buffer(w + 2 * pad, h + 2 * pad);
         bytes += surfaceBytes(g.canvas);
-        spare += size;
+        budget.used += size;
         frame = { g, w, h, pad };
       } else frame = frames.pop();
       frames.unshift(frame);

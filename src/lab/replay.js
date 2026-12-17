@@ -1,3 +1,4 @@
+import { createPreparation } from '../engine/preparation.js';
 import { createRig } from './rig.js';
 import { createGpu } from './gpu.js';
 import { samples } from '../engine/timing.js';
@@ -45,6 +46,15 @@ export function scenarios(catalog, w, h) {
   for (const n of [2, 5, 10, 20, catalog.size, 50, 100, 200]) add('Mix ' + n, n, mix);
   add('Wspólna ×10', 10);
   add('Wspólna ×200', 200);
+  for (const [count, styles] of [
+    [50, 4],
+    [100, 8],
+    [200, 8],
+    [200, 200],
+  ]) {
+    add('Stroje ' + styles + ' ×' + count, count, mix);
+    cases.at(-1).styles = styles;
+  }
   for (const [x, y] of [
     [1920, 1080],
     [2560, 1440],
@@ -59,6 +69,9 @@ export function scenarios(catalog, w, h) {
     !cases.some((c) => c.width === w && c.height === h)
   )
     add('Widok klienta', 1, [hero], {}, true, w, h);
+  for (const c of cases)
+    c.rounds =
+      ([20, 200].includes(c.count) && !c.styles && c.patterns.length > 1) || c.width === 1920 ? 3 : 1;
   return cases;
 }
 
@@ -73,7 +86,26 @@ export function createReplay(doc, now, catalog, runtime, preview) {
     result = { rows, w, h, dpr: doc.defaultView?.devicePixelRatio ?? 1 };
   runtime.setTrial(true);
   runtime.request(all);
-  let rig, gpu, c, phase, tick, last, previous, on, off, stats;
+  const total = tests.reduce((n, x) => n + x.rounds, 0);
+  let rig,
+    gpu,
+    c,
+    phase,
+    tick,
+    last,
+    previous,
+    on,
+    off,
+    stats,
+    round,
+    completed = 0,
+    primer;
+  function finish() {
+    rows.push({ ...stats, on: on.summary(), off: off.summary() });
+    rig.dispose();
+    rig = null;
+    primer = null;
+  }
   function next(state, suite) {
     const t = now();
     if (!rig && rows.length === 0 && !all.every((p) => runtime.ready(p))) {
@@ -87,11 +119,29 @@ export function createReplay(doc, now, catalog, runtime, preview) {
       if (result.gpu) return result;
       return;
     }
+    if (primer) {
+      if (primer.size) {
+        const before = now();
+        // Warm an older animation tick, never give the prepared scene its measured frame for free.
+        primer.step(8 - primer.size / 60, null, 1);
+        const dt = now() - before;
+        stats.prep += dt;
+        stats.prepMax = Math.max(stats.prepMax, dt);
+      } else {
+        const cost = rig.render(0, c.move, true);
+        stats.prepared = cost.scene + cost.pixel + cost.sky;
+        finish();
+      }
+      return;
+    }
     if (!rig) {
       c = tests[rows.length];
       rig = createRig(doc, runtime, now, { ...c, preview });
       stats = {
         title: c.title,
+        rounds: c.rounds,
+        styles: c.styles ?? 1,
+        reserve: 0,
         width: c.width,
         height: c.height,
         count: c.count,
@@ -109,6 +159,7 @@ export function createReplay(doc, now, catalog, runtime, preview) {
       };
       on = samples(true);
       off = samples();
+      round = 0;
       phase = 0;
       tick = -warm;
       previous = null;
@@ -122,25 +173,54 @@ export function createReplay(doc, now, catalog, runtime, preview) {
     if (tick === length) {
       tick = -warm;
       if (++phase === phases.length) {
+        completed++;
+        if (++round < c.rounds) {
+          phase = 0;
+          rig.dispose();
+          rig = createRig(doc, runtime, now, { ...c, preview });
+          return;
+        }
         stats.bursts.sort((a, b) => a - b);
         stats.burst = stats.bursts[Math.ceil(0.95 * stats.bursts.length) - 1];
         delete stats.bursts;
-        rows.push({ ...stats, on: on.summary(), off: off.summary() });
-        rig.dispose();
-        rig = null;
+        if (c.count >= 50 && !c.styles && c.patterns.length > 1) {
+          state.label = 'Przygotowanie warstw • ' + c.title;
+          rig.dispose();
+          rig = createRig(doc, runtime, now, { ...c, preview });
+          runtime.request(c.patterns);
+          primer = createPreparation({ renderer: (p) => runtime.renderer(p), clock: now });
+          for (const p of c.patterns) primer.add(p);
+          stats.prep = stats.prepMax = 0;
+        } else finish();
         return;
       }
     }
     const enabled = phases[phase],
       cold = phase === 1 && tick === -warm;
     state.label =
-      'A/B ' + (rows.length + 1) + '/' + tests.length + ' · ' + c.title + ' · ' + (phase + 1) + '/4';
+      'A/B ' +
+      (rows.length + 1) +
+      '/' +
+      tests.length +
+      ' · ' +
+      c.title +
+      ' · ' +
+      (round + 1) +
+      '/' +
+      c.rounds +
+      ' · ' +
+      (phase + 1) +
+      '/4';
     state.progress =
       (suite ? 0.62 : 0) +
-      ((rows.length + (phase + (tick + warm) / (length + warm)) / 4) / tests.length) * (suite ? 0.2 : 1);
+      ((completed + (phase + (tick + warm) / (length + warm)) / 4) / total) * (suite ? 0.2 : 1);
     last = t;
-    const cost = rig.render(tick + warm + (phase >= 2 ? length + warm : 0), c.move, enabled);
-    if (cold) {
+    const cost = rig.render(
+      round * 2 * (length + warm) + tick + warm + (phase >= 2 ? length + warm : 0),
+      c.move,
+      enabled,
+    );
+    if (cold && round === 0) {
       stats.entry = cost.pixel + cost.sky + cost.scene;
       previous = { cold: true };
     }
@@ -167,6 +247,7 @@ export function createReplay(doc, now, catalog, runtime, preview) {
         if (tick % 10 === 0 || tick === length - 1) {
           const s = runtime.stats();
           stats.peak = Math.max(stats.peak, s.pixelBytes);
+          stats.reserve = Math.max(stats.reserve, s.walkReserve ?? 0);
           stats.geometry = Math.max(stats.geometry, s.geometryBytes);
         }
       }
@@ -185,7 +266,7 @@ export function replayReport(lines, { rows, w, h, dpr, gpu }) {
   lines.push(
     '',
     'Symulacja A/B • ' + rows.length + ' scen • Canvas klienta ' + w + '×' + h + ' • DPR ' + dpr,
-    'A/B/B/A • 8 klatek rozgrzewki + 60 próbek na etap. Ten sam ruch i postacie 32×48, wspólny arkusz. Animacja 60 Hz. Pełna aura = Książę nocy.',
+    'A/B/B/A • 8 klatek rozgrzewki + 60 próbek na etap. Ten sam ruch i postacie 32×48. Mix 20, Mix 200 i 1080p po 3 serie. Stroje korzystają z niezależnych arkuszy. Animacja 60 Hz. Pełna aura = Książę nocy.',
     'Odstępy wywołań klienta z podglądem symulacji obejmują całą grę. JS obejmuje obsługę sceny i warstw. Bez kosztu sortowania, postaci i transferu GPU.',
     'Cel JS • pierwszy próg / dopuszczalny w ms. Ostrzeżenie przy spadku >1 FPS lub wzroście P95 >0,5 ms. Powtórz próbę przed oceną.',
   );
@@ -197,7 +278,7 @@ export function replayReport(lines, { rows, w, h, dpr, gpu }) {
     const flags = [];
     if (target && a.ms > target[1]) flags.push('JS ponad budżetem');
     if (df < -1 || dp > 0.5) flags.push(df < -3 || dp > 2 ? 'duża zmiana płynności' : 'sprawdź płynność');
-    if (a.frames !== 120 || b.frames !== 120) flags.push('niepełna próbka czasu');
+    if (a.frames !== 120 * r.rounds || b.frames !== 120 * r.rounds) flags.push('niepełna próbka czasu');
     const timing = (s) =>
       [
         s.frames,
@@ -218,6 +299,10 @@ export function replayReport(lines, { rows, w, h, dpr, gpu }) {
         r.painted +
         ' • grupy ' +
         r.groups +
+        ' • arkusze ' +
+        r.styles +
+        ' • serie ' +
+        r.rounds +
         (flags.length ? ' • ' + flags.join(', ') : ''),
       'Bez → z (kl./FPS/1% low/P95/P99/max/odch. ms/≥33,33/≥50) ' + timing(b) + ' → ' + timing(a),
       'Δ FPS ' +
@@ -253,8 +338,20 @@ export function replayReport(lines, { rows, w, h, dpr, gpu }) {
         ' • szczyt buforów ' +
         mib(r.peak) +
         ' • geometria ' +
-        mib(r.geometry),
+        mib(r.geometry) +
+        ' • rezerwa kroków ' +
+        number(r.reserve / 1024, 1) +
+        ' KiB',
     );
+    if (r.prepared != null)
+      lines.push(
+        'Wejście po przygotowaniu ' +
+          ms(r.prepared) +
+          ' • praca przed wejściem razem / maks. na etap ' +
+          ms(r.prep) +
+          ' / ' +
+          ms(r.prepMax),
+      );
   }
   lines.push(
     '',

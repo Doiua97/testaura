@@ -69,7 +69,7 @@ test('complete simulation has matched callbacks, a single sky, no other players 
     },
   });
   let data;
-  for (let f = 0; f < 9000 && !data; f++) {
+  for (let f = 0; f < 12500 && !data; f++) {
     time += 17;
     data = replay.next({}, false);
   }
@@ -78,10 +78,10 @@ test('complete simulation has matched callbacks, a single sky, no other players 
   assert.equal(data.rows.length, scenarios(catalog, 1280, 720).length);
   assert.match(data.gpu.reason, /WebGL/);
   for (const row of data.rows) {
-    assert.equal(row.on.frames, 120);
-    assert.equal(row.off.frames, 120);
+    assert.equal(row.on.frames, 120 * row.rounds);
+    assert.equal(row.off.frames, 120 * row.rounds);
     assert.equal(row.on.fps, row.off.fps);
-    assert.ok(row.skies === 0 || row.skies === 120);
+    assert.ok(row.skies === 0 || row.skies === 120 * row.rounds);
     assert.equal(row.entryGap, 17);
   }
   const lines = [];

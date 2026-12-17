@@ -1,7 +1,12 @@
 import { createMapAdapter } from '../integration/map.js';
 import { actors } from './actors.js';
 
-export function createRig(doc, runtime, now, { count, width, height, resolve, settings = {}, preview }) {
+export function createRig(
+  doc,
+  runtime,
+  now,
+  { count, width, height, resolve, settings = {}, preview, styles },
+) {
   const canvas = doc.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -9,7 +14,7 @@ export function createRig(doc, runtime, now, { count, width, height, resolve, se
   const g = canvas.getContext('2d', { alpha: false });
   if (!g) throw Error('Brak Canvas 2D.');
   preview?.append(canvas);
-  const sprites = actors(doc, count),
+  const sprites = actors(doc, count, styles),
     list = sprites.list,
     queue = [];
   const e = {

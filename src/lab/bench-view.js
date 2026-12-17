@@ -178,7 +178,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   const help = el(
     'div',
     'note',
-    'Pełny test trwa ok. 6 min przy 57 FPS plus ładowanie. Symuluje ruch, tłum, atmosferę i pamięć bez innych graczy. Pozostaw kartę i panel otwarte.',
+    'Pełny test trwa ok. 7 min przy 57 FPS plus ładowanie. Symuluje ruch, tłum, atmosferę i pamięć bez innych graczy. Pozostaw kartę i panel otwarte.',
   );
   const suite = button(
     'action primary',

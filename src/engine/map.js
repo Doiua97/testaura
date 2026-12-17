@@ -5,21 +5,12 @@ import { updateLayer } from './frame.js';
 import { createArt } from '../effects/map/art.js';
 import { createSky } from '../effects/map/sky.js';
 
-// Max extents of the 240 floor frames with padding. Origin at the feet.
-const extents = {
-  c07: [172, 124, 184],
-  c08: [140, 148, 208],
-  c09: [156, 116, 182],
-  c10: [140, 116, 174],
-  c11: [156, 176, 242],
-  c12: [170, 122, 184],
-};
-export function createMapRenderer() {
+export function createMapRenderer(reserve) {
   const art = createArt(),
     sky = createSky(art);
   const pool = createPool(6, 1024 * 1024);
   const buffer = (w, h) => surface(w, h).getContext('2d');
-  const outlines = createOutlines(buffer);
+  const outlines = createOutlines(buffer, reserve);
   function render(active, layer, t, decoration) {
     const g = layer.g;
     g.clearRect(0, 0, g.canvas.width, g.canvas.height);
@@ -51,7 +42,7 @@ export function createMapRenderer() {
         if (!layer.g) {
           if (decoration) Object.assign(layer, { x: 68, y: 76, g: buffer(136, 104), tick: -1 });
           else {
-            const [x, y, h] = extents[p.id];
+            const [x, y, h] = art.extent(p);
             Object.assign(layer, { x, y, g: buffer(x * 2, h), tick: -1 });
           }
         }
@@ -62,7 +53,7 @@ export function createMapRenderer() {
       if (only || decoration) {
         const o = outlines.get(frame.hero, p, frame.outlines, only);
         if (o) {
-          ctx.scale(1 / frame.scale, 1 / frame.scale);
+          if (frame.scale !== 1) ctx.scale(1 / frame.scale, 1 / frame.scale);
           ctx.globalAlpha *= only ? 0.82 + 0.16 * Math.sin(3 * t) : 0.78;
           ctx.drawImage(o.g.canvas, -Math.round(o.w / 2) - o.pad, 2 - o.h - o.pad);
           if (only) return o.generated;
@@ -77,6 +68,15 @@ export function createMapRenderer() {
     paint,
     observe,
     sky: sky.paint,
+    has: pool.has,
+    prepare(p, time) {
+      if (pool.has(p.id) || !pool.room()) return false;
+      const frame = { scale: 1, height: 48, self: false, isolated: true };
+      const sink = { drawImage() {}, imageSmoothingEnabled: false };
+      paint(sink, p, time, false, frame);
+      paint(sink, p, time, true, frame);
+      return true;
+    },
     layers: pool.size,
     setActiveCount: pool.setActiveCount,
     bytes: () => pool.bytes() + outlines.bytes() + sky.bytes() + art.surfaceBytes(),

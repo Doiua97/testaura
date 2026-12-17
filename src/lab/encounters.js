@@ -13,7 +13,7 @@ export function encounters(catalog) {
     encounter: true,
   }));
 }
-export function walkingSheet(doc) {
+export function walkingSheet(doc, style = 0) {
   const Surface = doc.defaultView?.OffscreenCanvas;
   const sheet = Surface ? new Surface(96, 48) : doc.createElement('canvas');
   sheet.width = 96;
@@ -21,6 +21,14 @@ export function walkingSheet(doc) {
   const g = sheet.getContext('2d');
   for (let i = 0; i < 3; i++) {
     const x = i * 32;
+    if (style) {
+      g.fillStyle = ['#7b344b', '#315480', '#32594e', '#6a4979'][style % 4];
+      const spread = style % 6;
+      g.fillRect(x + 4 - spread / 2, 18, 24 + spread, 4 + (style % 7));
+      g.fillRect(x + 7 - (style % 3), 2, 18 + 2 * (style % 3), 6);
+      if (style % 2) g.fillRect(x + 24, 10 + i, 3, 33);
+      if (style % 4 > 1) g.fillRect(x + 2, 24 - i, 10, 13);
+    }
     g.fillRect(x + 10, 1, 12, 14);
     g.fillRect(x + 7, 15, 18, 21);
     g.fillRect(x + 6 + 2 * i, 36, 6, 12 - i);

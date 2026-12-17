@@ -54,9 +54,11 @@ export function createCadence() {
     }
     if (group.closest === Infinity) {
       group.reference = null;
+      group.sideView = false;
       active.push(group);
     }
     if (frame) {
+      if (!p.mount && (frame.facing === 1 || frame.facing === 2)) group.sideView = true;
       const head = frame.height / (spriteCell.height * frame.scale);
       const ref = group.reference;
       if (

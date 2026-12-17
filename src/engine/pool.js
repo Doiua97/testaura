@@ -63,6 +63,8 @@ export function createPool(limit, reserve = Infinity) {
     setActiveCount(count) {
       capacity = Math.max(limit, count + 4);
     },
+    has: (key) => entries.has(key),
+    room: () => entries.size < capacity,
     get(key, create) {
       let entry = entries.get(key);
       if (!entry) {

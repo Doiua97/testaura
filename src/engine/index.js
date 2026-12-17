@@ -1,19 +1,28 @@
+import { createPreparation } from './preparation.js';
 // One lifecycle for both families. A failed transfer never blocks the other family.
-export function createEngine({ loadModule, notify = () => {} }) {
+export function createEngine({
+  loadModule,
+  notify = () => {},
+  requestIdle,
+  cancelIdle,
+  clock = () => performance.now(),
+}) {
   let closed = false;
+  const reserve = { limit: 512 * 1024, used: 0 };
+  const preparation = createPreparation({ requestIdle, cancelIdle, clock, renderer: (p) => of(p)?.renderer });
   function family(module, factory) {
     let renderer = null,
       pending = false,
       failed = false;
     const wanted = new Set();
-    function load() {
-      if (closed || !wanted.size || renderer || pending || failed) return;
+    function load(predicted = false) {
+      if (closed || (!predicted && !wanted.size) || renderer || pending || failed) return;
       pending = true;
       Promise.resolve()
         .then(() => loadModule(module))
         .then((mod) => {
           if (closed) return;
-          renderer = mod[factory]();
+          renderer = mod[factory](reserve);
           renderer.setActiveCount?.(wanted.size);
         })
         .catch((error) => {
@@ -24,7 +33,10 @@ export function createEngine({ loadModule, notify = () => {} }) {
         })
         .finally(() => {
           pending = false;
-          if (!closed) notify();
+          if (!closed) {
+            preparation.schedule();
+            notify();
+          }
         });
     }
     return {
@@ -70,6 +82,7 @@ export function createEngine({ loadModule, notify = () => {} }) {
     }
   }
   function clear() {
+    preparation.stop();
     for (const mod of modules) mod.renderer?.reset();
   }
   function reset(keep) {
@@ -78,6 +91,17 @@ export function createEngine({ loadModule, notify = () => {} }) {
   }
   return {
     request,
+    // Predicted assignments do not displace live entries or change the active set.
+    anticipate(presets) {
+      if (closed) return;
+      for (const p of presets) {
+        const m = of(p);
+        if (!m) continue;
+        m.load(true);
+        if (requestIdle) preparation.add(p);
+      }
+      preparation.schedule();
+    },
     reset,
     suspend: () => reset(),
     setTrial: clear,
@@ -103,6 +127,7 @@ export function createEngine({ loadModule, notify = () => {} }) {
         b = contour.renderer,
         mapBytes = b?.bytes?.() ?? 0;
       return {
+        walkReserve: reserve.used,
         pixelBytes: (a?.bytes?.() ?? 0) + mapBytes,
         mapBytes,
         geometryBytes: (a?.geometryBytes?.() ?? 0) + (b?.geometryBytes?.() ?? 0),

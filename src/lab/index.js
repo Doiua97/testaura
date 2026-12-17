@@ -83,6 +83,9 @@ export function start(host) {
       }));
   }
   const runtime = createEngine({
+    requestIdle: win.requestIdleCallback?.bind(win),
+    cancelIdle: win.cancelIdleCallback?.bind(win),
+    clock,
     loadModule(kind) {
       const sample = startupSample;
       if (!sample) return load(kind);
@@ -94,6 +97,11 @@ export function start(host) {
     },
     notify: () => panel?.setStatus(),
   });
+  if (!doc.hidden) {
+    const initial = [catalog.get(state.id)];
+    runtime.request(initial);
+    runtime.anticipate(initial);
+  }
   const comparison = createSeries({
     doc,
     now: () => win.performance.now(),
@@ -178,7 +186,22 @@ export function start(host) {
     bench.cancel();
     comparison.cancel('Zmieniono ustawienia. Uruchom test ponownie.');
     scene.clear();
-    if (!doc.hidden && engine) runtime.request([catalog.get(state.id)]);
+    if (!doc.hidden && engine) {
+      const current = catalog.get(state.id);
+      runtime.request([current]);
+      const upcoming = [current];
+      if (state.others) {
+        const all = engine.others?.getAll?.();
+        for (const actor of engine.renderer?.getList?.() ?? []) {
+          if (!actor || actor === engine.hero) continue;
+          const id = actor.d?.id;
+          if (!id || (engine.others?.getById?.(id) ?? all?.[id]) !== actor) continue;
+          upcoming.push(lab.resolve(actor, false));
+          if (upcoming.length > state.others) break;
+        }
+      }
+      if (!state.outlineOnly) runtime.anticipate(upcoming);
+    }
     panel?.setStatus();
   }
   panel = createPanel({

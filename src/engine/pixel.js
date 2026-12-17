@@ -10,14 +10,14 @@ import { effects } from '../auras/pixel.js';
 import { TAU, round, max, min, pulse } from '../effects/math.js';
 import { createPool } from './pool.js';
 import { createOutlines } from './outlines.js';
-export function createRenderer() {
+export function createRenderer(reserve) {
   const geometry = createGeometry();
   const pool = createPool(24, 4 * 1024 * 1024);
   const { x: X, y: Y, width, height } = pixelFrame;
   function buffer(w, h) {
     return surface(w, h).getContext('2d');
   }
-  const outlines = createOutlines(buffer);
+  const outlines = createOutlines(buffer, reserve);
   function createLayer(p, front) {
     const sizes = bounds[p.id],
       i = front ? 2 : 0;
@@ -79,6 +79,14 @@ export function createRenderer() {
       g.restore();
     }
   }
+  // For a group looking both sideways and straight ahead, derive the masked
+  // foreground from the exact unmasked tick instead of running the brush twice.
+  function maskForeground(active, layer, t, front, head) {
+    const g = layer.g;
+    g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+    g.drawImage(active.plain.g.canvas, 0, 0);
+    g.clearRect(X - 10 * head, Y - 43 * head, 20 * head, 16 * head);
+  }
   function attachment(ctx, active, t, front, frame) {
     const { p } = active,
       dir = frame.facing;
@@ -136,7 +144,7 @@ export function createRenderer() {
   function outline(ctx, p, t, frame, standalone) {
     const sprite = outlines.get(frame.hero, p, frame.outlines, standalone);
     if (!sprite) return null;
-    ctx.scale(1 / frame.scale, 1 / frame.scale);
+    if (frame.scale !== 1) ctx.scale(1 / frame.scale, 1 / frame.scale);
     ctx.globalAlpha *= standalone ? 0.74 + 0.26 * pulse(t * 3) : 0.6 + 0.32 * pulse(t * 3);
     ctx.drawImage(sprite.g.canvas, -round(sprite.w / 2) - sprite.pad, 2 - sprite.h - sprite.pad);
     return sprite.generated;
@@ -172,7 +180,15 @@ export function createRenderer() {
     if (clip) layer = active.plain ??= createLayer(p, true);
     else if (!layer.g && (front || !mounted)) layer = active.layers[Number(front)] = createLayer(p, front);
     if (front || !mounted) layer.idle = null;
-    let generated = (!mounted || front) && updateLayer(active, layer, t, front, frame, render, mask);
+    const derive = front && !clip && !p.mount && group?.sideView;
+    if (derive) {
+      const source = (active.plain ??= createLayer(p, true));
+      source.idle = null;
+      updateLayer(active, source, t, true, frame, render, 0);
+    }
+    let generated =
+      (!mounted || front) &&
+      updateLayer(active, layer, t, front, frame, derive ? maskForeground : render, mask);
     if (!frame.isolated) ctx.save();
     try {
       ctx.imageSmoothingEnabled = false;
@@ -218,6 +234,15 @@ export function createRenderer() {
     },
     observe,
     geometryBytes: geometry.bytes,
+    has: pool.has,
+    prepare(p, time) {
+      if (pool.has(p.id) || !pool.room()) return false;
+      const frame = { scale: 1, height: 48, self: false, isolated: true };
+      const sink = { drawImage() {}, imageSmoothingEnabled: false };
+      paint(sink, p, time, false, frame);
+      paint(sink, p, time, true, frame);
+      return true;
+    },
     layers: pool.size,
     setActiveCount: pool.setActiveCount,
     prune(t) {

@@ -63,7 +63,7 @@ def check(browser, real):
             # Force distinct callback times even on a fast unpaced test driver.
             page.evaluate("""()=>{let t=performance.now(); const real=performance.now.bind(performance);
                 const orig=frame; window.frame=()=>{t+=17;orig()}; performance.now=()=>t;window.restore=()=>{const origin=real();performance.now=()=>t+(real()-origin);window.frame=orig}}""")
-            for i in range(500):
+            for i in range(800):
                 done = page.evaluate("""()=>{
                   for(let j=0;j<20&&running()&&ui.querySelector('.bench-preview canvas');j++)frame();
                   return !running()||!ui.querySelector('.bench-preview canvas')
@@ -106,7 +106,8 @@ def check(browser, real):
         if not run:
             assert "Symulacja A/B •" in report and "GPU • WebGL 2" in report
             assert "niepełna próbka czasu" not in report
-            assert "Sama atmosfera" in report
+            assert "Sama atmosfera" in report and "Stroje 200 ×200" in report
+            assert report.count("Wejście po przygotowaniu") == 3 and "360/" in report
             assert "Mix 200 • 1280×720 • aury 200" in report
             assert report.count("maks. graczy 26") == 3
             print(

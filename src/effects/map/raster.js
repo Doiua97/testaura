@@ -8,7 +8,7 @@ export function createRaster(w, h, left, top) {
   // A native word view lets opaque rays touch each pixel once. The conversion
   // goes through a byte array so it also works on big-endian machines.
   const words = new Uint32Array(pixels.buffer),
-    sample = new Uint8Array(4),
+    sample = new Uint8ClampedArray(4),
     word = new Uint32Array(sample.buffer),
     inks = new Map();
   function line(x, y, X, Y, n, c) {
@@ -16,11 +16,24 @@ export function createRaster(w, h, left, top) {
     if (ink === undefined) {
       const rgb = parseInt(c.slice(1), 16);
       sample[0] = rgb >>> 16;
-      sample[1] = rgb >>> 8;
-      sample[2] = rgb;
+      sample[1] = (rgb >>> 8) & 255;
+      sample[2] = rgb & 255;
       sample[3] = 255;
       ink = word[0];
       inks.set(c, ink);
+    }
+    const dx = X - x,
+      dy = Y - y;
+    // A segment inside the half-pixel inset cannot cross the raster boundary.
+    if (
+      Math.min(x, X) + left >= 0 &&
+      Math.max(x, X) + left < w - 1 &&
+      Math.min(y, Y) + top >= 0 &&
+      Math.max(y, Y) + top < h - 1
+    ) {
+      for (let i = 0; i <= n; i++)
+        words[(Math.round(y + (dy * i) / n) + top) * w + Math.round(x + (dx * i) / n) + left] = ink;
+      return;
     }
     for (let i = 0; i <= n; i++) {
       const u = Math.round(x + ((X - x) * i) / n) + left,
@@ -44,23 +57,47 @@ export function createRaster(w, h, left, top) {
     y = Math.round(y) + top;
     const end = Math.min(w, x + width),
       bottom = Math.min(h, y + height);
+    x = Math.max(0, x);
+    const src = a * 255;
+    sample[0] = r;
+    sample[1] = green;
+    sample[2] = b;
+    sample[3] = src;
+    const ink = word[0];
+    if (a >= 1) {
+      for (let row = Math.max(0, y); row < bottom; row++) {
+        const base = row * w;
+        for (let i = base + x; i < base + end; i++) words[i] = ink;
+      }
+      return;
+    }
+    const rs = r * src,
+      gs = green * src,
+      bs = b * src,
+      inv = 1 - a;
+    let from = 0,
+      to = 0;
     for (let row = Math.max(0, y); row < bottom; row++) {
-      let i = 4 * (row * w + Math.max(0, x));
-      for (let col = Math.max(0, x); col < end; col++, i += 4) {
-        if (a >= 1 || !pixels[i + 3]) {
-          pixels[i] = r;
-          pixels[i + 1] = green;
-          pixels[i + 2] = b;
-          pixels[i + 3] = 255 * a;
-        } else {
-          const dest = (1 - a) * pixels[i + 3],
-            src = a * 255,
-            opacity = src + dest;
-          pixels[i] = (r * src + pixels[i] * dest) / opacity;
-          pixels[i + 1] = (green * src + pixels[i + 1] * dest) / opacity;
-          pixels[i + 2] = (b * src + pixels[i + 2] * dest) / opacity;
-          pixels[i + 3] = opacity;
+      const base = row * w;
+      for (let j = base + x; j < base + end; j++) {
+        const i = j * 4;
+        if (!pixels[i + 3]) {
+          words[j] = ink;
+          continue;
         }
+        const previous = words[j];
+        if (previous === from) {
+          words[j] = to;
+          continue;
+        }
+        from = previous;
+        const dest = inv * pixels[i + 3],
+          opacity = src + dest;
+        pixels[i] = (rs + pixels[i] * dest) / opacity;
+        pixels[i + 1] = (gs + pixels[i + 1] * dest) / opacity;
+        pixels[i + 2] = (bs + pixels[i + 2] * dest) / opacity;
+        pixels[i + 3] = opacity;
+        to = words[j];
       }
     }
   }

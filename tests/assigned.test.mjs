@@ -105,3 +105,13 @@ test('the lab scales the effect for the hero and other players at any saved slid
     [0.8125, 0.8125, 0.65, 0.65],
   );
 });
+
+test('preparing assignments sends known presets only, without modifying live requests', () => {
+  const { options, hero, others, requested } = fixture();
+  const predicted = [];
+  options.runtime.anticipate = (patterns) => predicted.push(...patterns);
+  const scene = createAssignedScene({ ...options, assignments: new Map([['111', other]]) });
+  scene.prepare([hero, ...others]);
+  assert.deepEqual(predicted, [other]);
+  assert.deepEqual(requested, []);
+});

@@ -1,8 +1,8 @@
 import { walkingSheet } from './encounters.js';
 
-// One sheet, three animation cells. These objects never enter the game's player registry.
-export function actors(doc, count) {
-  const sheet = walkingSheet(doc);
+// One or more independent sheets with three cells each. These objects never enter the game's player registry.
+export function actors(doc, count, styles = 1) {
+  const sheets = Array.from({ length: styles }, (_, i) => walkingSheet(doc, i));
   const list = Array.from({ length: count }, (_, slot) => ({
     slot,
     virtualWearer: true,
@@ -20,10 +20,10 @@ export function actors(doc, count) {
       return this.ry + 1;
     },
     drawIcon(g) {
-      g.drawImage(sheet, this.cell * 32, 0, 32, 48, 0, 0, 32, 48);
+      g.drawImage(sheets[slot % styles], this.cell * 32, 0, 32, 48, 0, 0, 32, 48);
     },
     draw(g) {
-      g.drawImage(sheet, this.cell * 32, 0, 32, 48, this.x - 16, this.y - 46, 32, 48);
+      g.drawImage(sheets[slot % styles], this.cell * 32, 0, 32, 48, this.x - 16, this.y - 46, 32, 48);
     },
   }));
   function place(tick, w, h, move = true) {
@@ -47,7 +47,7 @@ export function actors(doc, count) {
     list,
     place,
     dispose() {
-      sheet.close?.();
+      for (const sheet of sheets) sheet.close?.();
     },
   };
 }
