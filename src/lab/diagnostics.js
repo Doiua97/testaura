@@ -44,6 +44,7 @@ export function diagnostics({ root, el, button, layout, stats, comparison, bench
   rows(memory, {
     total: 'Canvas i geometria',
     geometryBytes: 'Tablice geometrii',
+    motion: 'Ruch · postacie / atlasy / KiB',
 
     pixelBytes: 'Wszystkie płótna',
     mapBytes: 'W tym kontury i mapa',
@@ -93,6 +94,12 @@ export function diagnostics({ root, el, button, layout, stats, comparison, bench
           }
         : {
             total: mib(totalBytes(d)),
+            motion:
+              (d.motionActors ?? 0) +
+              ' / ' +
+              (d.motionAtlases ?? 0) +
+              ' / ' +
+              number((d.motionBytes ?? 0) / 1024, 1),
             geometryBytes: number(d.geometryBytes / 1024, 1) + ' KiB',
             pixelBytes: mib(d.pixelBytes),
             mapBytes: mib(d.mapBytes ?? 0),

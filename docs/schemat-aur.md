@@ -7,11 +7,11 @@ Każda aura ma jeden plik w `src/auras/pixel/` albo `src/auras/contour/`. Obie r
 Po `npm ci` uruchom jedno z poleceń, podstawiając wolne ID i nazwę.
 
 ```sh
-npm run aura:new -- p21 "Gwiezdny pył"
-npm run aura:new -- c13 "Jadeitowa zima"
+npm run aura:new -- p22 "Gwiezdny pył"
+npm run aura:new -- c14 "Jadeitowa zima"
 ```
 
-Generator zapisze odpowiednio `src/auras/pixel/p21.js` lub `src/auras/contour/c13.js`. Chroni istniejący plik przed nadpisaniem. Podane identyfikatory są przykładami. Szablon daje działającą kompozycję startową. Dopasuj paletę, układ i animację przed wydaniem.
+Generator zapisze odpowiednio `src/auras/pixel/p22.js` lub `src/auras/contour/c14.js`. Chroni istniejący plik przed nadpisaniem. Podane identyfikatory są przykładami. Szablon daje działającą kompozycję startową. Dopasuj paletę, układ i animację przed wydaniem.
 
 | Element | Gdzie go określić | Co robi silnik |
 | --- | --- | --- |
@@ -19,6 +19,43 @@ Generator zapisze odpowiednio `src/auras/pixel/p21.js` lub `src/auras/contour/c1
 | Sylwetka i ozdoby | `draw` i opcjonalne `preset.mount` albo `scenery.decoration` | Śledzi pozę, tworzy obrys i układa warstwy względem postaci. |
 | Podłoże | `scenery.ground` | Rysuje je przy stopach każdego widocznego posiadacza. |
 | Atmosfera | `scenery.motion` i `motif` albo `scenery.sky` | Wybiera tylko efekt własnej postaci. Przy braku własnej aury pozostawia mapę bez atmosfery. |
+
+## Efekty dynamiczne
+
+Wybierz mechanizmy podczas tworzenia wzoru. Każde polecenie poniżej tworzy osobny przykład. Użyj wolnego ID.
+
+```sh
+npm run aura:new -- p22 "Gwiezdny pył" --effects=all
+npm run aura:new -- c14 "Jadeitowa zima" --effects=trail,orbit,companion
+```
+
+Generator wpisuje domyślne wartości do `preset.effects`. W tym samym pliku możesz je zmienić, dodać kolejne efekty lub usunąć zbędne sekcje. Bez opcji `--effects` powstaje zwykły szablon. Jeżeli usuwasz ostatni efekt, usuń również pole `effects`.
+
+| Mechanizm | Zachowanie | Ustawienia |
+| --- | --- | --- |
+| `trail` | Zanikający ślad na podłożu. Znaki pojawiają się co określony dystans, także przy zmianie prędkości. | `shape` spark, frost lub petal · `spacing` 4–32 px · `life` 0,12–2 s · `count` 1–24 |
+| `inertia` | Dwie wstęgi odchylają się po skręcie i płynnie wracają po zatrzymaniu. | `length` 8–42 px · `response` 0,04–0,6 s |
+| `stages` | Ruch, fala po zatrzymaniu, postój i dłuższy odpoczynek. W ruchu przyspiesza też orbita, jeśli występuje. | `idleAfter` 1–60 s · `stopDuration` 0,2–1 s, krócej niż `idleAfter` |
+| `orbit` | Obiekty przechodzą za postacią i przed nią. Zmieniają rozmiar wraz z głębią. | `shape` crystal, blade lub star · `count` 1–8 · `radius` 16–56 px · `speed` 0,15–6 rad/s |
+| `companion` | Ptak lub ognik podąża za graczem. Po bezruchu zbliża się do ramienia. | `shape` bird lub wisp · `distance` 20–48 px · `side` left lub right |
+| `atmosphere` | Ruch właściciela wzmacnia podmuchy lub gwiazdy nad jego mapą. | `shape` wind lub stars · `strength` 0,1–1 |
+| `transform` | Okresowe pojawienie się feniksa lub rozkwit lotosu. W trakcie przemiany orbita rozszerza się, jeśli występuje. | `shape` phoenix lub lotus · `period` 4–120 s · `duration` 1–6 s, krócej niż `period` |
+
+Przykład pola w obiekcie `preset` dla obu rodzin aur
+
+```js
+effects: {
+  trail: { shape: 'frost', spacing: 8, life: 0.7, count: 10 },
+  orbit: { shape: 'crystal', count: 4, radius: 32, speed: 1.5 },
+  companion: { shape: 'wisp', distance: 30, side: 'right' },
+},
+```
+
+Wypełnij wszystkie ustawienia wybranego mechanizmu. Liczba obiektów musi być całkowita. Wartości dziesiętne w kodzie zapisuj z kropką. Generator i `npm run aura:check` korzystają z [tej samej specyfikacji](../tools/effects.mjs).
+
+Zobacz [Skrzydła przesilenia](../src/auras/pixel/p21.js) z kompletem efektów i [Lotos zimowej zorzy](../src/auras/contour/c13.js) z pięcioma. Paleta pochodzi z `preset`. Podstawowy wygląd mapy nadal opisuje `scenery`. Reakcja na ruch uzupełnia tę atmosferę tylko u właściciela. Wyłączenie podłoża ukrywa ślad i falę przy stopach. Tryb samego obrysu pomija wszystkie siedem efektów.
+
+Silnik śledzi pozycję na mapie, więc przesunięcie kamery nie rysuje śladu. Po teleportacji, utracie widoczności lub zmianie wzoru zaczyna nową historię. Korzystaj ze wspólnego zegara i atlasu. Unikaj osobnych pętli animacji, odczytu pikseli i tworzenia płócien przy każdym kroku. W diagnostyce wybierz symulację A/B, aby zobaczyć także koszt warstw zależnych od ruchu. Profil pary warstw mierzy tylko wzór podstawowy.
 
 ## Dane wspólne
 
@@ -70,6 +107,7 @@ Wybierz po jednej wartości z każdej kolumny. Możesz łączyć elementy różn
 | [Jedwabne sny](../src/auras/contour/c10.js) | garden | silk | garden |
 | [Przysięga serafina](../src/auras/contour/c11.js) | holy | seraph | light |
 | [Książę nocy](../src/auras/contour/c12.js) | blood | nocturne | night |
+| [Lotos zimowej zorzy](../src/auras/contour/c13.js) | winter | silk | ice |
 
 Przykładowe połączenie lodowego podłoża, motyli i jadeitowej atmosfery
 

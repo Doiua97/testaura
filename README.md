@@ -1,11 +1,18 @@
-# Aura Lab 0.28.0 — Margonem NI
+# Aura Lab 0.29.0 — Margonem NI
 
-Laboratorium zawiera **20 klasycznych aur pikselowych i 6 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20 i ustawienia dotychczasowych aur zostają zachowane.
+Laboratorium zawiera **21 klasycznych aur pikselowych i 7 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20, c07–c12 i ustawienia dotychczasowych aur zostają zachowane.
+
+## Zmiany w 0.29.0
+
+- [Siedem efektów dynamicznych](docs/schemat-aur.md#efekty-dynamiczne) można dowolnie łączyć w obu rodzinach aur. Wybierz je poleceniem `npm run aura:new -- p22 "Nazwa aury" --effects=trail,orbit,companion` lub uzupełnij `preset.effects` w pliku wzoru.
+- **Skrzydła przesilenia** wykorzystują wszystkie mechanizmy. Rusz postacią, zmień kierunek i zatrzymaj się na około cztery sekundy. Wstęgi podążą za ruchem, a ptak przysiądzie przy ramieniu. Co 14 sekund pojawia się feniks.
+- **Lotos zimowej zorzy** łączy pięć mechanizmów z obrysem stroju. Płatki zaznaczają przebytą drogę, ognik towarzyszy postaci, a po zatrzymaniu rozchodzi się fala. Gwiazdy na mapie reagują wyłącznie na ruch właściciela. Lotos rozkwita co 12 sekund.
+- Atlas drobnych grafik jest wspólny dla danego wzoru. Historia ruchu należy do konkretnej postaci. Wcześniejsze 26 aur zachowuje wygląd i nie wymaga tych buforów.
 
 ## Zmiany w 0.28.0
 
 - [Schemat tworzenia aur](docs/schemat-aur.md) obejmuje wszystkie 20 aur klasycznych i 6 konturowych. Każdy wzór ma swój plik z paletą, opisem i doborem efektów.
-- Polecenie `npm run aura:new -- p21 "Nazwa aury"` tworzy szablon klasyczny. Użyj identyfikatora `c13` dla konturowego. `npm run aura:check` weryfikuje zestaw bez zapisywania wyników.
+- Polecenie `npm run aura:new -- p22 "Nazwa aury"` tworzy szablon klasyczny. Użyj identyfikatora `c14` dla konturowego. `npm run aura:check` weryfikuje zestaw bez zapisywania wyników.
 - Budowa generuje oba katalogi i przypisania efektów. Zachowano dotychczasowe ID, wygląd i ustawienia. Instalator pozostaje bez zmian.
 
 ## Zmiany w 0.27.0
@@ -66,7 +73,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.28.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.29.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -85,6 +92,7 @@ Wybierz wzór w grupie **Aury konturowe**. W zakładce **Symulacja** możesz ró
 | c10 | Jedwabne sny | Ogród na wietrze |
 | c11 | Przysięga serafina | Katedra światła |
 | c12 | Książę nocy | Karmazynowy przypływ |
+| c13 | Lotos zimowej zorzy | Płatki zorzy |
 
 Domyślnie wszystkie cztery elementy są aktywne. Zachowana preferencja nicku ma pierwszeństwo.
 
@@ -119,6 +127,7 @@ Kolejność w panelu jest taka sama jak w galerii koncepcji.
 | p18 | Kuźnia olbrzymów | Rozgrzana obręcz | Młoty i iskry |
 | p19 | Skarabeusz słońca | Złoty dysk | Skrzydlate skarabeusze i promienie |
 | p20 | Brama snów | Gwiaździsta pieczęć | Widmowe bramy i płatki kwiatów |
+| p21 | Skrzydła przesilenia | Słoneczny krąg | Płomienie i podmuchy wiatru |
 
 Warstwy przed postacią i za nią powstają w Canvas 2D. Dziewięć ogonów ma niskie mocowanie i pełny wachlarz widoczny od tyłu. Skrzydła Skarabeusza słońca wychodzą ze wspólnego punktu na plecach.
 
@@ -143,10 +152,10 @@ Dla klasycznych wzorów seria obejmuje własną aurę z podłożem i atmosferą 
 **Diagnostyka → Silnik → Pełny test silnika** wykonuje kolejno pięć etapów. Każdy można również uruchomić oddzielnie.
 
 1. **Start i obroty** mierzą pierwsze rysowanie oraz cztery kierunki ogonów i skrzydeł. Eksperyment WebGL 2 korzysta z osobnego płótna poza mapą.
-2. **Profil** mierzy każdy z 26 wzorów po rozgrzewce w trzech przebiegach po 120 chwil animacji. Oddzielnie liczy operacje rysowania.
+2. **Profil** mierzy parę podstawowych warstw każdego z 28 wzorów po rozgrzewce w trzech przebiegach po 120 chwil animacji. Oddzielnie liczy operacje rysowania. Pełny koszt ruchu i atmosfery sprawdzaj w symulacji A/B.
 3. **Spotkania i tłum** obejmują 50, 100 i 200 syntetycznych postaci. Każdą grupę sprawdzamy z jednym wzorem, z 20 wzorami, z obrotami, z obrotami i obrysami oraz przy różnym wzroście. Do każdego rozmiaru tłumu dochodzi próba sześciu konturów z jedną atmosferą. Łącznie daje to 18 prób. Cztery dodatkowe sceny odtwarzają krok jednej lub dwóch postaci. Dla porównywalności protokół 2 zachowuje klasyczne próby bez dodatkowego podłoża i atmosfery. Pełne warstwy są uwzględnione w symulacji A/B.
-4. **Symulacja A/B i GPU** rysuje w osobnym podglądzie te same postacie w układzie bez/z/z/bez. Okno gry pozostaje aktywne. Symulacja obejmuje brak przypisania, postój, krok, obrys, sylwetkę, podłoże, sześć atmosfer konturowych, Dziewięć ogonów z własną atmosferą, mieszane grupy 2/5/10/20/26/50/100/200 i wspólny wzór u 10/200 osób. Próby pełnego efektu porównują 1280×720, 1920×1080 i 2560×1440. Dodatkowy rozmiar klienta jest uwzględniany od 320×200 do 4 194 304 pikseli i 4096 px na bok, o ile nie powtarza jednego z powyższych.
-5. **Pamięć** obejmuje trzy cykle po 20 sekund zmian w grupie 26 postaci i 10 sekund z jedną aurą. Raport mierzy czas powrotu do jednego zestawu, pamięć powierzchni oraz osobno tablice geometrii. Jeśli przeglądarka udostępnia orientacyjny rozmiar sterty JS, dotyczy on całej strony. Próbki co około 200 ms mogą pominąć krótkie skoki.
+4. **Symulacja A/B i GPU** rysuje w osobnym podglądzie te same postacie w układzie bez/z/z/bez. Okno gry pozostaje aktywne. Symulacja obejmuje brak przypisania, postój, krok, obrys, sylwetkę, podłoże, siedem atmosfer konturowych, Dziewięć ogonów i Skrzydła przesilenia z własnymi atmosferami, mieszane grupy 2/5/10/20/28/50/100/200 i wspólny wzór u 10/200 osób. Próby pełnego efektu porównują 1280×720, 1920×1080 i 2560×1440. Dodatkowy rozmiar klienta jest uwzględniany od 320×200 do 4 194 304 pikseli i 4096 px na bok, o ile nie powtarza jednego z powyższych.
+5. **Pamięć** obejmuje trzy cykle po 20 sekund zmian w grupie 28 postaci i 10 sekund z jedną aurą. Raport mierzy czas powrotu do jednego zestawu, pamięć powierzchni oraz osobno tablice geometrii. Jeśli przeglądarka udostępnia orientacyjny rozmiar sterty JS, dotyczy on całej strony. Próbki co około 200 ms mogą pominąć krótkie skoki.
 
 ### Jak czytać symulację
 
@@ -232,6 +241,7 @@ npm ci
 npm run build
 npm test
 python tests/browser.py
+python tests/dynamics.py
 python tests/map_effects.py
 python tests/scenery.py
 python tests/scenery_crowd.py

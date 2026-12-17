@@ -19,6 +19,7 @@ import {draw as effect16} from "./pixel/p17.js";
 import {draw as effect17} from "./pixel/p18.js";
 import {draw as effect18} from "./pixel/p19.js";
 import {draw as effect19} from "./pixel/p20.js";
+import {draw as effect20} from "./pixel/p21.js";
 export const effects = {
   "p01": effect0,
   "p02": effect1,
@@ -39,5 +40,6 @@ export const effects = {
   "p17": effect16,
   "p18": effect17,
   "p19": effect18,
-  "p20": effect19
+  "p20": effect19,
+  "p21": effect20
 };

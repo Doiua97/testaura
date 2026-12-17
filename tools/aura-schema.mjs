@@ -1,3 +1,4 @@
+import { checkEffects } from './effects.mjs';
 import { readdirSync } from 'node:fs';
 import { createArt } from '../src/effects/map/art.js';
 import { createSky } from '../src/effects/map/sky.js';
@@ -47,8 +48,10 @@ export function validate(entries) {
       'kind',
       'name',
       ...palette,
+      'effects',
       ...(pixel ? ['mount', 'order'] : ['scene', 'accent']),
     ]);
+    if (p.effects !== undefined) checkEffects(p.effects, fields, check);
     check(p.kind === kind, 'kind');
     check(validId(kind, p.id) && file === p.id + '.js' && !ids.has(p.id), 'id');
     ids.add(p.id);

@@ -45,6 +45,7 @@ export function scenarios(catalog, w, h) {
   add('Pełna • ruch');
   for (const p of catalog.values()) if (p.kind === 'contour' && p !== hero) add(p.name, 1, [p]);
   add(pixel.name, 1, [pixel]);
+  for (const p of catalog.values()) if (p.kind === 'pixel' && p.effects && p !== pixel) add(p.name, 1, [p]);
   for (const n of [2, 5, 10, 20, catalog.size, 50, 100, 200]) add('Mix ' + n, n, mix);
   add('Wspólna ×10', 10);
   add('Wspólna ×200', 200);

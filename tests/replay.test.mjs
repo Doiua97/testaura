@@ -91,7 +91,10 @@ test('complete simulation has matched callbacks, a single sky, no other players 
     data.breakdown.waves.map((r) => r.count),
     [1, 20, 50, 100, 200],
   );
-  assert.equal(data.breakdown.rows.length, contours.length + 2);
+  assert.equal(
+    data.breakdown.rows.length,
+    contours.length + 2 + presets.filter((p) => p.effects && p.id !== 'p01').length,
+  );
   assert.ok(data.rows.every((row) => row.worstJS.gap === 17 && row.worstGap.frame === 1));
   const lines = [];
   replayReport(lines, data);

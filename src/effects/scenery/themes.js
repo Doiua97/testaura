@@ -21,4 +21,5 @@ export const themes = {
   p18: ["#441c22","#ff5626","forge","hammer","spark",4],
   p19: ["#452036","#39efd2","scarab","wing","solar",2],
   p20: ["#40183d","#bda6ff","gate","gate","dream",2],
+  p21: ["#411431","#ffbc4c","sun","flame","rise",6],
 };

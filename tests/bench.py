@@ -107,7 +107,8 @@ def check(browser, real):
     assert all(
         k not in result for k in ["Doiua", "Tester", "undefined", "NaN", "Infinity"]
     )
-    page.wait_for_function("()=>{step();return list.length===extras.length+3}")
+    # Hero, own sky, ground, back and front. Other players have no auras.
+    page.wait_for_function("()=>{step();return list.length===extras.length+5}")
     assert page.evaluate("""()=>{
       const initial=JSON.parse(before);
       const current={...saved};

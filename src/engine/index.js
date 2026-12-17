@@ -1,3 +1,4 @@
+import { createDynamics } from './dynamics.js';
 import { createPreparation } from './preparation.js';
 // One lifecycle for both families. A failed transfer never blocks the other family.
 export function createEngine({
@@ -7,7 +8,8 @@ export function createEngine({
   cancelIdle,
   clock = () => performance.now(),
 }) {
-  let closed = false;
+  let closed = false,
+    dynamics;
   const reserve = { limit: 512 * 1024, ceiling: 3 * 1024 * 1024, used: 0, requestIdle, cancelIdle, clock };
   const preparation = createPreparation({ requestIdle, cancelIdle, clock, renderer: (p) => of(p)?.renderer });
   function family(module, factory) {
@@ -83,6 +85,8 @@ export function createEngine({
   }
   function clear() {
     preparation.stop();
+    dynamics?.clear();
+    dynamics = null;
     for (const mod of modules) mod.renderer?.reset();
   }
   function reset(keep) {
@@ -91,6 +95,7 @@ export function createEngine({
   }
   return {
     request,
+    dynamics: () => (dynamics ??= createDynamics()),
     // Predicted assignments do not displace live entries or change the active set.
     cancelPreparation: preparation.stop,
     anticipateActor(actor, p) {
@@ -128,17 +133,22 @@ export function createEngine({
       notify();
     },
     prune(t) {
+      dynamics?.prune(t);
       for (const m of modules) m.renderer?.prune?.(t);
     },
     stats() {
+      const fx = dynamics?.stats();
       const a = pixel.renderer,
         b = contour.renderer,
         mapBytes = b?.bytes?.() ?? 0;
       return {
         walkReserve: reserve.used,
-        pixelBytes: (a?.bytes?.() ?? 0) + mapBytes,
+        motionActors: fx?.actors ?? 0,
+        motionAtlases: fx?.patterns ?? 0,
+        motionBytes: (fx?.geometry ?? 0) + (fx?.bytes ?? 0),
+        pixelBytes: (a?.bytes?.() ?? 0) + mapBytes + (fx?.bytes ?? 0),
         mapBytes,
-        geometryBytes: (a?.geometryBytes?.() ?? 0) + (b?.geometryBytes?.() ?? 0),
+        geometryBytes: (a?.geometryBytes?.() ?? 0) + (b?.geometryBytes?.() ?? 0) + (fx?.geometry ?? 0),
         buffers: (a?.layers?.() ?? 0) + (b?.layers?.() ?? 0),
         loading: Number(pixel.pending) + Number(contour.pending),
         errors: Number(pixel.error) + Number(contour.error),

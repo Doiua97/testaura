@@ -1,3 +1,4 @@
+import { paintMotion, paintReaction } from '../engine/dynamics.js';
 import { createFacing } from '../engine/facing.js';
 import { spriteCell } from '../engine/layout.js';
 import { samples } from '../engine/timing.js';
@@ -128,6 +129,7 @@ export function createMapAdapter({
     skipped: 0,
   };
   // The viewport follows the local assignment, independently of sprite culling.
+  let dynamics, ownMotion;
   let theme = null,
     skyTime = 0,
     skyFailed = false;
@@ -144,7 +146,15 @@ export function createMapAdapter({
         const scale = g.getTransform?.();
         const w = g.canvas.width / (scale?.a || 1),
           h = g.canvas.height / (scale?.d || 1);
-        runtime.renderer(theme).sky(g, theme, skyTime, w, h);
+        if (ownMotion) {
+          g.save();
+          try {
+            runtime.renderer(theme).sky(g, theme, skyTime, w, h);
+          } finally {
+            g.restore();
+          }
+          paintReaction(g, ownMotion, w, h);
+        } else runtime.renderer(theme).sky(g, theme, skyTime, w, h);
         metrics.skies++;
       } catch (error) {
         skyFailed = true;
@@ -159,7 +169,7 @@ export function createMapAdapter({
     // The map already isolates every draw with save/restore, including errors.
     const f = { hero: null, isolated: true };
     const layer = (kind) => ({
-      foreground: kind === 'front',
+      foreground: kind === 'front' || kind === 'over',
       getOrder() {
         return this.order;
       },
@@ -175,10 +185,22 @@ export function createMapAdapter({
             g.scale(f.scale, f.scale);
           }
           if (f.opacity < 1) g.globalAlpha *= f.opacity;
-          const fresh =
-            kind === 'ground'
-              ? f.renderer.ground(g, f.p, f.t, f)
-              : f.renderer.paint(g, f.p, f.t, kind === 'front', f);
+          if (kind === 'over') {
+            paintMotion(g, f, kind);
+            if (detailed) metrics.layerDraws++;
+            return;
+          }
+          let fresh;
+          if (f.motion) g.save();
+          try {
+            fresh =
+              kind === 'ground'
+                ? f.renderer.ground(g, f.p, f.t, f)
+                : f.renderer.paint(g, f.p, f.t, kind === 'front', f);
+          } finally {
+            if (f.motion) g.restore();
+          }
+          if (f.motion) paintMotion(g, f, kind);
           if (fresh === null) return;
           if (detailed) {
             if (fresh) metrics.generated++;
@@ -209,13 +231,19 @@ export function createMapAdapter({
         }
       },
     });
-    return { f, back: layer('back'), front: layer('front'), ground: layer('ground') };
+    return {
+      f,
+      back: layer('back'),
+      front: layer('front'),
+      ground: layer('ground'),
+      layer,
+    };
   }
   function clear() {
     slotPeak = Math.max(slotPeak, metrics.drawn);
     for (let i = 0; i < metrics.drawn; i++) {
       const f = slots[i].f;
-      f.prepared = f.hero = f.group = f.renderer = null;
+      f.motion = f.prepared = f.hero = f.group = f.renderer = null;
     }
     metrics.paintedGroups = metrics.paintedSignature = metrics.painted = metrics.own = 0;
     metrics.layerDraws = metrics.generated = 0;
@@ -231,6 +259,7 @@ export function createMapAdapter({
       metrics.groups =
       metrics.skipped =
         0;
+    ownMotion = null;
     theme = null;
     metrics.skies = 0;
     metrics.skyId = null;
@@ -244,6 +273,8 @@ export function createMapAdapter({
     Object.assign(metrics, sample.summary());
     metrics.level = 0;
     cost.scene = cost.pixel = cost.sky = 0;
+    dynamics?.clear();
+    dynamics = null;
     facing.clear();
     approaches = new WeakMap();
     cadence.reset();
@@ -465,6 +496,23 @@ export function createMapAdapter({
     for (let i = 0; i < metrics.drawn; i++) {
       const { f, back, front, ground } = slots[i];
       f.t = f.group.time;
+      const fx = f.p.effects;
+      if (fx && !f.outlineOnly && runtime.dynamics) {
+        const body = f.p.kind !== 'contour' || view.silhouette !== false;
+        const sky = f.self && view.atmosphere !== false && fx.atmosphere;
+        if (
+          sky ||
+          (f.ground && (fx.trail || fx.stages)) ||
+          (body && (fx.stages || fx.inertia || fx.orbit || fx.companion || fx.transform))
+        ) {
+          if (!dynamics) {
+            dynamics = runtime.dynamics();
+            dynamics.begin();
+          }
+          f.motion = dynamics.track(f, tm, body, Boolean(sky));
+          if (sky) ownMotion = f;
+        }
+      }
       back.rx = front.rx = f.rx;
       back.ry = front.ry = f.ry;
       back.order = f.order - 0.01;
@@ -481,6 +529,14 @@ export function createMapAdapter({
         if (f.ground && view.silhouette !== false) e.renderer.add(back, front);
         else if (f.ground) e.renderer.add(back);
         else if (view.silhouette !== false) e.renderer.add(front);
+        if (f.motion && fx.orbit && view.silhouette !== false) {
+          const over = (slots[i].near ??= slots[i].layer('over'));
+          over.motionOverlay = true;
+          over.rx = f.rx;
+          over.ry = f.ry;
+          over.order = f.order + 0.01;
+          e.renderer.add(over);
+        }
       } else if (f.outlineOnly) e.renderer.add(back);
       else {
         if (f.ground && f.renderer.ground) {
@@ -526,9 +582,11 @@ export function createMapAdapter({
   return {
     draw(e) {
       const start = now();
+      dynamics?.begin();
       try {
         draw(e, start);
       } finally {
+        if (dynamics && !dynamics.finish()) dynamics = null;
         // One in five frames samples the full crowd cost for adaptation.
         // Five is coprime with all animation periods. Keep frame intervals continuous.
         phase = (phase + 1) % 5;

@@ -36,6 +36,7 @@ with sync_playwright() as pw:
           floor,sky,ctx.getImageData(160,226,1,1).data.slice(0,3).join()]
       }
     }""")
+    orbits=ev("async()=> (await import('/src/auras/contours.js')).contours.filter(p=>p.effects?.orbit).map(p=>p.id)")
     for i in contour_ids:
         choose.select_option(i)
         page.wait_for_function(READY)
@@ -43,7 +44,7 @@ with sync_playwright() as pw:
         for z in [1,.8,1.3]:
             ev('z=>Engine.zoomManager={getActualZoom:()=>z}',z)
             r=ev('(z)=>render(z)',z)
-            assert r['layers']==3 and r['count']>10000,(i,r,errors)
+            assert r['layers']==3+(i in orbits) and r['count']>10000,(i,r,errors)
         scene=ev('inspectScene()')
         assert all(scene[:4]) and scene[4]>400 and scene[5]>5000 and scene[6]=='24,20,28',(i,scene)
         ev('render()')
@@ -51,6 +52,7 @@ with sync_playwright() as pw:
         assert ev("tip.includes('353p')&&tip.includes('doiua-aura-nick')")
         assert ev('list.filter(x=>x.getAlwaysDraw?.()).length===1')
     assert not errors,errors
+    choose.select_option('c12')
     ui.locator('#aura-atmosphere').uncheck()
     assert ev('render().layers')==2
     ui.locator('#aura-ground').uncheck()
@@ -157,13 +159,13 @@ with sync_playwright() as pw:
     ui.get_by_text('Symulacja',exact=True).click()
     ui.locator('#simulate').check()
     ui.locator('#sim-mode').select_option('contour')
-    page.wait_for_function('render().layers===12')
+    page.wait_for_function('render().layers-list.filter(l=>l.motionOverlay).length===12')
     assert ev('list.filter(x=>x.getAlwaysDraw?.()).length===1')
     ui.locator('.tab').first.click()
     choose=ui.locator('#aura-select')
     for key, layers, skies in [('none',8,0),('c09',11,1),('c12',11,1),('p01',12,1)]:
         choose.select_option(key)
-        assert ev('render().layers')==layers,key
+        assert ev('render().layers-list.filter(l=>l.motionOverlay).length')==layers,key
         assert ev('list.filter(x=>x.getAlwaysDraw?.()).length')==skies,key
     assert not errors,errors
     print('PASS local atmosphere only with four simulated contour wearers',flush=True)

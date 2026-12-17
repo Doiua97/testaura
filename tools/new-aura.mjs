@@ -1,10 +1,17 @@
+import { template } from './effects.mjs';
 import { writeFileSync } from 'node:fs';
 import { collect, validId } from './aura-schema.mjs';
 
 const [id, ...words] = process.argv.slice(2);
 const kind = id?.startsWith('p') ? 'pixel' : 'contour';
-const name = words.join(' ').trim();
-if (!validId(kind, id) || !name) throw Error('npm run aura:new -- p21 "Nazwa aury" lub c13 "Nazwa aury"');
+const flags = words.filter((w) => w.startsWith('--'));
+if (flags.length > 1 || flags.some((w) => !w.startsWith('--effects=')))
+  throw Error('Użyj --effects=all albo --effects=trail,orbit');
+const name = words
+  .filter((w) => !w.startsWith('--'))
+  .join(' ')
+  .trim();
+if (!validId(kind, id) || !name) throw Error('npm run aura:new -- p22 "Nazwa aury" lub c14 "Nazwa aury"');
 const { pixels } = await collect();
 const path = 'src/auras/' + kind + '/' + id + '.js';
 const order = (pixels.at(-1)?.preset.order ?? -1) + 1;
@@ -20,6 +27,7 @@ const base = {
 };
 const preset =
   kind === 'pixel' ? { ...base, order } : { ...base, accent: '#8f75ef', scene: name + ' · niebo' };
+if (flags.length) preset.effects = template(flags[0].slice(10));
 const scenery =
   kind === 'pixel'
     ? { ground: 'compass', motif: 'prism', count: 5, tint: '#21174d', accent: '#c9a6ff', motion: 'orbit' }

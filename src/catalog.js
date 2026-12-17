@@ -19,6 +19,7 @@ import {preset as p16} from "./auras/pixel/p17.js";
 import {preset as p17} from "./auras/pixel/p18.js";
 import {preset as p18} from "./auras/pixel/p19.js";
 import {preset as p19} from "./auras/pixel/p20.js";
+import {preset as p20} from "./auras/pixel/p21.js";
 export const presets = [
   p0,
   p1,
@@ -39,5 +40,6 @@ export const presets = [
   p16,
   p17,
   p18,
-  p19
+  p19,
+  p20
 ];
