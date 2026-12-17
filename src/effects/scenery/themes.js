@@ -1,0 +1,23 @@
+// Dark sky, secondary highlight, ground, airborne motif, movement, count.
+export const themes = {
+  p01: ['#400e29', '#ffae35', 'sun', 'flame', 'rise', 9],
+  p02: ['#063955', '#ff8849', 'pool', 'fish', 'shoal', 2],
+  p03: ['#0c2252', '#ab95ff', 'storm', 'bolt', 'strike', 6],
+  p04: ['#54143a', '#f56281', 'fold', 'crane', 'fly', 4],
+  p05: ['#180d40', '#ed77fa', 'void', 'eclipse', 'orbit', 3],
+  p06: ['#0d1e4c', '#ffc467', 'compass', 'compass', 'chart', 4],
+  p07: ['#161550', '#b692ff', 'mirror', 'shard', 'drift', 6],
+  p08: ['#421239', '#ffad63', 'crater', 'comet', 'shower', 3],
+  p09: ['#092f40', '#b5a3f2', 'moon', 'moth', 'fly', 2],
+  p10: ['#312334', '#94ed8a', 'grove', 'cap', 'spore', 7],
+  p11: ['#471c29', '#ff613d', 'festival', 'lamp', 'lantern', 6],
+  p12: ['#580f38', '#ffc5ec', 'rose', 'rose', 'petal', 6],
+  p13: ['#421029', '#f6a750', 'seal', 'charm', 'drift', 8],
+  p14: ['#271449', '#64eaff', 'chord', 'prism', 'chime', 5],
+  p15: ['#032d49', '#8b8bff', 'tide', 'jelly', 'deep', 3],
+  p16: ['#3c0d27', '#ffd561', 'deck', 'card', 'deal', 4],
+  p17: ['#0e2741', '#b2ffda', 'wake', 'ship', 'fleet', 2],
+  p18: ['#441c22', '#ff5626', 'forge', 'hammer', 'spark', 4],
+  p19: ['#452036', '#39efd2', 'scarab', 'wing', 'solar', 2],
+  p20: ['#40183d', '#bda6ff', 'gate', 'gate', 'dream', 2],
+};

@@ -175,7 +175,10 @@ export function createMapAdapter({
             g.scale(f.scale, f.scale);
           }
           if (f.opacity < 1) g.globalAlpha *= f.opacity;
-          const fresh = f.renderer.paint(g, f.p, f.t, kind === 'front', f);
+          const fresh =
+            kind === 'ground'
+              ? f.renderer.ground(g, f.p, f.t, f)
+              : f.renderer.paint(g, f.p, f.t, kind === 'front', f);
           if (fresh === null) return;
           if (detailed) {
             if (fresh) metrics.generated++;
@@ -206,7 +209,7 @@ export function createMapAdapter({
         }
       },
     });
-    return { f, back: layer('back'), front: layer('front') };
+    return { f, back: layer('back'), front: layer('front'), ground: layer('ground') };
   }
   function clear() {
     slotPeak = Math.max(slotPeak, metrics.drawn);
@@ -389,8 +392,7 @@ export function createMapAdapter({
             else {
               if (!entry.done && gap < entry.gap) {
                 entry.done = true;
-                if (runtime.renderer(p)?.has?.(p.id) === false)
-                  runtime.anticipate([p], false);
+                if (runtime.renderer(p)?.has?.(p.id) === false) runtime.anticipate([p], false);
                 runtime.anticipateActor?.(h, p);
               }
               entry.gap = gap;
@@ -461,7 +463,7 @@ export function createMapAdapter({
     let staged;
     const terrain = e.map.getOrder?.() ?? 0;
     for (let i = 0; i < metrics.drawn; i++) {
-      const { f, back, front } = slots[i];
+      const { f, back, front, ground } = slots[i];
       f.t = f.group.time;
       back.rx = front.rx = f.rx;
       back.ry = front.ry = f.ry;
@@ -481,6 +483,12 @@ export function createMapAdapter({
         else if (view.silhouette !== false) e.renderer.add(front);
       } else if (f.outlineOnly) e.renderer.add(back);
       else {
+        if (f.ground && f.renderer.ground) {
+          ground.rx = f.rx;
+          ground.ry = f.ry;
+          ground.order = terrain + 0.02;
+          e.renderer.add(ground);
+        }
         f.unscaled = zoom === 1;
         f.pack = classicCount >= 16;
         // Only stage recognised actors. Keep unknown dynamic drawIcon sources
@@ -497,13 +505,13 @@ export function createMapAdapter({
     }
     if (
       selfShown &&
-      current.kind === 'contour' &&
       !current.outlineOnly &&
       !view.outlineOnly &&
       view.atmosphere !== false &&
       !skyFailed &&
       !broken.has(current.id) &&
-      runtime.ready(current)
+      runtime.ready(current) &&
+      runtime.renderer(current)?.sky
     ) {
       theme = current;
       skyTime = tm / 1000;

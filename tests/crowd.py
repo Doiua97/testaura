@@ -9,7 +9,7 @@ from browser import prepare
 
 def measure(browser, root, mode, count, trial, frames):
     errors = []
-    page = prepare(browser, errors, root, "p01",settings={"mapNick":False})
+    page = prepare(browser, errors, root, "p01",settings={"mapNick":False,"ground":False,"atmosphere":False})
     page.add_script_tag(path=str(Path(__file__).with_name("crowd.js")))
     groups = page.evaluate("setupCrowd", [mode, count, trial])
     page.wait_for_function(f"()=>{{frame();return list.length==={count*3}}}")

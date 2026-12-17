@@ -66,7 +66,7 @@ export function createPreparation({ renderer, requestIdle, cancelIdle, clock }) 
   }
   function add(p, allowSky = true) {
     if (!p || p.outlineOnly) return;
-    const sky = allowSky && p.kind === 'contour';
+    const sky = allowSky && (p.kind === 'contour' || p.kind === 'pixel');
     if (sky || !renderer(p)?.has?.(p.id)) queue.set(p.id, { p, sky });
   }
   return {

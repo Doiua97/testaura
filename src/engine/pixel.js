@@ -1,3 +1,5 @@
+import { floorLayer, animateFloor } from '../effects/scenery/ground.js';
+import { createPixelSky } from '../effects/scenery/sky.js';
 import { configurePose, poseRoles } from './poses.js';
 import { orient } from './facing.js';
 import { observe, surface } from './surface.js';
@@ -12,7 +14,8 @@ import { createPool } from './pool.js';
 import { animationKey, stable } from './masks.js';
 import { createOutlines } from './outlines.js';
 export function createRenderer(reserve) {
-  const geometry = createGeometry();
+  const geometry = createGeometry(),
+    sky = createPixelSky();
   const pool = createPool(24, 4 * 1024 * 1024);
   const { x: X, y: Y, width, height } = pixelFrame;
   function buffer(w, h) {
@@ -175,6 +178,16 @@ export function createRenderer(reserve) {
       );
     return sprite.generated;
   }
+  function ground(ctx, p, t, frame) {
+    const group = frame.group;
+    const active = (group.surface ??= pool.get(p.id, () => setup(p)));
+    const layer = (active.layers[2] ??= floorLayer(p));
+    layer.idle = null;
+    const fresh = updateLayer(active, layer, t, false, frame, animateFloor);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(layer.g.canvas, -72, -40);
+    return fresh;
+  }
   function paint(ctx, p, t, front, frame) {
     if (frame.outlineOnly || p.outlineOnly) {
       if (front) return null;
@@ -253,6 +266,9 @@ export function createRenderer(reserve) {
   }
   return {
     paint,
+    ground,
+    sky: sky.paint,
+    prepareSky: sky.prepare,
     prepareActor: outlines.prepareActor,
     atlas: outlines.atlas,
     drawClassic: outline,
@@ -269,13 +285,14 @@ export function createRenderer(reserve) {
       }
     },
     reset() {
+      sky.clear();
       pool.clear();
       geometry.clear();
       outlines.clear();
     },
     observe,
     fork: createRenderer,
-    geometryBytes: geometry.bytes,
+    geometryBytes: () => geometry.bytes() + sky.geometry(),
     has: pool.has,
     prepare(p, time) {
       if (pool.has(p.id) || !pool.room()) return false;
@@ -288,12 +305,13 @@ export function createRenderer(reserve) {
     layers: pool.size,
     setActiveCount: pool.setActiveCount,
     prune(t) {
+      sky.prune();
       pool.prune(t);
       if (!pool.size()) geometry.clear();
       outlines.prune();
     },
     bytes() {
-      return pool.bytes() + outlines.bytes();
+      return pool.bytes() + outlines.bytes() + sky.bytes();
     },
   };
 }

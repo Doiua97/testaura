@@ -92,7 +92,7 @@ if __name__ == "__main__":
                 assert int(scale.input_value()) == s
                 for z in [0.8, 1, 1.3]:
                     info = page.evaluate("(z)=>render(z)", z)
-                    assert info["layers"] == 2, (id, s, z, info, errors)
+                    assert info["layers"] == 4, (id, s, z, info, errors)
                     assert info["count"] > 900, (id, s, z, info)
                     stats.append(info)
             assert page.evaluate("saved.id") == id
@@ -135,15 +135,15 @@ if __name__ == "__main__":
         assert not page.evaluate("requestLog.some(p=>p.endsWith('.webp'))")
         select.select_option("p20")
         assert page.evaluate("saved.id") == "p20"
-        assert page.evaluate("render(1).layers") == 2
+        assert page.evaluate("render(1).layers") == 4
         page.evaluate("setBattle(true)")
         assert page.evaluate("render(1).layers") == 0
         page.evaluate("setBattle(false)")
         page.evaluate("setHidden(true)")
         assert page.evaluate("render(1).layers") == 0
         page.evaluate("setHidden(false)")
-        assert page.evaluate("render(1,false).layers") == 0
-        assert page.evaluate("render(1).layers") == 2
+        assert page.evaluate("render(1,false).layers") == 1
+        assert page.evaluate("render(1).layers") == 4
         select.select_option("p20")
         page.wait_for_function(
             "document.querySelector('#doiua-aura-lab').shadowRoot.querySelector('.status').textContent==='Podgląd aktywny.'"
@@ -154,16 +154,16 @@ if __name__ == "__main__":
         page.evaluate("setHidden(true)")
         assert page.evaluate("render(1).layers") == 0
         page.evaluate("setHidden(false)")
-        assert page.evaluate("render(1,false).layers") == 0
-        assert page.evaluate("render(1).layers") == 2
+        assert page.evaluate("render(1,false).layers") == 1
+        assert page.evaluate("render(1).layers") == 4
         page.evaluate("move(29)")
-        assert page.evaluate("render(1).layers") == 2
+        assert page.evaluate("render(1).layers") == 4
         page.evaluate("move(0)")
         checks = page.get_by_label("Animowany nick, poziom i profesja")
         checks.uncheck()
-        assert page.evaluate("render(1).layers") == 2
+        assert page.evaluate("render(1).layers") == 4
         checks.check()
-        assert page.evaluate("render(1).layers") == 2
+        assert page.evaluate("render(1).layers") == 4
         assert 'class="doiua-aura-nick">Doiua (353p)</span>' in page.evaluate("tip")
         assert page.evaluate("""()=>{
           const get=hero.getNick;hero.getNick=()=>'Damar';
@@ -270,7 +270,7 @@ if __name__ == "__main__":
         close = page.locator("#doiua-aura-lab").locator(".close")
         close.click()
         assert page.evaluate("saved.open") == False
-        assert page.evaluate("render(1).layers") == 2
+        assert page.evaluate("render(1).layers") == 4
         toggle = page.locator("#doiua-aura-lab").locator(".toggle")
         b = toggle.bounding_box()
         page.mouse.move(b["x"] + 8, b["y"] + 8)
@@ -303,15 +303,15 @@ if __name__ == "__main__":
             "dist/classic.js",
         ]
         assert select.input_value() == "p20"
-        assert page.evaluate("render(1).layers") == 2
+        assert page.evaluate("render(1).layers") == 4
 
         lab = page.locator("#doiua-aura-lab")
         page.evaluate("showOthers(4)")
-        assert page.evaluate("render().layers") == 2
+        assert page.evaluate("render().layers") == 4
         lab.get_by_text("Symulacja", exact=True).click()
         lab.locator("#simulate").check()
         lab.locator("#sim-mode").select_option("pixel")
-        assert page.evaluate("render().layers") == 10
+        assert page.evaluate("render().layers") == 16
         assert (
             page.evaluate(
                 """()=>{const before=allocations;for(let i=0;i<30;i++)render();return allocations-before}"""
@@ -319,11 +319,11 @@ if __name__ == "__main__":
             == 0
         )
         page.evaluate("showOthers(215)")
-        assert page.evaluate("render().layers") == 432
+        assert page.evaluate("render().layers") == 649
         page.evaluate(
             "extras[0].getCharacterLeft=()=>-400;extras[1].getCharacterTop=()=>-400"
         )
-        assert page.evaluate("render().layers") == 428
+        assert page.evaluate("render().layers") == 643
         page.evaluate(
             "Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))"
         )
@@ -331,12 +331,12 @@ if __name__ == "__main__":
         page.evaluate(
             "delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))"
         )
-        assert page.evaluate("render().layers") == 428
+        assert page.evaluate("render().layers") == 643
         page.evaluate("showOthers(35)")
         lab.locator("#limit").evaluate(
             "e=>{e.value=32;e.dispatchEvent(new Event('input'))}"
         )
-        assert page.evaluate("render().layers") == 66
+        assert page.evaluate("render().layers") == 100
         # Force 30 distinct animation ticks. Outlines and animation layers must reuse their surfaces.
         extra = page.evaluate("""()=>{
      const start=allocations;let clock=performance.now();
@@ -351,14 +351,14 @@ if __name__ == "__main__":
         lab.locator("#limit").evaluate(
             "e=>{e.value=2;e.dispatchEvent(new Event('input'))}"
         )
-        assert page.evaluate("render().layers") == 6
+        assert page.evaluate("render().layers") == 10
         page.evaluate(
             "extras[0].isHide=()=>true;extras[1].imgLoaded=false;extras[2].isHide=()=>true"
         )
-        assert page.evaluate("render().layers") == 4
+        assert page.evaluate("render().layers") == 7
         page.evaluate("showOthers(4)")
         lab.locator("#sim-mode").select_option("same")
-        page.wait_for_function("render().layers===6")
+        page.wait_for_function("render().layers===10")
         lab.get_by_text("Diagnostyka", exact=True).click()
         assert lab.locator(".metric b").nth(2).inner_text() == "3 / 3"
         page.evaluate("setBattle(true)")
@@ -366,7 +366,7 @@ if __name__ == "__main__":
         page.evaluate("setBattle(false)")
         lab.get_by_text("Symulacja", exact=True).click()
         lab.locator("#simulate").uncheck()
-        assert page.evaluate("render().layers") == 2
+        assert page.evaluate("render().layers") == 4
         lab.locator(".tab").first.click()
         assert page.evaluate("!('others' in saved)&&!('mode' in saved)")
         page.evaluate("dispatchEvent(new Event('pagehide'));window.corrupt='dist/classic.js';Engine.map.d={id:100}")
@@ -377,10 +377,10 @@ if __name__ == "__main__":
         page.evaluate("window.corrupt=null")
         retry.click()
         page.wait_for_function(READY)
-        assert page.evaluate("render().layers") == 2
+        assert page.evaluate("render().layers") == 4
         requests_before = page.evaluate("requestLog.length")
         page.evaluate("Engine.map.d.id=101")
-        assert page.evaluate("render().layers") == 2
+        assert page.evaluate("render().layers") == 4
         assert requests_before == page.evaluate("requestLog.length")
         # A second installation must never add another draw callback.
         page.add_script_tag(path=str(ROOT / "aura.user.js"))

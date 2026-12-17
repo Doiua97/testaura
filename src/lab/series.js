@@ -54,7 +54,7 @@ export function makeProfiles(catalog, id) {
       crowd,
       outlineOnly: mode === 'outline',
       ground: mode !== 'body',
-      atmosphere: mode === 'full' || mode === 'same',
+      atmosphere: mode === 'full' || mode === 'same' || mode === 'pixel',
       resolve(actor, self) {
         if (self || mode === 'same') return hero;
         if (actor?.virtualWearer) return fixed[(actor.slot + 1) % fixed.length];

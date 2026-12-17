@@ -10,7 +10,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"),
                                      args=["--disable-gpu"])
         errors = []
-        page = prepare(browser, errors, initial="p01", settings={"nick": False})
+        page = prepare(browser, errors, initial="p01", settings={"nick": False, "ground": False, "atmosphere": False})
         page.add_script_tag(path=str(Path(__file__).with_suffix(".js")))
         result = page.evaluate("verifyDirections()")
         print(result)

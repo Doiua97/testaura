@@ -292,8 +292,7 @@ export function createReplay(doc, now, catalog, runtime, preview) {
       previous = { enabled, cost: enabled ? cost : null };
       if (enabled) {
         const m = rig.metrics;
-        const sky =
-          c.patterns[0]?.kind === 'contour' && !c.settings.outlineOnly && c.settings.atmosphere !== false;
+        const sky = !!c.patterns[0] && !c.settings.outlineOnly && c.settings.atmosphere !== false;
         if (
           m.skies !== Number(sky) ||
           m.painted !== (c.patterns[0] && c.settings.silhouette !== false ? c.count : 0)

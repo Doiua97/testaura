@@ -9,7 +9,8 @@ function overlayBytes(overlay) {
 function layerBytes(item) {
   let total = surfaceBytes(item.plain?.g.canvas);
   for (const layer of item.layers ?? [])
-    total += surfaceBytes(layer.canvas ?? layer.g?.canvas) + overlayBytes(layer.overlay);
+    total +=
+      surfaceBytes(layer.canvas ?? layer.g?.canvas) + overlayBytes(layer.overlay) + surfaceBytes(layer.plate);
   for (const layer of item.poses ?? []) total += surfaceBytes(layer?.g.canvas);
   return total;
 }
@@ -34,13 +35,14 @@ export function createPool(limit, reserve = Infinity) {
         continue;
       }
       if (v.item.p?.kind === 'pixel' || v.item.p?.kind === 'contour')
-        for (let i = v.item.p.mount || v.item.p.kind === 'contour' ? 0 : 1; i < 2; i++) {
+        for (let i = v.item.p.mount || v.item.p.kind === 'contour' ? 0 : 1; i < v.item.layers.length; i++) {
           const layer = v.item.layers[i];
           if (!layer.g) continue;
           layer.idle ??= t;
           if (t - layer.idle >= 2400) {
-            size -= surfaceBytes(layer.g.canvas) + overlayBytes(layer.overlay);
-            v.item.layers[i] = {};
+            size -= surfaceBytes(layer.g.canvas) + overlayBytes(layer.overlay) + surfaceBytes(layer.plate);
+            if (i === 2) v.item.layers.pop();
+            else v.item.layers[i] = {};
           }
         }
       const poses = v.item.poses;

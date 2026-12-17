@@ -153,7 +153,8 @@ test('only the local account controls the sky, independent of arrivals and outfi
   assert.equal(scene.metrics.skyId, null);
   assignments.set('111', pixel);
   render(scene);
-  assert.deepEqual(skies, []);
+  assert.deepEqual(skies, [[pixel.id,1.4]]);
+  skies.length=0;
   assignments.set('111', own);
   warm.length = 0;
   scene.prepare([hero, ...others], hero);

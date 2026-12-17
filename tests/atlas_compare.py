@@ -38,7 +38,7 @@ with sync_playwright() as pw:
   const rigs=await Promise.all(['base','current'].map(key=>import('/'+key+'/src/lab/rig.js')));
   const rows=[];
   for(const c of scenarios(catalog,1280,720).filter(c=>['Stroje 200 ×200','Stroje 8 ×200','Różne fazy 200 ×200','Mix 200'].includes(c.title))){
-    const trials=engines.map((rt,n)=>{rt.reset();rt.request(c.patterns);const preview=document.createElement('div');return {...rigs[n].createRig(document,rt,()=>performance.now(),{...c,preview}),canvas:preview.firstChild}});
+    const trials=engines.map((rt,n)=>{rt.reset();rt.request(c.patterns);const preview=document.createElement('div');return {...rigs[n].createRig(document,rt,()=>performance.now(),{...c,settings:{...c.settings,ground:false},preview}),canvas:preview.firstChild}});
     let mismatch=0,first;
     for(let i=0;i<36;i++){
       const snapshots=trials.map((rig,n)=>{

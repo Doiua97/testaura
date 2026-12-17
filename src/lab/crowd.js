@@ -95,7 +95,8 @@ export function layersFor(test, canvas, runtime, sheet) {
     runtime,
     now: () => time,
     getCanvas: () => canvas,
-    settings: { directional: !!test.turn, scale: 100 },
+    // Preserve protocol 2 for the classic animation benchmark. The A/B replay includes all scenery.
+    settings: { directional: !!test.turn, scale: 100, ground: mode === 5, atmosphere: mode === 5 },
     resolve: (actor) => actor.pattern,
     onError: () => {
       fault = true;

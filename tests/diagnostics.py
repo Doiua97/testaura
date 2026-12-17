@@ -14,7 +14,7 @@ def check(browser):
     lab.locator(".tab").nth(1).click()
     lab.locator("#simulate").check()
     lab.locator("#sim-mode").select_option("pixel")
-    page.wait_for_function("render().layers===6")
+    page.wait_for_function("render().layers===10")
     page.evaluate("""()=>{
       // A call costs 0.01 ms. Only test the separation of costs, never benchmark this clock.
       window.t=10000;
@@ -40,7 +40,7 @@ def check(browser):
         return lab.locator('[data-metric="' + key + '"]').inner_text()
 
     assert metric("fps") == "50,0"
-    assert metric("pixelMs") == "0,06 ms"
+    assert metric("pixelMs") == "0,09 ms"
     assert metric("drawn") == "3 / 3"
     assert metric("people") == "3 (1 + 2)"
     lab.get_by_text("Pamięć", exact=True).click()
@@ -109,8 +109,8 @@ def check(browser):
     assert "Różne wzory w pomiarze  1 • średnio 1,00" in parts[5]
     assert "Różne wzory w pomiarze  3 • średnio 3,00" in parts[4]
     assert "ramki" not in report and "HD" not in report
-    assert "pikselowe 0,06 ms" in parts[5]
-    assert page.evaluate("step()") == 6
+    assert "pikselowe 0,09 ms" in parts[5]
+    assert page.evaluate("step()") == 10
     assert page.evaluate("JSON.stringify(saved)===before")
     assert lab.locator("#simulate").is_checked()
     assert lab.locator("#sim-mode").input_value() == "pixel"
@@ -139,7 +139,7 @@ def check(browser):
         "timeout",
     ]:
         button.click()
-        assert page.evaluate("step()") == 2, change
+        assert page.evaluate("step()") == 4, change
         assert page.evaluate("repeat(70)") == 0, change
         if change == "battle":
             assert page.evaluate("setBattle(true);step()") == 0
@@ -166,7 +166,7 @@ def check(browser):
             lab.locator(".toggle").click()
         elif change == "timeout":
             page.evaluate("t+=3000")
-        assert page.evaluate("step()") == 6, change
+        assert page.evaluate("step()") == 10, change
         if change == "character":
             page.evaluate("hero.d.id--")
         # The panel normally refreshes once per second.
@@ -177,7 +177,7 @@ def check(browser):
     page.evaluate("repeat(1270)")
     button.click()
     assert "1/6 pomiarów" in lab.locator(".report").input_value()
-    assert page.evaluate("step()") == 6
+    assert page.evaluate("step()") == 10
     lab.get_by_text("Symulacja", exact=True).click()
     lab.locator("#simulate").uncheck()
     page.evaluate("repeat(650)")

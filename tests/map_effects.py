@@ -72,7 +72,7 @@ with sync_playwright() as pw:
     assert ev('requestLog.length')==3
     choose.select_option('p01')
     page.wait_for_function(READY)
-    assert ev('render().layers')==2
+    assert ev('render().layers')==4
     assert ev('requestLog.at(-1)')=='dist/classic.js'
     assert not errors,errors
     print('PASS 6 map presets, zoom, identity, layers, battle, hiding, lazy loading',flush=True)
@@ -144,7 +144,7 @@ with sync_playwright() as pw:
     assert ev('render().layers')==3
     choose.select_option('p01')
     page.wait_for_function(READY)
-    assert ev('render().layers')==2
+    assert ev('render().layers')==4
     assert ev('requestLog')==['manifest.json','dist/lab.js','dist/pixel.js']
     assert not errors,errors
     print('PASS legacy loader, single shared download')
@@ -157,11 +157,11 @@ with sync_playwright() as pw:
     ui.get_by_text('Symulacja',exact=True).click()
     ui.locator('#simulate').check()
     ui.locator('#sim-mode').select_option('contour')
-    page.wait_for_function('render().layers===10')
-    assert ev('list.every(x=>!x.getAlwaysDraw?.())')
+    page.wait_for_function('render().layers===12')
+    assert ev('list.filter(x=>x.getAlwaysDraw?.()).length===1')
     ui.locator('.tab').first.click()
     choose=ui.locator('#aura-select')
-    for key, layers, skies in [('none',8,0),('c09',11,1),('c12',11,1),('p01',10,0)]:
+    for key, layers, skies in [('none',8,0),('c09',11,1),('c12',11,1),('p01',12,1)]:
         choose.select_option(key)
         assert ev('render().layers')==layers,key
         assert ev('list.filter(x=>x.getAlwaysDraw?.()).length')==skies,key

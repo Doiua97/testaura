@@ -51,7 +51,7 @@ def check(pw, webgl):
         page.wait_for_function(READY)
         assert page.evaluate("contexts.length>0 && contexts.every(([c,gl])=>!c.width && c!==document.querySelector('#GAME_CANVAS')&&(!gl||gl.isContextLost()))")
         assert previous == page.evaluate("saved")
-        assert page.evaluate("render().layers===2")
+        assert page.evaluate("render().layers===4")
     report = page.evaluate("ui.querySelector('.bench-report').value")
     print(report)
     assert not errors, errors

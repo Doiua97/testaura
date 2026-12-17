@@ -1,11 +1,17 @@
-# Aura Lab 0.26.1 — Margonem NI
+# Aura Lab 0.27.0 — Margonem NI
 
 Laboratorium zawiera **20 klasycznych aur pikselowych i 6 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20 i ustawienia dotychczasowych aur zostają zachowane.
+
+## Zmiany w 0.27.0
+
+- Każda z 20 klasycznych aur pikselowych ma własne animowane podłoże i atmosferę mapy. Efekty pojawiają się automatycznie po wybraniu wzoru. Ustawienia zapisane we wcześniejszych wersjach zostają zachowane.
+- **Podłoże pod postaciami** steruje dodatkową warstwą wszystkich postaci. **Atmosfera tylko mojej aury** steruje efektem na mapie. Wyłącz oba przełączniki, aby zachować klasyczny wygląd. **Sam obrys postaci** tymczasowo pomija oba dodatki.
+- Arkusze postaci, identyfikatory aur, kierunki ruchu oraz wygląd oryginalnych warstw pozostają bez zmian. Dotychczasowy instalator wczytuje nowe efekty razem z modułem klasycznych aur.
 
 ## Zmiany w 0.26.1
 
 - Atmosferę mapy określa wyłącznie aura lokalnej postaci. Zbliżenie się innego gracza, oddalenie i zmiana jego aury pozostawiają widok mapy bez zmian. Sylwetka i podłoże pozostają widoczne u każdego posiadacza aury.
-- Po wybraniu klasycznej aury lub wyłączeniu własnej aury mapa zachowuje zwykły wygląd. Ustawienie „Atmosfera tylko mojej aury” nadal można wyłączyć.
+- W 0.26.1 klasyczne aury nie miały jeszcze atmosfery. Po wyłączeniu własnej aury mapa zachowuje zwykły wygląd. Ustawienie „Atmosfera tylko mojej aury” nadal można wyłączyć.
 
 ## Zmiany w 0.26.0
 
@@ -54,7 +60,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.26.1** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.27.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -78,28 +84,43 @@ Domyślnie wszystkie cztery elementy są aktywne. Zachowana preferencja nicku ma
 
 - **Sylwetka** łączy ruchomy ornament i obrys aktualnej klatki postaci. Podgląd „Sam obrys postaci” tymczasowo pomija ozdoby, podłoże i atmosferę.
 - **Podłoże** porusza się ze stopami gracza. Każdy gracz ma własne położenie, a osoby z takim samym wzorem współdzielą animację.
-- **Atmosfera** jest przypisana do własnej aury konturowej. Animacja trwa również podczas zmiany klatki stroju i przesuwania kamery. Tryb samego obrysu, ukrycie postaci przez klienta i walka nadal wyłączają tę warstwę. Silnik nie przygotowuje atmosfer mijanych graczy.
+- **Atmosfera** jest przypisana do własnej aury pikselowej lub konturowej. Animacja trwa również podczas zmiany klatki stroju i przesuwania kamery. Tryb samego obrysu, ukrycie postaci przez klienta i walka nadal wyłączają tę warstwę. Silnik nie przygotowuje atmosfer mijanych graczy.
 - **Tożsamość** korzysta z palety wybranej aury na czacie, w HUD-zie i w dymku własnej postaci. Symulacja innych graczy dotyczy tylko mapy.
 
 ## Klasyczne aury pikselowe
 
 Kolejność w panelu jest taka sama jak w galerii koncepcji.
 
-| Nr | Aura | Nr | Aura |
-|---:|---|---:|---|
-| 01 | Dziewięć ogonów | 11 | Strażnicy lampionów |
-| 02 | Taniec karpi | 12 | Różany urok |
-| 03 | Jeleń Gromu | 13 | Osiem pieczęci |
-| 04 | Papierowe żurawie | 14 | Chór kryształów |
-| 05 | Horyzont zdarzeń | 15 | Szept głębin |
-| 06 | Kartograf nieba | 16 | Rubinowa talia |
-| 07 | Lustrzany rozłam | 17 | Widmowa flota |
-| 08 | Deszcz komet | 18 | Kuźnia olbrzymów |
-| 09 | Ćma księżycowa | 19 | Skarabeusz słońca |
-| 10 | Grzybowy dwór | 20 | Brama snów |
-
+| ID | Aura | Podłoże | Atmosfera właściciela |
+| --- | --- | --- | --- |
+| p01 | Dziewięć ogonów | Dziewięć ogników na bursztynowej pieczęci | Wędrujące płomienie i iskry |
+| p02 | Taniec karpi | Dwa karpie wśród fal | Ławice ryb i bąbelki |
+| p03 | Jeleń Gromu | Elektryczne pęknięcia | Błękitne błyskawice |
+| p04 | Papierowe żurawie | Rozeta złożona z kwadratów | Przelatujące żurawie |
+| p05 | Horyzont zdarzeń | Orbity zaćmienia | Krążące ciemne słońca |
+| p06 | Kartograf nieba | Róża wiatrów | Konstelacje i kompasy |
+| p07 | Lustrzany rozłam | Popękana tafla | Wirujące odłamki lustra |
+| p08 | Deszcz komet | Płonący krater | Ukośne smugi komet |
+| p09 | Ćma księżycowa | Księżycowe łuki | Ćmy w smugach światła |
+| p10 | Grzybowy dwór | Grzybowy krąg | Zarodniki i leśne ogniki |
+| p11 | Strażnicy lampionów | Złota rozeta | Wznoszące się lampiony |
+| p12 | Różany urok | Różana korona | Wirujące róże i płatki |
+| p13 | Osiem pieczęci | Osiem talizmanów | Pergaminy ze znakami |
+| p14 | Chór kryształów | Kryształowa gwiazda | Pryzmaty w snopach światła |
+| p15 | Szept głębin | Turkusowy wir | Meduzy i bąbelki |
+| p16 | Rubinowa talia | Cztery rubinowe karty | Obracające się karty |
+| p17 | Widmowa flota | Kompas i grzbiety fal | Żaglowce ze śladem na wodzie |
+| p18 | Kuźnia olbrzymów | Rozgrzana obręcz | Młoty i iskry |
+| p19 | Skarabeusz słońca | Złoty dysk | Skrzydlate skarabeusze i promienie |
+| p20 | Brama snów | Gwiaździsta pieczęć | Widmowe bramy i płatki kwiatów |
 
 Warstwy przed postacią i za nią powstają w Canvas 2D. Dziewięć ogonów ma niskie mocowanie i pełny wachlarz widoczny od tyłu. Skrzydła Skarabeusza słońca wychodzą ze wspólnego punktu na plecach.
+
+### Tworzenie kolejnego motywu pikselowego
+
+Definicje w `src/effects/scenery/themes.js` wiążą ID z kolorem nieba, akcentem, wzorem grawerunku, symbolem, ruchem i liczbą symboli pod stopami. Wspólny motyw w `symbols.js` rysuj w polu 28 × 28 w trzech fazach. W `ground.js` część nieruchoma powstaje raz na aktywny wzór. Warstwa 144 × 72 przechowuje tylko bieżącą klatkę. Przy 100% jest wyśrodkowana na stopach i zachowuje orientację względem mapy podczas obrotu. Gracze z tym samym wzorem współdzielą animację. Skala postaci jest nakładana przy rysowaniu.
+
+`sky.js` korzysta ze wspólnego silnika `createAtmosphere` i przygotowuje atlas 132 × 96 dla własnej aury. Po zmianie motywu zwalnia poprzedni atlas. Dla każdej nowej ścieżki sprawdź liczbę poleceń w pełnym cyklu, marginesy ikon i czytelność środka ekranu. Nie dodawaj osobnych zegarów ani kopii atmosfery dla innych graczy.
 
 ## Nick w grze
 
@@ -111,14 +132,14 @@ Warstwy przed postacią i za nią powstają w Canvas 2D. Dziewięć ogonów ma n
 
 **Diagnostyka → Test A/B** po wybraniu wzoru konturowego sprawdza kolejno sylwetkę, sylwetkę z podłożem, komplet z atmosferą, sam obrys, grupę różnych konturów i wspólny wzór. Raport osobno pokazuje czas JS atmosfery.
 
-Dla klasycznych wzorów seria obejmuje własną aurę przy 65%, 100% i 145%, sam obrys, grupę z różnymi wzorami i grupę ze wspólnym wzorem. Każda próba porównuje po 10 sekund z aurami i bez nich. Można chodzić po tej samej mapie. Raport pokazuje ruch i postój, zmienną liczbę widocznych postaci i wzorów oraz użycie buforów. Gdy w trakcie przygotowania próby grupowej widoczna jest tylko własna postać, seria dodaje lokalnie dziewięć ruchomych aur i oznacza wynik jako „Symulacja +9”. Zastępstwo działa tylko w trakcie tego scenariusza. Klient nie otrzymuje fikcyjnych graczy. Ruch w tej serii dotyczy prawdziwej własnej postaci.
+Dla klasycznych wzorów seria obejmuje własną aurę z podłożem i atmosferą przy 65%, 100% i 145%, sam obrys, grupę z różnymi wzorami i grupę ze wspólnym wzorem. Każda próba porównuje po 10 sekund z aurami i bez nich. Można chodzić po tej samej mapie. Raport pokazuje ruch i postój, zmienną liczbę widocznych postaci i wzorów oraz użycie buforów. Gdy w trakcie przygotowania próby grupowej widoczna jest tylko własna postać, seria dodaje lokalnie dziewięć ruchomych aur i oznacza wynik jako „Symulacja +9”. Zastępstwo działa tylko w trakcie tego scenariusza. Klient nie otrzymuje fikcyjnych graczy. Ruch w tej serii dotyczy prawdziwej własnej postaci.
 
 **Diagnostyka → Silnik → Pełny test silnika** wykonuje kolejno pięć etapów. Każdy można również uruchomić oddzielnie.
 
 1. **Start i obroty** mierzą pierwsze rysowanie oraz cztery kierunki ogonów i skrzydeł. Eksperyment WebGL 2 korzysta z osobnego płótna poza mapą.
 2. **Profil** mierzy każdy z 26 wzorów po rozgrzewce w trzech przebiegach po 120 chwil animacji. Oddzielnie liczy operacje rysowania.
-3. **Spotkania i tłum** obejmują 50, 100 i 200 syntetycznych postaci. Każdą grupę sprawdzamy z jednym wzorem, z 20 wzorami, z obrotami, z obrotami i obrysami oraz przy różnym wzroście. Do każdego rozmiaru tłumu dochodzi próba sześciu konturów z jedną atmosferą. Łącznie daje to 18 prób. Cztery dodatkowe sceny odtwarzają krok jednej lub dwóch postaci. Protokół 2 rozdziela wyniki tłumu od wcześniejszych prób z innym zestawem efektów.
-4. **Symulacja A/B i GPU** rysuje w osobnym podglądzie te same postacie w układzie bez/z/z/bez. Okno gry pozostaje aktywne. Symulacja obejmuje brak przypisania, postój, krok, obrys, sylwetkę, podłoże, wszystkie atmosfery, wzór klasyczny, mieszane grupy 2/5/10/20/26/50/100/200 i wspólny wzór u 10/200 osób. Próby pełnego efektu porównują 1280×720, 1920×1080 i 2560×1440. Dodatkowy rozmiar klienta jest uwzględniany od 320×200 do 4 194 304 pikseli i 4096 px na bok, o ile nie powtarza jednego z powyższych.
+3. **Spotkania i tłum** obejmują 50, 100 i 200 syntetycznych postaci. Każdą grupę sprawdzamy z jednym wzorem, z 20 wzorami, z obrotami, z obrotami i obrysami oraz przy różnym wzroście. Do każdego rozmiaru tłumu dochodzi próba sześciu konturów z jedną atmosferą. Łącznie daje to 18 prób. Cztery dodatkowe sceny odtwarzają krok jednej lub dwóch postaci. Dla porównywalności protokół 2 zachowuje klasyczne próby bez dodatkowego podłoża i atmosfery. Pełne warstwy są uwzględnione w symulacji A/B.
+4. **Symulacja A/B i GPU** rysuje w osobnym podglądzie te same postacie w układzie bez/z/z/bez. Okno gry pozostaje aktywne. Symulacja obejmuje brak przypisania, postój, krok, obrys, sylwetkę, podłoże, sześć atmosfer konturowych, Dziewięć ogonów z własną atmosferą, mieszane grupy 2/5/10/20/26/50/100/200 i wspólny wzór u 10/200 osób. Próby pełnego efektu porównują 1280×720, 1920×1080 i 2560×1440. Dodatkowy rozmiar klienta jest uwzględniany od 320×200 do 4 194 304 pikseli i 4096 px na bok, o ile nie powtarza jednego z powyższych.
 5. **Pamięć** obejmuje trzy cykle po 20 sekund zmian w grupie 26 postaci i 10 sekund z jedną aurą. Raport mierzy czas powrotu do jednego zestawu, pamięć powierzchni oraz osobno tablice geometrii. Jeśli przeglądarka udostępnia orientacyjny rozmiar sterty JS, dotyczy on całej strony. Próbki co około 200 ms mogą pominąć krótkie skoki.
 
 ### Jak czytać symulację
@@ -206,9 +227,11 @@ npm run build
 npm test
 python tests/browser.py
 python tests/map_effects.py
+python tests/scenery.py
+python tests/scenery_crowd.py
 python tests/edge.py
 python tests/atlas.py
-BASELINE=../v25 python tests/atlas_compare.py
+BASELINE=../v261 python tests/atlas_compare.py
 python tests/directions.py
 python tests/diagnostics.py
 python tests/suite.py
@@ -221,7 +244,7 @@ python tests/gpu.py
 python tests/bench.py
 ```
 
-Dla testów `tests/visual.py`, `tests/foreground.py`, `tests/atmosphere.py` oraz `tests/atlas_compare.py` ustaw `BASELINE` na osobny katalog wydania 0.25.0. Historyczny test `tests/contour_compare.py` porównuje zmiany obrysu względem 0.24.0. Dla `tests/pixel_frames.py` punktem odniesienia pozostaje 0.18.1. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
+Dla testów `tests/visual.py`, `tests/foreground.py`, `tests/atmosphere.py` oraz `tests/atlas_compare.py` ustaw `BASELINE` na osobny katalog wydania 0.26.1. Historyczny test `tests/contour_compare.py` porównuje zmiany obrysu względem 0.24.0. Dla `tests/pixel_frames.py` punktem odniesienia pozostaje 0.18.1. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
 
 ### Wydanie
 
