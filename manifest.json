@@ -1,11 +1,11 @@
 {
   "contract": 1,
-  "version": "0.23.0",
-  "revision": "5f67b9fc830519e96d26792ab070f98504d7f388",
+  "version": "0.24.0",
+  "revision": "bfa3be26401e365a2e7d725b536b7a558f451739",
   "files": {
-    "dist/lab.js": "de264995820a1b052c8e78f6fe34ae03cbe16d9acd2544a16050999f57d85b4e",
-    "dist/classic.js": "f1c3cf3e5643f8d45514cee95966065f126ff61b72ab883f3c756db0a290aacd",
-    "dist/map.js": "d841b331998fe1891ce38096de9baa7134389bf904348683b4b670795f2412d9",
-    "dist/pixel.js": "3f2c96d0d2a50998a59a64b38238de021eda4e542fbc9b94de934073a065aa6a"
+    "dist/lab.js": "caf5ab6cdee0306fd85847c9fe36693bb90d230e1b93aad86f6115e36a44efb7",
+    "dist/classic.js": "fb46dcaefcafee5869a4ad7cc13aca4daff56938df66fa31c8aca077a5c72b6a",
+    "dist/map.js": "7b806fb1383121759c4289d988f813534f973e4c5f53640efed0af41598042f2",
+    "dist/pixel.js": "12d12c8c7cc277276145aa5c1eff4c1e702aaa78532f1c3bcf5a81cc71c0b8f2"
   }
 }
