@@ -198,8 +198,10 @@ export function clientNames({ win, doc, getEngine, state, catalog }) {
         id +
         '"]{--al-chat-color:' +
         colors[0] +
-        ';--al-nick-gradient:linear-gradient(105deg,' +
-        colors.concat(colors[0]).join(',') +
+        (catalog.get(id).accent
+          ? ';--al-glow:' + catalog.get(id).accent + ';--al-nick-gradient:linear-gradient(90deg,'
+          : ';--al-nick-gradient:linear-gradient(105deg,') +
+        (catalog.get(id).accent ? colors.concat(colors) : colors).concat(colors[0]).join(',') +
         ')}',
     );
     const prefix = 'html[' + ATTR + '] ',
@@ -213,6 +215,12 @@ export function clientNames({ win, doc, getEngine, state, catalog }) {
       animated +
         '{background-image:var(--al-nick-gradient)!important;background-color:transparent!important;background-repeat:repeat!important;background-size:250% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 1px 1px #110c18);animation:doiua-aura-nick-shine 2.8s linear infinite!important}',
       '@keyframes doiua-aura-nick-shine{from{background-position:0 0}to{background-position:250% 0}}',
+      animated
+        .split(',')
+        .map((s) => s.replace('html[' + ATTR + ']', 'html[' + ATTR + '^="c"]'))
+        .join(',') +
+        '{background-size:200% 100%!important;filter:drop-shadow(0 0 1.5px var(--al-glow))!important;animation:doiua-aura-contour 4s linear infinite!important}',
+      '@keyframes doiua-aura-contour{from{background-position:0 0}to{background-position:-100% 0}}',
       '@media(prefers-reduced-motion:reduce){' + animated + '{animation:none!important}}',
     );
     if (account)

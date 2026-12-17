@@ -5,6 +5,29 @@ export function createRaster(w, h, left, top) {
     pixels = image.data;
   const colours = new Map();
   let last, colour;
+  // A native word view lets opaque rays touch each pixel once. The conversion
+  // goes through a byte array so it also works on big-endian machines.
+  const words = new Uint32Array(pixels.buffer),
+    sample = new Uint8Array(4),
+    word = new Uint32Array(sample.buffer),
+    inks = new Map();
+  function line(x, y, X, Y, n, c) {
+    let ink = inks.get(c);
+    if (ink === undefined) {
+      const rgb = parseInt(c.slice(1), 16);
+      sample[0] = rgb >>> 16;
+      sample[1] = rgb >>> 8;
+      sample[2] = rgb;
+      sample[3] = 255;
+      ink = word[0];
+      inks.set(c, ink);
+    }
+    for (let i = 0; i <= n; i++) {
+      const u = Math.round(x + ((X - x) * i) / n) + left,
+        v = Math.round(y + ((Y - y) * i) / n) + top;
+      if (u >= 0 && u < w && v >= 0 && v < h) words[v * w + u] = ink;
+    }
+  }
   function rect(x, y, c, a, width, height) {
     if (c !== last) {
       last = c;
@@ -43,6 +66,7 @@ export function createRaster(w, h, left, top) {
   }
   return {
     rect,
+    line,
     bytes: pixels.byteLength,
     begin() {
       pixels.fill(0);

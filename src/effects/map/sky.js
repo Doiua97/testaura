@@ -1,9 +1,16 @@
 import { surface } from '../../engine/surface.js';
 import { surfaceBytes } from '../../engine/pool.js';
+import { createRaster } from './raster.js';
 
-const { sin, PI, round, floor } = Math;
-const wave = (v) => sin(v * 2 * PI);
-const phase = (x) => x - floor(x);
+const { sin, cos, PI, abs, round, floor } = Math;
+const wave = (v) => sin(v * 2 * PI),
+  frac = (x) => x - floor(x),
+  glow = (x) => 0.5 + 0.5 * wave(x);
+const ease = (x) => {
+  x = Math.max(0, Math.min(x, 1));
+  return x * x * (3 - 2 * x);
+};
+const seed = Float64Array.from({ length: 931 }, (_, i) => frac(sin(i * 53.879 + 13.54) * 8734.134));
 const tint = {
   c07: ['#004e45', 0.43],
   c08: ['#230530', 0.68],
@@ -12,201 +19,363 @@ const tint = {
   c11: ['#a65a14', 0.25],
   c12: ['#24091c', 0.63],
 };
-// The atlas contains only reusable weather sprites, never whole animation frames.
+
+// Only small, reusable motifs live in the atlas. Positions, intensities and
+// ordering follow the 8-second Thuzal choreography in a 1408 x 791 viewport.
 function atlas(art) {
-  const image = surface(256, 256),
+  const image = surface(320, 256),
     ctx = image.getContext('2d'),
     tiles = [];
   let left = 0,
     top = 0,
     bottom = 0;
   function tile(w, h, draw) {
-    if (left + w > 256) {
+    if (left + w > image.width) {
       left = 0;
       top = bottom;
     }
-    if (top + h > 256) throw Error('Przepełniony atlas nieba');
+    if (top + h > image.height) throw Error('Przepełniony atlas nieba');
     ctx.save();
     ctx.translate(left + w / 2, top + h / 2);
-    draw();
+    art.tile(ctx, draw);
     ctx.restore();
     tiles.push([left, top, w, h]);
     left += w;
     bottom = Math.max(bottom, top + h);
+    return tiles.length - 1;
   }
-  art.tile(ctx, ({ mist, lantern, flake, shard, butterfly, bat, feather, cloud, px, oval, ray }) => {
-    tile(72, 40, () => {
-      cloud(0, 0, 36, 19, '#ffb32a', 0.51);
-      lantern(0, 0, 0, 1);
-    });
-    tile(76, 24, () => mist(0, 0, 1, 1));
-    tile(82, 40, () => cloud(0, 0, 41, 20, '#260729', 0.65));
-    for (let k = 0; k <= 5; k++)
-      tile(46, 16, () => {
-        for (let i = -21; i <= 21; i++) {
-          const h = round((1 - (i / 21) ** 2) * k);
-          px(i, -h - 2, '#170624', 1, 1, 2 * h + 5);
-          px(i, -h, '#fc5b96', 1, 1, 2 * h + 1);
+  const mist = tile(76, 24, (a) => a.mist(0, 0, 1, 1));
+  const mistLeft = tile(76, 24, (a) => a.mist(0, 0, -1, 1));
+  const fork = tile(80, 48, ({ ray }) => {
+    for (let k = 0; k < 3; k++) {
+      for (let r = 1; r >= 0; r--) {
+        let x = 0,
+          y = 0;
+        for (let i = 1; i < 8; i++) {
+          const a = 2 * PI * (0.33 * k + 0.05 * wave(i * 1.35)),
+            u = cos(a) * i * 6,
+            v = sin(a) * i * 6 * 0.52;
+          ray(x - 2, y, u - 2, v, r ? '#1c052c' : '#da196f', 1, r);
+          x = u;
+          y = v;
         }
-        if (k > 1) {
-          oval(0, 0, k, k, '#ffad38');
-          oval(0, 0, 2, k, '#160726');
-          px(1, -2, 'white');
+      }
+    }
+  });
+  const beam = tile(42, 96, () => {
+    const v = ctx.createLinearGradient(0, -46, 0, 48);
+    v.addColorStop(0, '#ffe074');
+    v.addColorStop(1, '#fff7b100');
+    ctx.fillStyle = v;
+    ctx.beginPath();
+    ctx.moveTo(15, -48);
+    ctx.lineTo(21, -48);
+    ctx.lineTo(-8, 48);
+    ctx.lineTo(-21, 48);
+    ctx.fill();
+  });
+  const fog = tiles.length;
+  for (const c of ['#ffb32a', '#260729', '#55103b', '#fffac5', '#590420', '#5e0b26'])
+    tile(40, 40, (a) => a.cloud(0, 0, 20, 20, c, 1));
+  const lamp = tile(30, 34, (a) => a.lantern(0, 0, 0, 1));
+  const eye = tiles.length;
+  for (const s of [-1, 1])
+    for (let h = 0; h <= 6; h++)
+      tile(48, 18, ({ px, oval }) => {
+        for (let i = -22; i <= 22; i++) {
+          const v = round(h * (1 - abs(i / 22) ** 1.25));
+          px(i, -v - 2, '#170624', 0.72, 1, 2 * v + 5);
+          px(i, -v, '#fc5b96', 0.75, 1, 2 * v + 1);
+        }
+        if (h > 1) {
+          oval(-s * 3, 0, h, h, '#ffad38', 0.94);
+          oval(-s * 3, 0, 2, h, '#160726');
+          px(1 - s * 3, -2, '#ffffff');
         }
       });
-    tile(12, 12, () => flake(0, 0, 3, 1));
-    tile(14, 14, () => ray(-5, 5, 4, -5, '#fff'));
-    tile(64, 48, () => {
-      for (let i = 0; i < 3; i++) shard(29, 0, -13 - i * 7, -20 + 19 * i, 6);
-    });
-    tile(8, 6, () => {
-      px(-3, 0, '#ad3d92', 0.63, 6, 2);
+  const bat = tiles.length;
+  for (let i = 0; i < 3; i++) tile(16, 12, (a) => a.bat(0, 0, 0.75 + i / 4));
+  const flake = tile(12, 12, (a) => a.flake(0, 0, 3, 1));
+  const snow = tile(10, 12, (a) => a.ray(-3, 4, 3, -4, '#ffffff', 1));
+  const wind = tile(10, 8, (a) => a.ray(-3, 2, 3, -1, '#e2feff', 1));
+  const leaf = tiles.length;
+  for (let i = -1; i <= 1; i++)
+    tile(8, 6, ({ px }) => {
+      px(-3, 0, '#ad3d92', 0.63, 6, 3);
       px(-2, -1, '#ff92ca', 1, 5, 3);
-      px(-1, -2, '#fff2e4', 1, 3, 2);
+      px(i - 3, -2, '#fff2e4', 1, 3, 2);
     });
-    for (let i = 0; i < 3; i++)
-      for (let j = 0; j < 4; j++) tile(18, 16, () => butterfly(0, 0, 0.75 + j / 6, 0.93, i));
-    for (let i = 0; i < 6; i++) tile(18, 14, () => feather(0, 0, 0.75 + i / 10, 1));
-    for (let i = 0; i < 3; i++) tile(16, 12, () => bat(0, 0, 0.75 + i / 4));
-    tile(80, 48, () => cloud(0, 0, 40, 24, '#590420', 0.4));
-    tile(80, 48, () => cloud(0, 0, 40, 24, '#fff5b0', 0.46));
-    tile(80, 80, () => {
-      const v = ctx.createLinearGradient(0, -40, 0, 40);
-      v.addColorStop(0, '#ffe074');
-      v.addColorStop(1, '#fff7b100');
-      ctx.fillStyle = v;
-      ctx.beginPath();
-      ctx.moveTo(20, -40);
-      ctx.lineTo(32, -40);
-      ctx.lineTo(-14, 40);
-      ctx.lineTo(-39, 40);
-      ctx.fill();
-    });
+  const silk = tiles.length;
+  for (let i = 0; i < 3; i++)
+    for (let j = 0; j < 9; j++) tile(14, 12, (a) => a.butterfly(0, 0, 0.75 + j / 16, 0.7, i));
+  const feather = tiles.length;
+  for (let i = 0; i <= 20; i++) tile(16, 12, (a) => a.feather(0, 0, 0.75 + i / 40, 1));
+  const ember = tile(4, 4, ({ px }) => {
+    px(0, -2, '#980828', 0.7, 2, 4);
+    px(0, -2, '#ff724c', 0.85, 1, 2);
   });
-  return { image, tiles };
+  const dust = tiles.length;
+  for (const [base, c] of [
+    ['#02463e', '#6affbb'],
+    ['#250c35', '#eb91ff'],
+    ['#17477e', '#72d7ff'],
+    ['#48205b', '#eea1ff'],
+    ['#704117', '#ffc855'],
+    ['#210f25', '#ff5968'],
+  ])
+    tile(4, 4, ({ px }) => {
+      px(-1, -1, base, 0.53, 2, 3);
+      px(0, -1, c, 1, 2, 2);
+    });
+  const breeze = tile(6, 4, ({ px }) => {
+    px(-2, 0, '#ab3177', 1, 4, 2);
+    px(-1, -1, '#ffb4de', 1, 3, 2);
+  });
+  const jade = tile(2, 2, ({ px }) => px(-1, -1, '#169863', 1, 2, 2));
+  const flame = tile(2, 2, ({ px }) => px(-1, -1, '#ffcf41', 1, 1, 2));
+  return {
+    image,
+    tiles,
+    mist,
+    mistLeft,
+    beam,
+    fog,
+    fork,
+    lamp,
+    eye,
+    bat,
+    flake,
+    snow,
+    wind,
+    leaf,
+    silk,
+    feather,
+    ember,
+    dust,
+    breeze,
+    jade,
+    flame,
+  };
 }
 export function createSky(art) {
   let sprites,
     veil,
     theme,
     tick = -1,
-    width,
-    height,
-    used = false;
-  // Six numbers per instance, allocated once, positions in logical canvas pixels.
-  let batch,
-    count = 0;
-  function add(index, x, y, alpha = 1, w = 0, h = 0) {
-    if (alpha < 0.015) return;
-    const tile = sprites.tiles[index];
-    w ||= tile[2];
-    h ||= tile[3];
-    const i = count * 6;
-    batch[i] = index;
-    batch[i + 1] = round(x - w / 2);
-    batch[i + 2] = round(y - h / 2);
-    batch[i + 3] = alpha;
-    batch[i + 4] = w;
-    batch[i + 5] = h;
-    count++;
+    used = false,
+    batch,
+    count = 0,
+    ice,
+    iceCanvas,
+    iceUsed = false;
+  function add(i, x, y, a = 1, w, h) {
+    if (a <= 0) return;
+    const j = count++ * 6,
+      t = sprites.tiles[i];
+    batch[j] = i;
+    batch[j + 1] = round(x + 702 - (w ?? t?.[2] ?? 56) / 2);
+    batch[j + 2] = round(y + 408 - (h ?? t?.[3] ?? 32) / 2);
+    batch[j + 3] = a;
+    batch[j + 4] = w ?? t?.[2] ?? 56;
+    batch[j + 5] = h ?? t?.[3] ?? 32;
   }
-  function prepare(id, t, w, h) {
-    count = 0;
-    const ambient = id === 'c09' ? 160 : id === 'c10' ? 110 : id === 'c08' ? 52 : 64;
-    for (let j = 0; j < ambient; j++) {
-      const u = phase(0.618033989 * j + 0.165),
-        v = phase(0.754877666 * j + 0.533),
-        p = phase(t + u);
-      const x = (0.015 + 0.97 * v) * w + 12 * wave(p * 2 + j),
-        y = h * (1.04 - 1.08 * p),
-        alpha = sin(PI * p);
-      if (id === 'c07') {
-        if (j < 6) add(1, w * phase(t + v), h * u, 0.62 * alpha);
-        else if (j < 29) add(0, x, y, alpha, j % 3 ? 58 : 112, j % 3 ? 34 : 64);
-        else add(0, x, y, alpha, 18, 10);
-      } else if (id === 'c08') {
-        if (j < 6) {
-          const X = w * (j % 2 ? 0.76 + v * 0.2 : 0.04 + v * 0.2),
-            Y = h * (0.12 + u * 0.76),
-            q = 0.5 + 0.5 * wave(2 * t + j * 0.32);
-          add(2, X, Y, 0.74, 173, 85);
-          add(3 + round(q * 5), X, Y, 0.8);
-        } else add(2, x, y, 0.52 * alpha, 6, 8);
-      } else if (id === 'c09') {
-        add(j % 5 ? 10 : 9, x + 92 * (0.5 - p), h - y, alpha * 0.85);
-        if (j < 20) add(11, j % 2 ? w : 0, u * h, 0.83, round(75 + 20 * wave(t + v)), 50);
-      } else if (id === 'c10') {
-        if (j < 11) add(13 + 4 * (j % 3) + round(1.5 + 1.5 * wave(5 * t + j * 0.29)), x, y, alpha);
-        else add(12, w * p, h * v + 34 * wave(p + v), alpha);
-      } else if (id === 'c11') {
-        if (j < 10) add(36, x, 0.36 * h, 0.18 + 0.12 * alpha, 0.14 * w, 0.86 * h);
-        else if (j < 26) add(35, x, y, alpha * 0.45, 174, 144);
-        else add(25 + round(2.5 + 2.5 * wave(4 * t + u)), x, h - y, alpha);
-      } else {
-        if (j < 12) add(34, x, y, alpha * 0.55, 240, 92);
-        else {
-          const k = j >> 2,
-            r = phase(t + 0.16 * k),
-            side = k % 2 ? -1 : 1;
-          add(
-            31 + round(1 + wave(8 * t + j * 0.23)),
-            w * (0.5 + side * (0.04 + 0.48 * r)) + 14 * (j % 4),
-            h * (0.15 + 0.72 * phase(k * 0.618) - 0.12 * r) + 16 * wave(2 * r + j * 0.12),
-            sin(PI * r),
-          );
+  function lamp(x, y, p, a, k = 1) {
+    add(sprites.lamp, x, y, a, 30 * k, 34 * k);
+    add(sprites.flame, x + (round(wave(p) * 2) + 1) * k, y + 8 * k, a, 2 * k, 2 * k);
+  }
+  function bat(x, y, p) {
+    add(sprites.bat + round(2 * glow(p)), x, y);
+  }
+  function feather(x, y, p, a) {
+    add(sprites.feather + round(20 * glow(p)), x, y, a);
+  }
+  function climate(id, t) {
+    const s = sprites;
+    if (id === 2) {
+      ice ??= createRaster(280, 160, 0, 0);
+      iceCanvas ??= surface(280, 160);
+      iceUsed = true;
+      ice.begin();
+      art.ice(ice, t);
+      ice.commit(iceCanvas.getContext('2d'));
+    }
+    for (let j = 0; j < 20; j++) {
+      const side = j % 2 ? 1 : -1,
+        p = frac(t + seed[j + 170]),
+        x = side * (200 + 458 * seed[j + 48]),
+        y = 300 - 679 * p,
+        a = sin(PI * p) ** 0.84;
+      if (id === 0) {
+        add(s.fog, x, y, a * 0.29, 98, 106);
+        lamp(x, y, p * 4, a, j % 3 ? 1 : 2);
+      } else if (id === 1 && j % 3 === 0) {
+        const q = glow(t * 2 + j * 0.32),
+          h = round(ease(q * 1.52 - 0.41) * 6);
+        const X = side * (355 + 250 * seed[j + 911]),
+          Y = -319 + 566 * seed[j + 16];
+        add(s.fog + 1, X, Y, 0.52 + 0.22 * q, 200, 102);
+        add(s.eye + (side > 0 ? 7 : 0) + h, X, Y);
+      } else if (id === 2) {
+        for (let k = 0; k < 8; k++) {
+          const q = frac(p + k / 8),
+            X = side * (99 + 535 * seed[j * 17 + k]) + 142 * (0.5 - q),
+            Y = -412 + 805 * q;
+          add(s.snow, X + 3, Y - 4, 0.72 * sin(PI * q));
+          if (k % 4 === 0) add(s.flake, X, Y, 0.78 * sin(PI * q));
+        }
+        add(-1 - j, side * (697 - 26 * seed[j] - 3), -358 + (665 * j) / 20 - 10);
+      } else if (id === 3) {
+        for (let k = 0; k < 5; k++) {
+          const q = frac(p + k * 0.18),
+            X = 1380 * (q - 0.5),
+            Y = 640 * (seed[13 * j + k] - 0.5) + 47 * wave(q + j * 0.04);
+          add(s.leaf + 1 + round(wave(j + 6 * t)), X + 3, Y, sin(q * PI));
+        }
+      } else if (id === 4) {
+        if (j % 2 === 0) add(s.fog + 3, x, 79 - y, 0.29 * a, 196, 186);
+        feather(x, 292 - 680 * (1 - p), p * 4 + j * 0.48, 0.86 * a);
+      } else if (id === 5) {
+        add(s.fog + 4, x, y, 0.22 * a, 304, 110);
+        for (let k = 0; k < 3; k++) {
+          const f = frac(t + j * 0.05 + k * 0.04);
+          add(s.ember, side * (127 + 600 * f), 214 - 538 * seed[j * 5 + k] - 74 * f);
         }
       }
+    }
+  }
+  function town(id, t) {
+    const s = sprites;
+    for (let side = -1; side <= 1; side += 2) {
+      if (id === 0 || id === 2 || id === 3) {
+        for (let j = 0; j < 3; j++) {
+          const p = frac(t + 0.33 * j + (side > 0 ? 0.16 : 0)),
+            x = side * (590 - 370 * p),
+            y = -275 + 219 * j - 36 * wave(p);
+          if (id === 0) add(side > 0 ? s.mist : s.mistLeft, x, y, sin(PI * p) * 0.52);
+          for (let k = 0; k < 11; k++) {
+            const u = k / 10,
+              X = x + side * u * 88,
+              Y = y - 9 * wave(p * 2 + u * 0.44) + seed[j * 32 + k] * 7,
+              alpha = (1 - u * 0.82) * sin(PI * p) * 0.62;
+            if (id === 3) add(s.breeze, X + 2, Y, alpha);
+            else if (id === 2) add(s.wind, X + 3, Y - 2, alpha);
+            else add(s.jade, X + 1, Y + 1, alpha);
+          }
+        }
+      } else if (id === 1) {
+        for (let j = 0; j < 3; j++) {
+          const x = side * (235 + 114 * j),
+            y = -202 + 189 * j,
+            amp = 0.48 * glow(t + j * 0.32);
+          add(s.fog + 2, x, y, amp, 108, 48);
+          add(s.fork, x + 2, y, amp);
+        }
+      } else if (id === 4) {
+        for (let j = 0; j < 5; j++)
+          add(
+            s.beam,
+            side * (125 + 95 * j) + 44 * wave(t + j * 0.07) + 20,
+            -122.5,
+            0.13 * glow(t + j * 0.37) + 0.07,
+            236,
+            575,
+          );
+      } else {
+        for (let j = 0; j < 3; j++) {
+          const p = frac(t + j * 0.333),
+            x = side * (160 + 480 * p),
+            y = -80 - 148 * p + 84 * wave(j * 0.31);
+          add(s.fog + 5, x, y, sin(p * PI) * 0.21, 168, 76);
+          if (p > 0.025 && p < 0.965)
+            for (let k = 0; k < 5; k++)
+              bat(x + side * k * 14, y + 14 * wave(p * 3 + k * 0.32) - k * 6, 9 * t + k * 0.12);
+        }
+      }
+    }
+  }
+  function distanceFX(id, t) {
+    for (let j = 0; j < 74; j++) {
+      const s = j % 2 ? 1 : -1,
+        p = frac(t + seed[j + 52]),
+        x = s * (120 + seed[j + 42] * 540) + wave(p * 2 + j) * 12;
+      const y = (seed[j + 15] - 0.5) * 635 + (p - 0.5) * (id === 2 || id === 4 ? 156 : -155),
+        a = sin(p * PI) ** 1.5;
+      if (id === 0 && j % 9 === 1) lamp(x, y, p * 2, 0.68 * a);
+      else if (id === 2 && j % 4 === 0) add(sprites.flake, x, y, 0.76 * a);
+      else if (id === 3 && j % 10 === 0 && a > 0.33)
+        add(sprites.silk + 9 * (j % 3) + round(8 * glow(p * 5)), x, y);
+      else if (id === 4 && j % 6 === 0) feather(x, y, 2 * p, 0.74 * a);
+      else if (id === 5 && j % 8 === 0 && a > 0.5) bat(x, y, 7 * p);
+      else add(sprites.dust + id, x + 1, y + 1, a);
     }
   }
   function paint(ctx, p, time, w, h) {
     if (!(w > 0 && h > 0 && Number.isFinite(w + h))) return;
     used = true;
     sprites ??= atlas(art);
-    batch ??= new Float32Array(192 * 6);
+    // Maximum is 360 simultaneous elements during the snowstorm.
+    batch ??= new Float32Array(360 * 6);
     const [colour, opacity] = tint[p.id];
     if (theme !== p.id) {
-      veil ??= surface(192, 128);
+      veil ??= surface(176, 99);
       const v = veil.getContext('2d'),
-        grad = v.createRadialGradient(96, 64, 9, 96, 64, 106);
+        grad = v.createRadialGradient(702 / 8, 389 / 8, 60 / 8, 702 / 8, 389 / 8, 742 / 8);
       grad.addColorStop(0, colour + '13');
       grad.addColorStop(0.46, colour + '92');
       grad.addColorStop(1, colour);
-      v.clearRect(0, 0, 192, 128);
+      v.clearRect(0, 0, 176, 99);
       v.fillStyle = grad;
-      v.fillRect(0, 0, 192, 128);
+      v.fillRect(0, 0, 176, 99);
       theme = p.id;
       tick = -1;
     }
     const next = floor(time * 30);
-    if (tick !== next || w !== width || h !== height) {
-      prepare(p.id, (next % 240) / 240, w, h);
+    if (tick !== next) {
+      const t = frac(next / 240),
+        id = Number(p.id.slice(1)) - 7;
+      count = 0;
+      climate(id, t);
+      town(id, t);
+      distanceFX(id, t);
       tick = next;
-      width = w;
-      height = h;
     }
     ctx.globalAlpha = opacity;
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(veil, 0, 0, w, h);
-    ctx.imageSmoothingEnabled = false;
+    ctx.scale(w / 1408, h / 791);
     for (let i = 0; i < count * 6; i += 6) {
-      const tile = sprites.tiles[batch[i]];
+      const index = batch[i],
+        smooth = (index >= sprites.fog && index < sprites.lamp) || index === sprites.beam;
+      if (smooth !== ctx.imageSmoothingEnabled) ctx.imageSmoothingEnabled = smooth;
       ctx.globalAlpha = batch[i + 3];
-      ctx.drawImage(
-        sprites.image,
-        tile[0],
-        tile[1],
-        tile[2],
-        tile[3],
-        batch[i + 1],
-        batch[i + 2],
-        batch[i + 4],
-        batch[i + 5],
-      );
+      if (index < 0) {
+        const k = -index - 1;
+        ctx.drawImage(iceCanvas, (k % 5) * 56, floor(k / 5) * 32, 56, 32, batch[i + 1], batch[i + 2], 56, 32);
+      } else {
+        const tile = sprites.tiles[index];
+        ctx.drawImage(
+          sprites.image,
+          tile[0],
+          tile[1],
+          tile[2],
+          tile[3],
+          batch[i + 1],
+          batch[i + 2],
+          batch[i + 4],
+          batch[i + 5],
+        );
+      }
     }
+  }
+  function clearIce() {
+    if (iceCanvas) iceCanvas.width = 0;
+    iceCanvas = ice = null;
+    iceUsed = false;
   }
   function clear() {
     if (veil) veil.width = 0;
     if (sprites) sprites.image.width = 0;
+    clearIce();
     sprites = veil = theme = batch = null;
     tick = -1;
     used = false;
@@ -214,11 +383,12 @@ export function createSky(art) {
   return {
     paint,
     clear,
-    bytes: () => surfaceBytes(veil) + surfaceBytes(sprites?.image),
-    geometry: () => batch?.byteLength ?? 0,
+    bytes: () => surfaceBytes(veil) + surfaceBytes(sprites?.image) + surfaceBytes(iceCanvas),
+    geometry: () => (batch?.byteLength ?? 0) + (ice?.bytes ?? 0),
     prune() {
       if (!used) clear();
-      used = false;
+      else if (!iceUsed) clearIce();
+      used = iceUsed = false;
     },
   };
 }

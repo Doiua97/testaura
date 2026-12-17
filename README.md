@@ -1,10 +1,16 @@
-# Aura Lab 0.19.0 — Margonem NI
+# Aura Lab 0.19.1 — Margonem NI
 
 Laboratorium zawiera **20 klasycznych aur pikselowych i 6 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20 i ustawienia dotychczasowych aur zostają zachowane.
 
+## Zmiany w 0.19.1
+
+W 0.19.0 podłoże rysowało się przed terenem, więc klient zakrywał je podczas rysowania mapy. Kolejka NI wyświetla teraz najpierw teren, potem atmosferę i podłoże, a dalej znaczniki, ozdobę i postać. Test w `tests/map_effects.py` sprawdza widoczne piksele po posortowaniu kolejki z nieprzezroczystym terenem.
+
+Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów atmosfery z podglądu Thuzal. Ruchomy pas światła ma własny rytm dla każdego wzoru. Zewnętrzna animacja odpowiada bazowej klatce 32 × 48, a cienka wewnętrzna linia śledzi bieżącą klatkę stroju. Kolory nicku przesuwają się w cyklu czterosekundowym. Rozmiar widoku, strój, oświetlenie gry i interpolacja elementów atlasu mogą zmienić wygląd względem podglądu.
+
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.19.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.19.1** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -74,7 +80,7 @@ Czas JS nie obejmuje pracy GPU. Rozmiary powierzchni są szacunkowe i nie obejmu
 
 ## Jak działa optymalizacja Canvas 2D
 
-Moduł `dist/map.js` zawiera efekty konturowe i atmosferę. `src/engine/map.js` współpracuje ze wspólnym zegarem i adapterem gry. `src/effects/map/sky.js` przygotowuje małe elementy w atlasie 256 × 256 i tło gradientowe 192 × 128. Pozycje cząstek trafiają do jednej wielokrotnie wykorzystywanej tablicy. Koszt przygotowania atmosfery nie zależy od liczby graczy. Silnik nie kopiuje pełnego ekranu ani nie odczytuje obrazu mapy.
+Moduł `dist/map.js` zawiera efekty konturowe i atmosferę. `src/engine/map.js` współpracuje ze wspólnym zegarem i adapterem gry. `src/effects/map/sky.js` przygotowuje małe elementy w atlasie 320 × 256 i tło gradientowe 176 × 99. Pozycje cząstek trafiają do jednej wielokrotnie wykorzystywanej tablicy. Koszt przygotowania atmosfery nie zależy od liczby graczy. Silnik nie kopiuje pełnego ekranu ani nie odczytuje obrazu mapy.
 
 `src/effects/map/art.js` rysuje lokalne motywy. Gęste grupy pikseli składa w buforze RGBA z `src/effects/map/raster.js`. Bufor roboczy podłoża jest wspólny i zwalniany po bezczynności. Przy dodawaniu wzoru sprawdź granice obu warstw w całym cyklu, przezroczystość przy nakładaniu i powrót pamięci po zmianie wzoru.
 

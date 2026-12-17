@@ -1,9 +1,11 @@
+import { createMantle } from './mantle.js';
 import { createRaster } from './raster.js';
 import { surface } from '../../engine/surface.js';
 // Shared pixel primitives for the contour motifs and the floor. All coordinates
 // are local to the two small transparent layers. No capture of the game canvas.
 export function createArt() {
   let g, colour, alpha, body, floorPixels, scratch, raster;
+  let mantle, stampLayer;
   let usedFloor = false;
   function releaseFloor() {
     if (scratch) scratch.canvas.width = 0;
@@ -47,6 +49,7 @@ export function createArt() {
       return px(min(x, X), min(y, Y), c, a, abs(round(X) - round(x)) + 1, abs(round(Y) - round(y)) + 1);
     }
     let n = max(1, Math.ceil(max(abs(X - x), abs(Y - y))));
+    if (a >= 1 && !r && raster) return raster.line(x, y, X, Y, n, c);
     if (a >= 1 && !r) {
       let left = round(x),
         row = round(y),
@@ -102,6 +105,7 @@ export function createArt() {
   function dragon(t) {
     let f = t - 0.055 * wave(t) + 0.009;
     const jade = ['#052e34', '#016458', '#08be86', '#abffe2', '#fffbd6', '#ffb332'];
+    mantle.band(px, jade, (u, x, y, n) => 2.5 + 0.6 * wave(11 * u + 3 * t) + n * 0.7);
     let track = (z) => bend(z, 2.15 * wave(5 * z - 2 * t) + 2.1);
     let [ex, ey] = track(f + 0.076 + 0.025 * wave(t + 0.12));
     dot(ex, ey, 5, '#ffb225', 0.28);
@@ -181,6 +185,7 @@ export function createArt() {
   }
   function gaze(t) {
     const plum = ['#160b28', '#36104e', '#8d2ba0', '#f97dff'];
+    mantle.band(px, plum, (u, x, y, n) => 4.7 + 1.1 * wave(9 * u + 3 * t) + n, 0.62);
     let shut = pow(glow(t * 2 - 0.25), 15);
     for (let s of [-1, 1]) {
       for (let j = 0; j < 3; j++) {
@@ -264,6 +269,11 @@ export function createArt() {
     px(X, Y, '#bfffff');
   }
   function frost(t) {
+    mantle.band(
+      px,
+      ['#16378e', '#4484dd', '#50ebff', '#ffffff'],
+      (u, x, y, n) => 2.3 + n + 1.45 * glow(7 * u - 2 * t),
+    );
     let f = frac(t + 0.47),
       thaw = ease((f - 0.65) * 6);
     for (let s of [-1, 1]) {
@@ -337,6 +347,11 @@ export function createArt() {
     px(x, y - 1, '#ffd077', 1, 1, 3);
   }
   function silk(t) {
+    mantle.band(
+      px,
+      ['#412276', '#9348d6', '#f3adfa', '#fffbd4'],
+      (u, x, y, n) => 2.6 + n + wave(12 * u + 2 * t) * 0.6,
+    );
     for (let s of [-1, 1]) {
       for (let k = 0; k < 2; k++) {
         let path = [];
@@ -398,6 +413,11 @@ export function createArt() {
     );
   }
   function seraph(t) {
+    mantle.band(
+      px,
+      ['#944008', '#faa51a', '#ffe580', '#ffffec'],
+      (u, x, y, n) => 2.8 + 0.8 * wave(13 * u + 2 * t) + n * 0.7,
+    );
     let h = 42 + round(1.6 * wave(2 * t));
     for (let d = -1; d <= 1; d++) {
       let points = [];
@@ -505,6 +525,11 @@ export function createArt() {
   }
   function nocturne(t) {
     let rise = glow(t + 0.07);
+    mantle.band(
+      px,
+      ['#0f0b1c', '#360f29', '#a70c29', '#ff4241'],
+      (u, x, y, n) => 2.6 + 2.6 * rise + n + wave(u * 12 - 3 * t),
+    );
     for (let s of [-1, 1]) {
       for (let j = 0; j < 6; j++) {
         let x = 63 + s * (14 + 1.6 * j),
@@ -989,6 +1014,31 @@ export function createArt() {
       colour = alpha = null;
     }
   }
+  function halo(p, t) {
+    const base = p.dark,
+      accent = p.accent;
+    cloud(0, -24, 67, 48, accent, 0.54);
+    cloud(0, -24, 52, 35, base, 1);
+    body.begin();
+    for (let j = 0; j < 49; j++) {
+      let y = j - 48,
+        x = Math.sqrt(max(0, 1 - ((j - 24) / 25) ** 2)) * 34,
+        alpha = limit(min(j, 48 - j) / 8);
+      let r = round(x + 1.6 * wave(j * 0.13 + t * 3));
+      body.rect(63 - r, 98 + y, base, alpha * 0.85, r * 2 + 1, 1);
+      for (let k = 0; k < 8; k++) {
+        const a = alpha * 0.8 * (1 - k / 8);
+        body.rect(63 + r + k + 1, 98 + y, base, a, 1, 1);
+        body.rect(63 - r - k - 1, 98 + y, base, a, 1, 1);
+      }
+    }
+    body.commit(stampLayer);
+    g.globalAlpha = 1;
+    g.drawImage(stampLayer.canvas, -48, -76);
+    cloud(0, -26, 45, 38, accent, 0.65);
+    oval(0, 1, 25, 6, base, 0.86);
+    ring(25, p.light, 0.91, 1, 0, 1, 0.24, 0, 1);
+  }
   const patterns = {
     c07: [palace, dragon],
     c08: [rift, gaze],
@@ -1003,15 +1053,36 @@ export function createArt() {
       colour = alpha = null;
       try {
         if (decoration) {
+          mantle ??= createMantle();
+          stampLayer ??= surface(96, 100).getContext('2d');
           body ??= createRaster(96, 100, -15, -22);
+          halo(p, frac(t / 8));
           raster = body;
           raster.begin();
         }
         patterns[p.id][Number(decoration)](frac(t / (decoration ? 4 : 8)));
-        if (decoration) body.commit(g);
+        if (decoration) {
+          body.commit(stampLayer);
+          g.globalAlpha = 1;
+          g.drawImage(stampLayer.canvas, -48, -76);
+        }
       } finally {
         raster = null;
         g = null;
+      }
+    },
+    ice(target, t) {
+      raster = target;
+      try {
+        for (let j = 0; j < 20; j++) {
+          const side = j % 2 ? 1 : -1,
+            x = (j % 5) * 56 + 28,
+            y = floor(j / 5) * 32 + 26;
+          for (let k = 0; k < 3; k++)
+            shard(x + side * 25, y, x - side * (4 + 22 * glow(t + j * 0.45 + k * 0.33)), y - 23 + 13 * k, 5);
+        }
+      } finally {
+        raster = null;
       }
     },
     tile(ctx, fn) {
@@ -1023,8 +1094,8 @@ export function createArt() {
         g = null;
       }
     },
-    surfaceBytes: () => floorPixels?.bytes ?? 0,
-    bytes: () => (body?.bytes ?? 0) + (floorPixels?.bytes ?? 0),
+    surfaceBytes: () => (floorPixels?.bytes ?? 0) + (body?.bytes ?? 0),
+    bytes: () => (body?.bytes ?? 0) + (floorPixels?.bytes ?? 0) + (mantle?.bytes ?? 0),
     prune() {
       if (!usedFloor) releaseFloor();
       usedFloor = false;
@@ -1033,7 +1104,8 @@ export function createArt() {
       lights.clear();
       cracks = null;
       releaseFloor();
-      body = null;
+      if (stampLayer) stampLayer.canvas.width = 0;
+      stampLayer = mantle = body = null;
     },
   };
 }

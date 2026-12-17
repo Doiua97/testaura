@@ -11,6 +11,31 @@ with sync_playwright() as pw:
     ev=page.evaluate
     assert ev('requestLog')==['manifest.json','dist/lab.js','dist/map.js']
     ev('say();window.heroTop=hero.getCharacterTop;hero.getCharacterTop=()=>205')
+    # Real NI puts opaque terrain into the same sorted queue as the actors.
+    # A successful draw can still be completely hidden under that terrain.
+    ev("""()=>{
+      Engine.map.getOrder=()=>0;
+      const c=document.createElement('canvas');c.width=c.height=500;
+      const ctx=c.getContext('2d',{willReadFrequently:true});
+      const tile={getOrder:()=>0,draw(g){g.fillStyle='#809090';g.fillRect(0,0,500,500)}};
+      window.inspectScene=()=>{
+        list=[tile,hero];
+        Engine.zoomManager={getActualZoom:()=>1};
+        for(const callback of callbacks.get('draw')||[])callback();
+        const sorted=[...list].sort((a,b)=>a.getOrder()-b.getOrder());
+        for(const layer of sorted)layer.draw(ctx);
+        const d=ctx.getImageData(0,0,500,500).data;
+        let floor=0,sky=0;
+        for(let i=0;i<d.length;i+=4){
+          const x=i/4%500,y=Math.floor(i/2000);
+          const change=Math.abs(d[i]-128)+Math.abs(d[i+1]-144)+Math.abs(d[i+2]-144);
+          if(change>65&&Math.abs(x-160)>68&&Math.abs(x-160)<130&&Math.abs(y-251)<38)floor++;
+          if(change>8&&x>416)sky++;
+        }
+        return [sorted[0]===tile,!!sorted[1].getAlwaysDraw?.(),sorted[2].getOrder()<.09,sorted[4]===hero,
+          floor,sky,ctx.getImageData(160,226,1,1).data.slice(0,3).join()]
+      }
+    }""")
     for i in range(7,13):
         choose.select_option('c%02d'%i)
         page.wait_for_function(READY)
@@ -19,8 +44,10 @@ with sync_playwright() as pw:
             ev('z=>Engine.zoomManager={getActualZoom:()=>z}',z)
             r=ev('(z)=>render(z)',z)
             assert r['layers']==3 and r['count']>10000,(i,r,errors)
+        scene=ev('inspectScene()')
+        assert all(scene[:4]) and scene[4]>400 and scene[5]>5000 and scene[6]=='24,20,28',(i,scene)
         ev('render()')
-        assert ev("getComputedStyle(document.querySelector('#chat-main .author-section')).animationName.includes('aura')")
+        assert ev("getComputedStyle(document.querySelector('#chat-main .author-section')).animationName==='doiua-aura-contour'")
         assert ev("tip.includes('353p')&&tip.includes('doiua-aura-nick')")
         assert ev('list.filter(x=>x.getAlwaysDraw?.()).length===1')
     assert not errors,errors
@@ -64,7 +91,7 @@ with sync_playwright() as pw:
     function frame(){
      clock+=1000/60;pose=Math.floor(clock/150)%3;
      q.length=0;scene.draw(eng);
-     for(const layer of q)layer.draw(g);
+     for(const layer of q.sort((a,b)=>a.getOrder()-b.getOrder()))layer.draw(g);
     }
     const avg=a=>+(a.reduce((s,n)=>s+n,0)/a.length).toFixed(3);
     for(const n of [1,50,100,200]){

@@ -426,6 +426,7 @@ export function createMapAdapter({
       if (detailed) metrics.signature = (metrics.signature + Math.imul(group.phase + 1, group.phase + 1)) | 0;
     }
     runtime.request(wanted);
+    const terrain = e.map.getOrder?.() ?? 0;
     for (let i = 0; i < metrics.drawn; i++) {
       const { f, back, front } = slots[i];
       f.t = f.group.time;
@@ -435,7 +436,8 @@ export function createMapAdapter({
       front.order = f.order + 0.01;
       if (f.p.kind === 'contour' && !f.outlineOnly) {
         // Ground under the actors, ornament and alpha outline immediately behind the wearer.
-        back.order = -0.5;
+        // NI sorts the opaque terrain at 0 and its first markers at 0.09.
+        back.order = terrain + 0.02;
         front.order = f.order - 0.005;
         if (f.ground && view.silhouette !== false) e.renderer.add(back, front);
         else if (f.ground) e.renderer.add(back);
@@ -447,7 +449,8 @@ export function createMapAdapter({
       metrics.skyId = owner.p.id;
       sky.rx = owner.rx;
       sky.ry = owner.ry;
-      sky.order = (e.renderer.getHighestOrderWithoutSort?.() ?? 20007) + 1;
+      // Atmosphere belongs behind the floor, actors, names and map markers.
+      sky.order = terrain + 0.01;
       e.renderer.add(sky);
     }
   }

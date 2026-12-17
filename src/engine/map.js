@@ -22,11 +22,11 @@ export function createMapRenderer() {
   const outlines = createOutlines(buffer);
   function render(active, layer, t, decoration) {
     const g = layer.g;
-    if (!decoration) g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+    g.clearRect(0, 0, g.canvas.width, g.canvas.height);
     g.save();
     try {
       g.imageSmoothingEnabled = false;
-      if (!decoration) g.translate(layer.x, layer.y);
+      g.translate(layer.x, layer.y);
       art.layer(g, active.p, t, decoration);
     } finally {
       g.restore();
@@ -49,7 +49,7 @@ export function createMapRenderer() {
         }
         const layer = active.layers[Number(decoration)];
         if (!layer.g) {
-          if (decoration) Object.assign(layer, { x: 48, y: 76, g: buffer(96, 100), tick: -1 });
+          if (decoration) Object.assign(layer, { x: 68, y: 76, g: buffer(136, 104), tick: -1 });
           else {
             const [x, y, h] = extents[p.id];
             Object.assign(layer, { x, y, g: buffer(x * 2, h), tick: -1 });
@@ -60,10 +60,10 @@ export function createMapRenderer() {
         ctx.drawImage(layer.g.canvas, -layer.x, -layer.y);
       }
       if (only || decoration) {
-        const o = outlines.get(frame.hero, p, frame.outlines, true);
+        const o = outlines.get(frame.hero, p, frame.outlines, only);
         if (o) {
           ctx.scale(1 / frame.scale, 1 / frame.scale);
-          ctx.globalAlpha *= 0.82 + 0.16 * Math.sin(3 * t);
+          ctx.globalAlpha *= only ? 0.82 + 0.16 * Math.sin(3 * t) : 0.78;
           ctx.drawImage(o.g.canvas, -Math.round(o.w / 2) - o.pad, 2 - o.h - o.pad);
           if (only) return o.generated;
         } else if (only) return null;
