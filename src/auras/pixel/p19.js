@@ -11,6 +11,17 @@ export const preset = {
   order: 18,
 };
 import { PI, sin, cos, gold, pulse, peak } from '../../effects/math.js';
+function hingeSamples(data, t) {
+  const open = 0.5 + 0.5 * pulse(t * 2.7);
+  for (let j = 0; j < 9; j++) {
+    const a = (-0.86 + (1.6 * j) / 8) * open + 0.5 * (1 - open);
+    data[5 * j] = (48 - j * 0.6) * (open * 0.21 + 0.79);
+    data[5 * j + 1] = sin(a);
+    data[5 * j + 2] = cos(a);
+    data[5 * j + 3] = sin(a - 0.25);
+    data[5 * j + 4] = cos(a - 0.25);
+  }
+}
 export function draw({
   t,
   front,
@@ -24,6 +35,7 @@ export function draw({
   path,
   poly,
   scratch,
+  motion,
   orb,
   ring,
   glow,
@@ -36,8 +48,7 @@ export function draw({
     dust(14, H, 37, 48);
     return;
   }
-  const open = 0.5 + 0.5 * pulse(t * 2.7),
-    Y = -57 - 3 * cos(t * 2.7);
+  const Y = -57 - 3 * cos(t * 2.7);
   const mounted = profile || backLayer === 'near';
   if (!mounted) {
     glow(0, Y, 20, C, 0.47);
@@ -52,6 +63,7 @@ export function draw({
   }
   const root = -preset.mount.back.pivot;
   const p = backLayer === 'far' ? null : mounted ? scratch('fan', 14) : scratch('blade', 10);
+  const hinges = p ? motion(45, hingeSamples) : null;
   each((s) => {
     if (p) {
       const axis = profile ? 1 : s,
@@ -60,10 +72,10 @@ export function draw({
       p[0] = p[p.length - 2] = mounted ? 0 : axis * 9;
       p[1] = p[p.length - 1] = mounted ? root : -31;
       for (let j = 8; j >= 0; j--) {
-        const a = (-0.86 + (1.6 * j) / 8) * open + 0.5 * (1 - open) - (fold ? 0.25 : 0),
-          r = (48 - j * 0.6) * (open * 0.21 + 0.79) * (fold ? 0.76 : 1),
-          u = sin(a),
-          v = cos(a),
+        const index = 5 * j + (fold ? 3 : 1),
+          r = hinges[5 * j] * (fold ? 0.76 : 1),
+          u = hinges[index],
+          v = hinges[index + 1],
           x = axis * (7 + r * v),
           y = mounted ? root - 10 + r * u * 0.9 : -28 + r * u;
         if (mounted) {

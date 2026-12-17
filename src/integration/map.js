@@ -81,6 +81,7 @@ export function createMapAdapter({
   getCanvas = () => null,
   maxOthers = () => Infinity,
 }) {
+  let approaches = new WeakMap();
   let mapKey = null,
     previous = null,
     since = null;
@@ -101,7 +102,7 @@ export function createMapAdapter({
     phase = 0;
   const metrics = {
     ...sample.summary(),
-    outlines: { hits: 0, misses: 0 },
+    outlines: { hits: 0, misses: 0, evicted: 0, returns: 0, denied: 0, grown: 0 },
     layerDraws: 0,
     generated: 0,
     painted: 0,
@@ -205,7 +206,10 @@ export function createMapAdapter({
     }
     metrics.paintedGroups = metrics.paintedSignature = metrics.painted = metrics.own = 0;
     metrics.layerDraws = metrics.generated = 0;
-    if (detailed) metrics.outlines.hits = metrics.outlines.misses = 0;
+    if (detailed) {
+      const o = metrics.outlines;
+      o.hits = o.misses = o.evicted = o.returns = o.denied = o.grown = 0;
+    }
     metrics.selfDrawn = false;
     metrics.pixel =
       metrics.signature =
@@ -229,6 +233,7 @@ export function createMapAdapter({
     metrics.level = 0;
     cost.scene = cost.pixel = cost.sky = 0;
     facing.clear();
+    approaches = new WeakMap();
     cadence.reset();
     slotPeak = pruneAt = 0;
   }
@@ -357,9 +362,32 @@ export function createMapAdapter({
         f.y + pad < 0 ||
         f.y - Math.max(pad, f.height + 60) > height
       ) {
+        // Warm an approaching pattern only from an already loaded module.
+        // This path neither changes visibility nor requests an off-screen module.
+        if (!self && !experiment && !view.outlineOnly && !p.outlineOnly && runtime.anticipate) {
+          const gap = Math.max(
+            -f.x - pad,
+            f.x - pad - width,
+            -f.y - pad,
+            f.y - Math.max(pad, f.height + 60) - height,
+          );
+          if (gap > 96) approaches.delete(h);
+          else if (runtime.ready(p) && runtime.renderer(p)?.has?.(p.id) === false) {
+            const entry = approaches.get(h);
+            if (!entry || entry.p !== p) approaches.set(h, { p, gap, done: false });
+            else {
+              if (!entry.done && gap < entry.gap) {
+                entry.done = true;
+                runtime.anticipate([p], view.atmosphere !== false);
+              }
+              entry.gap = gap;
+            }
+          }
+        }
         metrics.skipped++;
         return false;
       }
+      if (!self && !experiment) approaches.delete(h);
       f.outlineOnly = !!(p.outlineOnly || view.outlineOnly);
       f.ground = view.ground !== false;
       f.scale = f.outlineOnly ? 1 : p.kind === 'contour' ? factor : (factor * (view.scale ?? 100)) / 100;

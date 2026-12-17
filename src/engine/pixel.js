@@ -117,7 +117,8 @@ export function createRenderer(reserve) {
     const image = layer.g.canvas,
       w = image.width,
       h = image.height;
-    ctx.save();
+    const mirror = dir !== 1;
+    if (mirror) ctx.save();
     try {
       if (back) {
         // Resolve the anchor on the wearer before applying the effect scale.
@@ -137,7 +138,7 @@ export function createRenderer(reserve) {
         ctx.drawImage(image, -layer.x, -layer.y);
       }
     } finally {
-      ctx.restore();
+      if (mirror) ctx.restore();
     }
     return fresh;
   }
@@ -233,6 +234,7 @@ export function createRenderer(reserve) {
       outlines.clear();
     },
     observe,
+    fork: createRenderer,
     geometryBytes: geometry.bytes,
     has: pool.has,
     prepare(p, time) {

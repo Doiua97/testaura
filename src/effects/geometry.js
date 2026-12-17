@@ -55,6 +55,17 @@ export function createGeometry() {
     }
     return a;
   }
+  // Same renderer and animation time, independent of how many directions are visible.
+  // A motion builder owns one scratch slot and must be a pure function of time.
+  const times = new WeakMap();
+  function motion(time, size, build) {
+    const data = scratch(build, size);
+    if (times.get(data) !== time) {
+      build(data, time);
+      times.set(data, time);
+    }
+    return data;
+  }
   function keepRing(key, rects) {
     if (ringBytes + rects.length * 2 > 16384 || rings.has(key) || rings.size >= 64) return;
     const data = new Int16Array(rects);
@@ -65,6 +76,7 @@ export function createGeometry() {
     arc,
     widths,
     scratch,
+    motion,
     rings,
     keepRing,
     canStoreRing: () => ringBytes < 15360 && rings.size < 64,

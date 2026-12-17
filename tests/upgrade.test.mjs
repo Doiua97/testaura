@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createGeometry } from '../src/effects/geometry.js';
 import { createPreparation } from '../src/engine/preparation.js';
 import { createOutlines } from '../src/engine/outlines.js';
 import { createAtmosphere } from '../src/engine/atmosphere.js';
@@ -52,6 +53,9 @@ test('a new atmosphere only supplies data and tracks, with one update per tick a
     originY: 320,
     shade: [50, 40, 1, 50, 40, 80],
   });
+  assert.equal(sky.prepare({ id: 'custom' }), true);
+  assert.equal(sky.prepare({ id: 'second' }), false);
+  assert.equal(steps, 0);
   sky.paint(g, { id: 'custom' }, 0, 800, 640);
   sky.paint(g, { id: 'custom' }, 0.01, 400, 320);
   assert.equal(steps, 1);
@@ -164,4 +168,125 @@ test('pooling the same total walking reserve eliminates rebuilds for Mix 200 wit
   assert.equal(after.hits, 24000);
   assert.equal(after.misses, 0);
   assert.ok(after.used > 256 * 1024);
+});
+
+test('the walking reserve grows for recurring misses and releases extra poses after stopping', () => {
+  for (const c of cases.filter((c) => c.count === 200 && c.styles)) {
+    const make = (width, height) => ({
+      canvas: { width, height },
+      save() {},
+      restore() {},
+      drawImage() {},
+      clearRect() {},
+      fillRect() {},
+    });
+    const run = (ceiling) => {
+      const reserve = { limit: 512 * 1024, ceiling, used: 0 };
+      const cache = {
+        pixel: createOutlines(make, reserve),
+        contour: createOutlines(make, reserve),
+      };
+      const rig = actors(doc, c.count, c.styles);
+      const stats = { hits: 0, misses: 0, evicted: 0, returns: 0, grown: 0, denied: 0 };
+      for (let i = 0; i < 136; i++) {
+        const list = rig
+          .place(i, 1280, 720)
+          .slice()
+          .sort((a, b) => a.ry - b.ry);
+        for (const a of list) {
+          const p = c.resolve(a);
+          assert.ok(cache[p.kind].get(a, p, i % 68 < 8 ? null : stats));
+        }
+        assert.ok(reserve.used <= ceiling);
+        if (i % 48 === 47) for (const r of Object.values(cache)) r.prune();
+      }
+      const used = reserve.used;
+      for (let i = 0; i < 2; i++) {
+        for (const a of rig.place(0, 1280, 720, false)) {
+          const p = c.resolve(a);
+          assert.ok(cache[p.kind].get(a, p));
+        }
+        for (const r of Object.values(cache)) r.prune();
+      }
+      assert.equal(reserve.used, 0);
+      for (const r of Object.values(cache)) r.clear();
+      assert.equal(reserve.used, 0);
+      rig.dispose();
+      return { ...stats, used };
+    };
+
+    const fixed = run(512 * 1024),
+      dynamic = run(3 * 1024 * 1024);
+    assert.ok(dynamic.returns > 0 && dynamic.used > fixed.used);
+    assert.ok(dynamic.misses < fixed.misses * 0.25);
+    assert.equal(dynamic.misses + dynamic.hits, 24000);
+  }
+});
+
+test('one-way streaming does not borrow extra walking memory', () => {
+  const reserve = { limit: 0, ceiling: 3 * 1024 * 1024, used: 0 };
+  const cache = createOutlines(
+    (width, height) => ({
+      canvas: { width, height },
+      save() {},
+      restore() {},
+      drawImage() {},
+      clearRect() {},
+      fillRect() {},
+    }),
+    reserve,
+  );
+  const image = { currentSrc: 'sheet' };
+  for (let i = 0; i < 200; i++) {
+    const h = {
+      drawIcon(g) {
+        g.drawImage(image, 32 * i, 0, 32, 48, 0, 0, 32, 48);
+      },
+    };
+    assert.ok(cache.get(h, presets[0]));
+    assert.equal(reserve.used, 0);
+  }
+  cache.clear();
+});
+
+test('one motion computation for all directions per time and builder, including reset', () => {
+  const g = createGeometry();
+  let calls = 0;
+  function build(a, t) {
+    calls++;
+    a[0] = t;
+  }
+  for (let i = 0; i < 4; i++) assert.equal(g.motion(3, 8, build)[0], 3);
+  assert.equal(calls, 1);
+  assert.equal(g.motion(4, 8, build)[0], 4);
+  g.clear();
+  assert.equal(g.bytes(), 0);
+  g.motion(4, 8, build);
+  assert.equal(calls, 3);
+});
+
+test('the first atlas and layers use separate idle slots, disabled sky does no work', () => {
+  const order = [];
+  const q = createPreparation({
+    clock: () => 0,
+    renderer: () => ({
+      prepareSky() {
+        order.push('sky');
+        return true;
+      },
+      prepare() {
+        order.push('art');
+        return true;
+      },
+    }),
+  });
+  const p = { kind: 'contour', id: 'custom' };
+  q.add(p);
+  q.add(p);
+  q.step(0, { timeRemaining: () => 10 });
+  assert.deepEqual(order, ['sky']);
+  q.step(0, { timeRemaining: () => 10 });
+  q.add(p, false);
+  q.step(1, { timeRemaining: () => 10 });
+  assert.deepEqual(order, ['sky', 'art', 'art']);
 });

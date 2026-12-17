@@ -160,6 +160,12 @@ export function createAtmosphere({ build, definitions, width, height, originX, o
   }
   return {
     paint,
+    prepare(p) {
+      if (atlas || !definitions[p.id]) return false;
+      select(definitions[p.id]);
+      used = true;
+      return true;
+    },
     clear,
     bytes: () => surfaceBytes(veil) + surfaceBytes(atlas?.image) + surfaceBytes(dynamic?.canvas),
     geometry: () => (batch?.byteLength ?? 0) + (dynamic?.raster.bytes ?? 0),

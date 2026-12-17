@@ -9,7 +9,7 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
   const canvas = doc.createElement('canvas');
   canvas.width = canvas.height = 256;
   const g = canvas.getContext('2d');
-  let sample, start, last, done, hybrid, turns, rotation;
+  let sample, start, last, done, hybrid, turns, rotation, awaiting;
   runtime.setTrial(true);
   function next(state, suite) {
     const limit = suite ? 0.02 : 1;
@@ -21,7 +21,15 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
         if (!rotation) return;
         canvas.width = canvas.height = 0;
       }
-      state.label = 'Canvas 2D i WebGL 2 · prostokąty';
+      const maps = [...catalog.values()].filter((p) => p.kind === 'contour');
+      if (!hybrid && maps.length) {
+        if (!awaiting) {
+          runtime.request([...deck, ...maps]);
+          awaiting = now() + 10000;
+        }
+        if (now() < awaiting && maps.some((p) => !runtime.ready(p) && !runtime.failed(p.id))) return;
+      }
+      state.label = 'Canvas 2D i WebGL 2 · warstwy i atmosfera';
       state.progress = limit * 0.8;
       hybrid ??= createHybrid(
         doc,
@@ -30,6 +38,7 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
           .slice(0, 2)
           .filter((p) => runtime.ready(p))
           .map((p) => ({ p, renderer: runtime.renderer(p) })),
+        maps.filter((p) => runtime.ready(p)).map((p) => ({ p, renderer: runtime.renderer(p) })),
       );
       const result = hybrid.next();
       if (result) return { rows, rotation, hybrid: result };
@@ -127,4 +136,29 @@ export function startupReport(lines, { rows, rotation, hybrid }) {
   );
   const pair = (a) => ms(a.avg) + ' / ' + ms(a.p95);
   for (const r of hybrid.rows) lines.push([r.count, pair(r.plain), pair(r.batch), r.mismatch].join(' | '));
+
+  if (hybrid.failed) lines.push('Pełna próba WebGL 2 niedostępna. Gra zachowuje Canvas 2D.');
+  if (hybrid.frames?.length) {
+    lines.push(
+      '',
+      'Pełne klatki 384×256 • obie warstwy, kontury z atmosferą • bez postaci. JS śr. / P95 razem z generowaniem, transferem i powrotem. Kontrola RGBA każdej próbki poza czasem. Bez oczekiwania na GPU.',
+      'Wzór | tryb GL | Canvas 2D | hybryda | zmienione klatki | różne piksele łącznie',
+    );
+    for (const row of hybrid.frames)
+      lines.push(
+        [
+          row.name,
+          row.mode,
+          pair(row.plain),
+          pair(row.hybrid),
+          row.changed + '/' + row.painted,
+          row.differences,
+        ].join(' | '),
+      );
+    lines.push(
+      hybrid.frames.some((r) => r.changed)
+        ? 'Różnice RGBA • pozostaje Canvas 2D.'
+        : 'Próbki zgodne • test nie zmienia trybu gry.',
+    );
+  }
 }

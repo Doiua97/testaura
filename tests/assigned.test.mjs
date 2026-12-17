@@ -115,3 +115,23 @@ test('preparing assignments sends known presets only, without modifying live req
   assert.deepEqual(predicted, [other]);
   assert.deepEqual(requested, []);
 });
+
+test('approaching actors warm a pattern once without fetching anything off screen', () => {
+  const { options, others, render, requested } = fixture();
+  const actor = others[3],
+    jobs = [];
+  const scene = createAssignedScene({ ...options, assignments: new Map([['333', pixel]]) });
+  options.runtime.anticipate = (items) => jobs.push(items);
+  options.runtime.renderer = () => ({ has: () => false });
+  let x = 710;
+  actor.getCharacterLeft = () => x;
+  render(scene);
+  render(scene);
+  assert.equal(jobs.length, 0);
+  x -= 10;
+  render(scene);
+  x -= 10;
+  render(scene);
+  assert.deepEqual(jobs, [[pixel]]);
+  assert.ok(requested.every((items) => !items.length));
+});

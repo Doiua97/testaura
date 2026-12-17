@@ -67,7 +67,9 @@ export function createMapRenderer(reserve) {
   return {
     paint,
     observe,
+    fork: createMapRenderer,
     sky: sky.paint,
+    prepareSky: sky.prepare,
     has: pool.has,
     prepare(p, time) {
       if (pool.has(p.id) || !pool.room()) return false;

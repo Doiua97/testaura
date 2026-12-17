@@ -21,6 +21,13 @@ function lowAngle(angle) {
   return excess > 0 ? Math.sign(angle) * (1.26 + excess / (1 + 3 * excess)) : angle;
 }
 
+function bendSamples(data, t) {
+  for (let i = -4; i <= 4; i++) {
+    const k = (i + 4) * 27;
+    data[k] = 0.09 * sin(2 * t + i);
+    for (let j = 0; j <= 25; j++) data[k + 1 + j] = 0.104 * sin(tail[j].f * 6 + 2.7 * t + i);
+  }
+}
 export function draw({
   t,
   front,
@@ -31,6 +38,7 @@ export function draw({
   D,
   b,
   scratch,
+  motion,
   path,
   poly,
   glow,
@@ -55,16 +63,18 @@ export function draw({
   const shine = l.subarray(40),
     outer = p.subarray(36),
     inner = q.subarray(0, 16);
+  const bends = motion(243, bendSamples);
   for (let i = -4; i <= 4; i++) {
     const outerPair = Math.abs(i) >= 3;
     const a = i * (0.373 + 0.036 * b) + 0.064 * sin(3 * t + i),
       r = 43 + 4 * cos(i * 2 + t * 3) + 8 * b;
-    const sway = 0.09 * sin(2 * t + i);
+    const first = (i + 4) * 27,
+      sway = bends[first];
     const low = outerPair && (profile || backLayer);
     const fan = profile ? 0.81 + i * 0.16 + 0.025 * sin(t * 3 + i) : a;
     for (let j = 0; j <= 25; j++) {
       const { f, width } = tail[j];
-      const angle = fan + 0.104 * sin(f * 6 + 2.7 * t + i) + sway * f;
+      const angle = fan + bends[first + 1 + j] + sway * f;
       const u = low ? lowAngle(angle) : angle,
         s = sin(u),
         c = cos(u),

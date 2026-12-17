@@ -61,6 +61,8 @@ def check(pw, webgl):
     assert report.count("| obroty |") == report.count("| przodem |") == 2
     assert "Błąd" not in report and "Limit czasu" not in report
     if webgl:
+        assert "Pełne klatki 384×256" in report
+        assert report.count(" | tekstury | ") == 8 and report.count(" | prostokąty | ") == 2
         assert "256 | " in report and "2048 | " in report
         assert "Dziewięć ogonów (" in report and "Szept głębin (" in report
     else:

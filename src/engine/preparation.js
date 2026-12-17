@@ -13,10 +13,18 @@ export function createPreparation({ renderer, requestIdle, cancelIdle, clock }) 
   function step(time, deadline, limit = 1) {
     const start = clock();
     let count = 0;
-    for (const [id, p] of queue) {
+    for (const [id, job] of queue) {
+      const p = job.p;
       const r = renderer(p);
       if (!r) continue;
       if (deadline && deadline.timeRemaining() < 2) break;
+      if (job.sky) {
+        job.sky = false;
+        if ((!deadline || deadline.timeRemaining() >= 6) && r.prepareSky?.(p)) {
+          count++;
+          break;
+        }
+      }
       queue.delete(id);
       if (r.prepare?.(p, time)) count++;
       if (count >= limit || clock() - start >= 1.5) break;
@@ -35,11 +43,13 @@ export function createPreparation({ renderer, requestIdle, cancelIdle, clock }) 
         stop();
         return;
       }
-      if (queue.size && [...queue.values()].some((p) => renderer(p))) schedule();
+      if (queue.size && [...queue.values()].some(({ p }) => renderer(p))) schedule();
     });
   }
-  function add(p) {
-    if (p && !p.outlineOnly && !renderer(p)?.has?.(p.id)) queue.set(p.id, p);
+  function add(p, allowSky = true) {
+    if (!p || p.outlineOnly) return;
+    const sky = allowSky && p.kind === 'contour';
+    if (sky || !renderer(p)?.has?.(p.id)) queue.set(p.id, { p, sky });
   }
   return {
     add,

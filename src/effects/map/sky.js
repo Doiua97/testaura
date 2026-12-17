@@ -139,12 +139,25 @@ function feather(sprites, add, x, y, p, a) {
 }
 
 // All three tracks write into the same reusable list. No emitter owns a clock or a canvas.
+// Shared across themes, including changes in the owner of the sky.
+const climateX = Array.from({ length: 20 }, (_, j) => (j % 2 ? 1 : -1) * (200 + 458 * seed[j + 48]));
+const dustPath = Array.from({ length: 74 }, (_, j) => ({
+  phase: seed[j + 52],
+  x: (j % 2 ? 1 : -1) * (120 + seed[j + 42] * 540),
+  y: (seed[j + 15] - 0.5) * 635,
+}));
+const trailPath = Array.from({ length: 33 }, (_, i) => {
+  const j = floor(i / 11),
+    k = i % 11,
+    u = k / 10;
+  return { offset: u * 88, angle: u * 0.44, y: seed[j * 32 + k] * 7, a: 1 - u * 0.82 };
+});
 function climate(emit) {
   return (s, add, t) => {
     for (let j = 0; j < 20; j++) {
       const side = j % 2 ? 1 : -1,
         p = frac(t + seed[j + 170]);
-      emit(s, add, t, j, side, p, side * (200 + 458 * seed[j + 48]), 300 - 679 * p);
+      emit(s, add, t, j, side, p, climateX[j], 300 - 679 * p);
     }
   };
 }
@@ -162,10 +175,10 @@ function trails(key, dx, dy, mist = false) {
         light = sin(PI * p);
       if (mist) add(side > 0 ? s.mist : s.mistLeft, x, y, light * 0.52);
       for (let k = 0; k < 11; k++) {
-        const u = k / 10,
-          X = x + side * u * 88,
-          Y = y - 9 * wave(p * 2 + u * 0.44) + seed[j * 32 + k] * 7;
-        add(s[key], X + dx, Y + dy, (1 - u * 0.82) * light * 0.62);
+        const path = trailPath[j * 11 + k],
+          X = x + side * path.offset,
+          Y = y - 9 * wave(p * 2 + path.angle) + path.y;
+        add(s[key], X + dx, Y + dy, path.a * light * 0.62);
       }
     }
   });
@@ -173,10 +186,10 @@ function trails(key, dx, dy, mist = false) {
 function distance(index, span, accent) {
   return (sprites, add, t) => {
     for (let j = 0; j < 74; j++) {
-      const sign = j % 2 ? 1 : -1,
-        p = frac(t + seed[j + 52]);
-      const x = sign * (120 + seed[j + 42] * 540) + wave(p * 2 + j) * 12;
-      const y = (seed[j + 15] - 0.5) * 635 + (p - 0.5) * span,
+      const path = dustPath[j],
+        p = frac(t + path.phase);
+      const x = path.x + wave(p * 2 + j) * 12;
+      const y = path.y + (p - 0.5) * span,
         a = sin(p * PI) ** 1.5;
       if (!accent?.(sprites, add, j, x, y, p, a)) add(sprites.dust + index, x + 1, y + 1, a);
     }

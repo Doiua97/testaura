@@ -48,6 +48,7 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
       c.width = 0;
     }
     group.frames.length = keep;
+    if (keep <= 1) group.reuse = group.recent = group.previous = group.older = undefined;
   }
   function drop(group) {
     trim(group);
@@ -116,6 +117,7 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
             for (let j = i; j > 0; j--) frames[j] = frames[j - 1];
             frames[0] = f;
           }
+          f.reused = true;
           f.generated = false;
           if (stats) stats.hits++;
           return f;
@@ -124,8 +126,27 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
       group.moved = true;
       const old = frames[0];
       const size = old ? surfaceBytes(old.g.canvas) : 0;
-      let frame;
-      if (!old || (group.sheet && frames.length < 3 && budget.used + size <= budget.limit)) {
+      // Admit above the base budget only after reuse of an evicted crop.
+      // An unbounded stream of unrelated cells cannot grow the reserve.
+      let frame,
+        expand = false;
+      if (old && group.sheet) {
+        const key = sy * 65536 + sx;
+        const known = key === group.recent || key === group.previous || key === group.older;
+        group.older = group.previous;
+        group.previous = group.recent;
+        group.recent = key;
+        if (known) group.reuse = true;
+        const room = budget.used + size <= (group.reuse ? (budget.ceiling ?? budget.limit) : budget.limit);
+        expand = frames.length < 3 && room;
+        if (stats && stats.evicted !== undefined) {
+          if (known) stats.returns++;
+          if (!expand) stats.evicted++;
+          if (!room && frames.length < 3) stats.denied++;
+          if (expand && budget.used + size > budget.limit) stats.grown++;
+        }
+      }
+      if (!old || expand) {
         const g = buffer(w + 2 * pad, h + 2 * pad);
         bytes += surfaceBytes(g.canvas);
         budget.used += size;
@@ -154,6 +175,8 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
         g.restore();
       }
 
+      frame.reused = false;
+      frame.cold = false;
       frame.generated = true;
       frame.sx = sx;
       frame.sy = sy;
@@ -176,6 +199,13 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
         if (!group.used) drop(group);
         else {
           if (!group.moved && group.frames.length > 1) trim(group, 1);
+          // Shrink a three-cell walk to two after the third cell stops being read.
+          else if (group.frames.length === 3 && !group.frames[2].reused && group.frames[2].cold)
+            trim(group, 2);
+          for (const cell of group.frames) {
+            cell.cold = !cell.reused;
+            cell.reused = false;
+          }
           group.used = group.moved = false;
         }
       }

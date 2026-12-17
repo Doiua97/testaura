@@ -11,8 +11,9 @@ export function createRaster(w, h, left, top) {
     sample = new Uint8ClampedArray(4),
     word = new Uint32Array(sample.buffer),
     inks = new Map();
+  let prevInk, prevWord;
   function line(x, y, X, Y, n, c) {
-    let ink = inks.get(c);
+    let ink = c === prevInk ? prevWord : inks.get(c);
     if (ink === undefined) {
       const rgb = parseInt(c.slice(1), 16);
       sample[0] = rgb >>> 16;
@@ -22,6 +23,8 @@ export function createRaster(w, h, left, top) {
       ink = word[0];
       inks.set(c, ink);
     }
+    prevInk = c;
+    prevWord = ink;
     const dx = X - x,
       dy = Y - y;
     // A segment inside the half-pixel inset cannot cross the raster boundary.
@@ -31,8 +34,9 @@ export function createRaster(w, h, left, top) {
       Math.min(y, Y) + top >= 0 &&
       Math.max(y, Y) + top < h - 1
     ) {
+      const offset = top * w + left;
       for (let i = 0; i <= n; i++)
-        words[(Math.round(y + (dy * i) / n) + top) * w + Math.round(x + (dx * i) / n) + left] = ink;
+        words[offset + Math.round(y + (dy * i) / n) * w + Math.round(x + (dx * i) / n)] = ink;
       return;
     }
     for (let i = 0; i <= n; i++) {
@@ -55,6 +59,26 @@ export function createRaster(w, h, left, top) {
       green = (colour >>> 8) & 255;
     x = Math.round(x) + left;
     y = Math.round(y) + top;
+    if (width === 1 && height === 1) {
+      if (x < 0 || x >= w || y < 0 || y >= h) return;
+      const j = y * w + x,
+        i = j * 4;
+      if (a >= 1 || !pixels[i + 3]) {
+        pixels[i] = r;
+        pixels[i + 1] = green;
+        pixels[i + 2] = b;
+        pixels[i + 3] = a * 255;
+      } else {
+        const src = a * 255,
+          dest = (1 - a) * pixels[i + 3],
+          opacity = src + dest;
+        pixels[i] = (r * src + pixels[i] * dest) / opacity;
+        pixels[i + 1] = (green * src + pixels[i + 1] * dest) / opacity;
+        pixels[i + 2] = (b * src + pixels[i + 2] * dest) / opacity;
+        pixels[i + 3] = opacity;
+      }
+      return;
+    }
     const end = Math.min(w, x + width),
       bottom = Math.min(h, y + height);
     x = Math.max(0, x);

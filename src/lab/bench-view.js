@@ -189,7 +189,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   const startup = button(
     'action',
     'Start, obroty i WebGL 2',
-    'Ładowanie, obroty czterech postaci i próba łączenia WebGL 2 z Canvas 2D poza mapą',
+    'Obroty, prostokąty i pełne klatki z atmosferą w WebGL 2 i Canvas 2D poza mapą',
   );
   startup.id = 'startup-test';
   const profile = button(
@@ -324,7 +324,13 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
         row('Prostokąty · JS', '2D / hybryda');
         for (const r of h.rows)
           row(r.count + ' prost.', number(r.plain.avg, 3) + ' / ' + number(r.batch.avg, 3) + ' ms');
-        if (h.rows.some((r) => r.mismatch))
+        if (h.failed) output.append(el('div', 'note', 'Pełna próba WebGL 2 niedostępna.'));
+        if (h.frames?.length) {
+          const total = h.frames.reduce((s, r) => s + r.painted, 0);
+          const changed = h.frames.reduce((s, r) => s + r.changed, 0);
+          row('Zgodne pełne klatki', total - changed + ' / ' + total);
+        }
+        if (h.rows.some((r) => r.mismatch) || h.frames?.some((r) => r.changed))
           output.append(el('div', 'note', 'WebGL 2 dał inny obraz. Szczegóły w raporcie.'));
       }
     }

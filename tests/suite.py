@@ -108,6 +108,7 @@ def check(browser, real):
             assert "niepełna próbka czasu" not in report
             assert "Sama atmosfera" in report and "Stroje 200 ×200" in report
             assert report.count("Wejście po przygotowaniu") == 3 and "360/" in report
+            assert "Obrysy • trafienia" in report and "powroty po wyparciu" in report
             assert "Mix 200 • 1280×720 • aury 200" in report
             assert report.count("maks. graczy 26") == 3
             print(

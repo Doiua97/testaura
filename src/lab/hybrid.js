@@ -1,3 +1,4 @@
+import { frameTrial } from './frame-trial.js';
 import { captureRects } from './rectangles.js';
 // Diagnostic only. Two private sources, each copied into its own Canvas 2D
 // destination. No readback in the timed loop and no WebGL on the game canvas.
@@ -26,7 +27,7 @@ function stats(a) {
   a.sort((x, y) => x - y);
   return { avg: a.reduce((x, y) => x + y, 0) / a.length, p95: a[Math.ceil(0.95 * a.length) - 1] };
 }
-export function createHybrid(doc, now, patterns = []) {
+export function createHybrid(doc, now, patterns = [], contours = []) {
   const canvases = [];
   function surface() {
     const c = doc.createElement('canvas');
@@ -34,7 +35,7 @@ export function createHybrid(doc, now, patterns = []) {
     canvases.push(c);
     return c;
   }
-  let gl, buffer, program;
+  let gl, buffer, program, full;
   const shaders = [];
   const rows = [];
   let phase = 0,
@@ -42,6 +43,8 @@ export function createHybrid(doc, now, patterns = []) {
     plain = [],
     batch = [];
   function dispose() {
+    full?.dispose();
+    full = null;
     if (gl) {
       if (buffer) gl.deleteBuffer(buffer);
       if (program) gl.deleteProgram(program);
@@ -149,6 +152,16 @@ export function createHybrid(doc, now, patterns = []) {
     function next() {
       try {
         if (gl.isContextLost()) throw Error('WebGL 2');
+        if (phase === total) {
+          try {
+            full ??= frameTrial(doc, now, gl, source, [...patterns, ...contours]);
+            const frames = full.next();
+            if (frames) return { rows, init, samples, frames };
+          } catch {
+            return { rows, init, samples, failed: true };
+          }
+          return;
+        }
         const job = patterns[phase - counts.length];
         if (job && recordings.length < 4) {
           recordings.push(captureRects(doc, job.renderer, job.p, recordings.length * 23 + 1));
@@ -185,7 +198,7 @@ export function createHybrid(doc, now, patterns = []) {
             mismatch: verify(),
           });
           recordings = [];
-          if (++phase === total) return { rows, init, samples };
+          phase++;
           tick = -warm;
           plain = [];
           batch = [];

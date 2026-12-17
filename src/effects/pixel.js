@@ -162,7 +162,7 @@ export function createBrush(g, p, front, geometry = createGeometry()) {
     ry = max(1, round(ry));
     const widths = geometry.widths(r, ry);
     const cx = round(x);
-    for (let j = -ry; j <= ry; ) {
+    for (let j = -ry; j <= ry;) {
       const b = widths ? widths[abs(j)] : round(r * sqrt(max(0, 1 - (j * j) / (ry * ry))));
       const top = round(y + j);
       let h = 1;
@@ -357,6 +357,7 @@ export function createBrush(g, p, front, geometry = createGeometry()) {
     orb,
     orbs,
     scratch,
+    motion: (size, build) => geometry.motion(t, size, build),
     ring,
     glow,
     star,

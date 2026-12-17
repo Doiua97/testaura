@@ -153,6 +153,11 @@ export function createReplay(doc, now, catalog, runtime, preview) {
         skies: 0,
         hits: 0,
         misses: 0,
+        maxMisses: 0,
+        evicted: 0,
+        returns: 0,
+        denied: 0,
+        grown: 0,
         groups: 0,
         painted: 0,
         levels: [0, 0, 0],
@@ -244,6 +249,11 @@ export function createReplay(doc, now, catalog, runtime, preview) {
         stats.bursts.push(m.generated);
         stats.hits += m.outlines.hits;
         stats.misses += m.outlines.misses;
+        stats.maxMisses = Math.max(stats.maxMisses, m.outlines.misses);
+        stats.evicted += m.outlines.evicted;
+        stats.returns += m.outlines.returns;
+        stats.denied += m.outlines.denied;
+        stats.grown += m.outlines.grown;
         if (tick % 10 === 0 || tick === length - 1) {
           const s = runtime.stats();
           stats.peak = Math.max(stats.peak, s.pixelBytes);
@@ -343,6 +353,21 @@ export function replayReport(lines, { rows, w, h, dpr, gpu }) {
         number(r.reserve / 1024, 1) +
         ' KiB',
     );
+    if (r.hits + r.misses)
+      lines.push(
+        'Obrysy • trafienia ' +
+          number((100 * r.hits) / (r.hits + r.misses), 2) +
+          '% • maks. nowych na klatkę ' +
+          r.maxMisses +
+          ' • zastąpienia ' +
+          r.evicted +
+          ' • powroty po wyparciu ' +
+          r.returns +
+          ' • brak miejsca ' +
+          r.denied +
+          ' • rozszerzenia ' +
+          r.grown,
+      );
     if (r.prepared != null)
       lines.push(
         'Wejście po przygotowaniu ' +

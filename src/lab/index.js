@@ -100,7 +100,7 @@ export function start(host) {
   if (!doc.hidden) {
     const initial = [catalog.get(state.id)];
     runtime.request(initial);
-    runtime.anticipate(initial);
+    runtime.anticipate(initial, state.atmosphere);
   }
   const comparison = createSeries({
     doc,
@@ -186,6 +186,7 @@ export function start(host) {
     bench.cancel();
     comparison.cancel('Zmieniono ustawienia. Uruchom test ponownie.');
     scene.clear();
+    runtime.cancelPreparation();
     if (!doc.hidden && engine) {
       const current = catalog.get(state.id);
       runtime.request([current]);
@@ -200,7 +201,7 @@ export function start(host) {
           if (upcoming.length > state.others) break;
         }
       }
-      if (!state.outlineOnly) runtime.anticipate(upcoming);
+      if (!state.outlineOnly) runtime.anticipate(upcoming, state.atmosphere);
     }
     panel?.setStatus();
   }
