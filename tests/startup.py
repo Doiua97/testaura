@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 
 def check(pw, webgl):
-    flags = (["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
+    flags = (["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--disable-accelerated-2d-canvas"]
              if webgl else ["--disable-webgl"])
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"), args=flags)
     errors = []

@@ -63,16 +63,18 @@ def check(browser, real):
             # Force distinct callback times even on a fast unpaced test driver.
             page.evaluate("""()=>{let t=performance.now(); const real=performance.now.bind(performance);
                 const orig=frame; window.frame=()=>{t+=17;orig()}; performance.now=()=>t;window.restore=()=>{const origin=real();performance.now=()=>t+(real()-origin);window.frame=orig}}""")
+            # The separate layer breakdown and GPU probe draw off screen.
+            # An empty preview no longer marks the start of the memory stage.
             for i in range(1000):
                 done = page.evaluate("""()=>{
-                  for(let j=0;j<20&&running()&&ui.querySelector('.bench-preview canvas');j++)frame();
-                  return !running()||!ui.querySelector('.bench-preview canvas')
+                  const memory=()=>ui.querySelector('.bench-status').textContent.startsWith('Cykl ');
+                  for(let j=0;j<20&&running()&&!memory();j++)frame();
+                  return !running()||memory();
                 }""")
                 if done:
-                    page.evaluate("frame()")
-                    if not page.evaluate("running() && !!ui.querySelector('.bench-preview canvas')"):
-                        break
+                    break
                 page.wait_for_timeout(5)
+            assert done and page.evaluate("running()"), (errors, page.evaluate("ui.querySelector('.bench-status').textContent"))
             page.evaluate("restore()")
             print("After replay", page.evaluate("ui.querySelector('.bench-status').textContent"), errors, flush=True)
             if real:
