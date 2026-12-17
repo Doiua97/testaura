@@ -1,7 +1,7 @@
 """Classic scenery, ordering, atlas capacity, reuse and local ownership."""
 import os
 from playwright.sync_api import sync_playwright
-from browser import prepare
+from browser import prepare, pixel_ids
 
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM'),args=['--disable-gpu'])
@@ -14,13 +14,13 @@ with sync_playwright() as pw:
       const c=document.createElement('canvas');c.width=480;c.height=270;
       const g=c.getContext('2d',{willReadFrequently:true});
       const virtual={drawImage(){},scale(){}};
-      const unique=new Set();
+      let unique=0;
       let painted=0,peak=0;
       function hash(){const d=new Uint32Array(g.getImageData(0,0,c.width,c.height).data.buffer);let h=0;
         for(const v of d)h=Math.imul(h^v,16777619);
         return h}
       for(const p of presets){
-        const f={group:{surface:null}};
+        const f={group:{surface:null}}, seen=new Set();
         for(let i=0;i<360;i++){
           const t=(i+.01)/30;
           r.sky(virtual,p,t,1408,792);
@@ -33,24 +33,24 @@ with sync_playwright() as pw:
               if(sky)r.sky(g,p,t,480,270);
               else{g.translate(240,150);r.ground(g,p,t,f)}
               g.restore();const h=hash();
-              if(!h||unique.has(h))throw Error('missing animation '+[p.id,i,sky]);
-              unique.add(h)
+              if(!h||seen.has(h))throw Error('missing animation '+[p.id,i,sky]);
+              seen.add(h);unique++
             }
           }
         }
         peak=Math.max(peak,r.bytes());r.reset();
         if(r.bytes()||r.geometryBytes())throw Error('not released '+p.id)
       }
-      return {unique:unique.size,painted,peak}
+      return {unique,painted,peak}
     }""")
     print(data,flush=True)
-    assert data["unique"]==80 and data["painted"]==7200
+    assert data["unique"]==4*len(pixel_ids) and data["painted"]==360*len(pixel_ids)
     ui=page.locator('#doiua-aura-lab')
     choose=ui.locator('#aura-select')
     ev=page.evaluate
     ev('Engine.map.getOrder=()=>0')
-    for i in range(1,21):
-        choose.select_option('p%02d'%i)
+    for key in sorted(pixel_ids):
+        choose.select_option(key)
         assert ev('render().layers')==4
         assert ev('list.map(x=>x.getOrder()).sort((a,b)=>a-b)')==[.01,.02,10.49,10.5,10.51]
         for j in ('ground','atmosphere'):

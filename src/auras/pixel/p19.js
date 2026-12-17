@@ -10,6 +10,12 @@ export const preset = {
   mount: { ground: 21, profile: true, back: { pivot: 22, height: 22 / 48, side: 0.1, overhead: true } },
   order: 18,
 };
+
+export const scenery = {
+  ground: 'scarab', motif: 'wing', count: 2,
+  tint: '#452036', accent: '#39efd2', motion: 'solar',
+};
+
 import { PI, sin, cos, gold, pulse, peak } from '../../effects/math.js';
 function hingeSamples(data, t) {
   const open = 0.5 + 0.5 * pulse(t * 2.7);

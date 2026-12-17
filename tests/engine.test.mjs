@@ -38,7 +38,7 @@ test('one lazy pixel module survives rapid changes and resizes for distinct IDs'
   assert.equal(capacity, 2);
   assert.ok(pixels.every(e.ready));
   e.request(pixels);
-  assert.equal(capacity, 20);
+  assert.equal(capacity, pixels.length);
   e.suspend();
   assert.equal(capacity, 0);
   e.reset(pixels[3]);

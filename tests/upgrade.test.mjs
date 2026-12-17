@@ -115,7 +115,9 @@ const doc = {
   },
 };
 const catalog = new Map([...presets, ...contours].map((p) => [p.id, p]));
-const cases = scenarios(catalog, 1280, 720);
+// These reserve regressions require a fixed ratio of patterns to outfits.
+const baseline = new Map([...catalog].filter(([id]) => /^(p(0[1-9]|1\d|20)|c(0[7-9]|1[0-2]))$/.test(id)));
+const cases = scenarios(baseline, 1280, 720);
 test('all declared costume sheets are actually used', () => {
   for (const c of cases.filter((c) => c.styles)) {
     const rig = actors(doc, c.count, c.styles),
@@ -171,7 +173,9 @@ test('pooling the same total walking reserve eliminates rebuilds for Mix 200 wit
 });
 
 test('the walking reserve grows for recurring misses and releases extra poses after stopping', () => {
-  for (const c of cases.filter((c) => c.count === 200 && c.styles && !c.stagger)) {
+  const runs = cases.filter((c) => c.count === 200 && c.styles && !c.stagger);
+  assert.equal(runs.length, 2);
+  for (const c of runs) {
     const make = (width, height) => ({
       canvas: { width, height },
       save() {},

@@ -12,7 +12,7 @@ with sync_playwright() as pw:
   const deck=[...presets,...contours];
   const rt=createEngine({loadModule:id=>import('/dist/'+(id==='pixel'?'classic':'map')+'.js')});
   rt.request(deck);for(let n=0;n<100&&!deck.every(p=>rt.ready(p));n++)await new Promise(r=>setTimeout(r,10));
-  let chosen=null;const rig=createRig(document,rt,performance.now.bind(performance),{count:200,width:1280,height:720,styles:8,stagger:true,resolve:(a,self)=>self?chosen:deck[a.slot%26]});
+  let chosen=null;const rig=createRig(document,rt,performance.now.bind(performance),{count:200,width:1280,height:720,styles:8,stagger:true,resolve:(a,self)=>self?chosen:deck[a.slot%deck.length]});
   let peak=0;
   let i=0;
   for(const p of [null,...deck,null]){

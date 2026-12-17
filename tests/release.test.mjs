@@ -8,8 +8,8 @@ const manifest = JSON.parse(read('manifest.json'));
 const script = read('aura.user.js', 'utf8');
 
 test('each preset has a renderer and a unique stable ID', () => {
-  assert.equal(Object.keys(pixel).length, 20);
-  assert.equal(presets.length, 20);
+  assert.equal(Object.keys(pixel).length, presets.length);
+  for (let n = 1; n <= 20; n++) assert.ok(pixel['p' + String(n).padStart(2, '0')]);
   assert.equal(new Set(presets.map((p) => p.id)).size, presets.length);
   for (const p of presets) {
     assert.equal(p.kind, 'pixel');
@@ -41,13 +41,13 @@ test('release verifies split modules and the compatibility bundle', async () => 
 import { contours } from '../src/auras/contours.js';
 import { createEngine } from '../src/engine/index.js';
 import { setImmediate as tick } from 'node:timers/promises';
-test('the six contour IDs cannot shadow any classic or share their map names', () => {
+test('the original contour IDs cannot shadow any classic or share their map names', () => {
   assert.deepEqual(
-    contours.map((p) => p.id),
+    contours.map((p) => p.id).filter((id) => /^c(0[7-9]|1[0-2])$/.test(id)),
     ['c07', 'c08', 'c09', 'c10', 'c11', 'c12'],
   );
-  assert.equal(new Set([...presets, ...contours].map((p) => p.id)).size, 26);
-  assert.equal(new Set(contours.map((p) => p.scene)).size, 6);
+  assert.equal(new Set([...presets, ...contours].map((p) => p.id)).size, presets.length + contours.length);
+  assert.equal(new Set(contours.map((p) => p.scene)).size, contours.length);
   for (const p of contours) {
     assert.equal(p.kind, 'contour');
     for (const k of ['c', 'light', 'alt', 'metal', 'dark']) assert.match(p[k], /^#[a-fA-F0-9]{6}$/);

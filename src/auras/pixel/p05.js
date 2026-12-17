@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 4,
 };
+
+export const scenery = {
+  ground: 'void', motif: 'eclipse', count: 3,
+  tint: '#180d40', accent: '#ed77fa', motion: 'orbit',
+};
+
 import { PI, sin, cos, min, pow, white, fract, rand } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, b, pt, orb, ring, glow }) {
   const r = 19 + 2 * sin(2 * t) + 4 * b,

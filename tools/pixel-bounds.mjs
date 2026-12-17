@@ -11,6 +11,7 @@ export function measure(p, draw, front, steps, role) {
     d = 1,
     e = 0,
     f = 0,
+    painted = false,
     st = [],
     minX,
     maxX,
@@ -42,6 +43,7 @@ export function measure(p, draw, front, steps, role) {
       return { addColorStop() {} };
     },
     fillRect(x, y, w, h) {
+      if (w && h) painted = true;
       const X = e + a * x + c * y,
         Y = f + b * x + d * y;
       minX = Math.min(minX, X + Math.min(0, a * w) + Math.min(0, c * h));
@@ -61,7 +63,9 @@ export function measure(p, draw, front, steps, role) {
     if (role) configurePose(tools, role);
     draw(tools);
   }
-  return { minX, maxX, minY, maxY };
+  if (![minX, minY, maxX, maxY].every(Number.isFinite))
+    throw Error('Invalid geometry: ' + p.id + ' ' + (role || (front ? 'front' : 'back')));
+  return { minX, maxX, minY, maxY, painted };
 }
 function* samples() {
   for (let n = 0; n < 3600; n += 2) yield n;
@@ -70,14 +74,17 @@ function* samples() {
 export function dimensions(p, draw) {
   const { x, y, width, height, backWidth, backHeight } = pixelFrame;
   const padded = (v) => Math.ceil((v + 8) / 4) * 4;
+  let visible = false;
   const sizes = [false, true].flatMap((front) => {
-    const { minX, maxX, minY, maxY } = measure(p, draw, front, samples());
+    const { minX, maxX, minY, maxY, painted } = measure(p, draw, front, samples());
+    visible ||= painted;
     const w = front ? width : backWidth,
       h = front ? height : backHeight;
     if (!(minX > -x && maxX < w - x && minY > -y && maxY < h - y))
       throw Error('Pixel frame overflow: ' + p.id);
     return [Math.min(w, x + padded(maxX)), Math.min(h, y + padded(maxY))];
   });
+  if (!visible) throw Error('Empty drawing: ' + p.id);
   // Store independent origins for the poses used only after turning.
   if (p.mount)
     for (const role of poseRoles(p.mount)) {

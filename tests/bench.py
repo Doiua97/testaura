@@ -2,7 +2,7 @@
 
 import os
 from playwright.sync_api import sync_playwright
-from browser import prepare
+from browser import prepare, pixel_ids, contour_ids, catalog_size
 
 
 def check(browser, real):
@@ -61,10 +61,10 @@ def check(browser, real):
             page.wait_for_timeout(12)
         result = page.evaluate("report()")
         assert (
-            "26/26" in result
-            and result.count("(pikselowa)") == 20 and result.count("(konturowa)") == 6
+            f"{catalog_size}/{catalog_size}" in result
+            and result.count("(pikselowa)") == len(pixel_ids) and result.count("(konturowa)") == len(contour_ids)
         ), (result, errors)
-        print("PASS 26/26 profiles with warm-up and both layers")
+        print(f"PASS {catalog_size}/{catalog_size} profiles with warm-up and both layers")
         begin("memory-test")
         for i in range(460):
             if i == 47:
@@ -78,11 +78,11 @@ def check(browser, real):
         result = page.evaluate("report()")
         print(result.split("Pamięć •")[-1], flush=True)
         assert (
-            "26/26" in result
+            f"{catalog_size}/{catalog_size}" in result
             and "zmiany mapy 1" in result
             and result.count("stabilna scena tak") == 3
         )
-        assert "maks. graczy 26" in result
+        assert f"maks. graczy {catalog_size}" in result
         page.evaluate(
             """()=>{Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}})}"""
         )

@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 10,
 };
+
+export const scenery = {
+  ground: 'festival', motif: 'lamp', count: 6,
+  tint: '#471c29', accent: '#ff613d', motion: 'lantern',
+};
+
 import { sin, ink, gold, fract, rand } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, b, pt, rect, line, poly, orb, glow, dust, each, place }) {
   if (front) {

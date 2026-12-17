@@ -4,8 +4,10 @@ import json
 import os
 
 p = Path(__file__).parent
-pixel_ids = [f"p{i:02}" for i in range(1, 21)]
+pixel_ids = [f.stem for f in (p.parent/'src/auras/pixel').glob('*.js')]
+contour_ids = sorted((f.stem for f in (p.parent/'src/auras/contour').glob('*.js')), key=lambda key:int(key[1:]))
 
+catalog_size = len(pixel_ids) + len(contour_ids)
 ROOT = p.parent
 READY = "document.querySelector('#doiua-aura-lab')?.shadowRoot.querySelector('.status').textContent==='Podgląd aktywny.'"
 
@@ -65,13 +67,15 @@ if __name__ == "__main__":
             ]
         )
         select = page.locator("#doiua-aura-lab").locator("#aura-select")
-        assert select.locator("option").count() == 27
+        assert select.locator("option").count() == 1 + len(pixel_ids) + len(contour_ids)
         groups = select.locator("optgroup").evaluate_all(
             "groups=>groups.map(g=>[g.label,Array.from(g.children,o=>o.value)])"
         )
+        expected = page.evaluate("async () => (await import('/src/catalog.js')).presets.map(p=>p.id)")
+        assert sorted(expected) == sorted(pixel_ids)
         assert groups == [
-            ["Aury pikselowe", pixel_ids],
-            ["Aury konturowe", [f"c{i:02}" for i in range(7,13)]],
+            ["Aury pikselowe", expected],
+            ["Aury konturowe", contour_ids],
         ], groups
         assert select.input_value() == "p01"
         assert (
@@ -80,7 +84,7 @@ if __name__ == "__main__":
         )
         scale = page.locator("#doiua-aura-lab").locator("#aura-size")
         stats = []
-        for id in pixel_ids:
+        for id in expected:
             select.select_option(id)
             page.wait_for_function(READY)
             assert scale.is_enabled() and scale.is_visible()

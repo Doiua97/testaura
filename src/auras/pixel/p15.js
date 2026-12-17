@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 14,
 };
+
+export const scenery = {
+  ground: 'tide', motif: 'jelly', count: 3,
+  tint: '#032d49', accent: '#8b8bff', motion: 'deep',
+};
+
 import { sin, fract, rand } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, pt, orb, orbs, scratch, ring, glow, under, each }) {
   if (front) {

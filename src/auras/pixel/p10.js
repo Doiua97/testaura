@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 9,
 };
+
+export const scenery = {
+  ground: 'grove', motif: 'cap', count: 7,
+  tint: '#312334', accent: '#94ed8a', motion: 'spore',
+};
+
 import { PI, sin, cos, round, TAU, white, ink, fract, rand, peak } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, k, pt, rect, line, orb, dust }) {
   for (let j = 0; j < 7; j++) {

@@ -1,6 +1,12 @@
-# Aura Lab 0.27.0 — Margonem NI
+# Aura Lab 0.28.0 — Margonem NI
 
 Laboratorium zawiera **20 klasycznych aur pikselowych i 6 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20 i ustawienia dotychczasowych aur zostają zachowane.
+
+## Zmiany w 0.28.0
+
+- [Schemat tworzenia aur](docs/schemat-aur.md) obejmuje wszystkie 20 aur klasycznych i 6 konturowych. Każdy wzór ma swój plik z paletą, opisem i doborem efektów.
+- Polecenie `npm run aura:new -- p21 "Nazwa aury"` tworzy szablon klasyczny. Użyj identyfikatora `c13` dla konturowego. `npm run aura:check` weryfikuje zestaw bez zapisywania wyników.
+- Budowa generuje oba katalogi i przypisania efektów. Zachowano dotychczasowe ID, wygląd i ustawienia. Instalator pozostaje bez zmian.
 
 ## Zmiany w 0.27.0
 
@@ -60,7 +66,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.27.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.28.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -118,7 +124,7 @@ Warstwy przed postacią i za nią powstają w Canvas 2D. Dziewięć ogonów ma n
 
 ### Tworzenie kolejnego motywu pikselowego
 
-Definicje w `src/effects/scenery/themes.js` wiążą ID z kolorem nieba, akcentem, wzorem grawerunku, symbolem, ruchem i liczbą symboli pod stopami. Wspólny motyw w `symbols.js` rysuj w polu 28 × 28 w trzech fazach. W `ground.js` część nieruchoma powstaje raz na aktywny wzór. Warstwa 144 × 72 przechowuje tylko bieżącą klatkę. Przy 100% jest wyśrodkowana na stopach i zachowuje orientację względem mapy podczas obrotu. Gracze z tym samym wzorem współdzielą animację. Skala postaci jest nakładana przy rysowaniu.
+Definicje `scenery` w poszczególnych plikach `src/auras/pixel/` wiążą ID z kolorem nieba, akcentem, wzorem grawerunku, symbolem, ruchem i liczbą symboli pod stopami. Wspólny motyw w `symbols.js` rysuj w polu 28 × 28 w trzech fazach. W `ground.js` część nieruchoma powstaje raz na aktywny wzór. Warstwa 144 × 72 przechowuje tylko bieżącą klatkę. Przy 100% jest wyśrodkowana na stopach i zachowuje orientację względem mapy podczas obrotu. Gracze z tym samym wzorem współdzielą animację. Skala postaci jest nakładana przy rysowaniu.
 
 `sky.js` korzysta ze wspólnego silnika `createAtmosphere` i przygotowuje atlas 132 × 96 dla własnej aury. Po zmianie motywu zwalnia poprzedni atlas. Dla każdej nowej ścieżki sprawdź liczbę poleceń w pełnym cyklu, marginesy ikon i czytelność środka ekranu. Nie dodawaj osobnych zegarów ani kopii atmosfery dla innych graczy.
 
@@ -178,12 +184,12 @@ Podczas budowy skrypt analizuje geometrię każdego wzoru. Zapisuje rozmiary obu
 
 ## Tworzenie kolejnych efektów
 
-Dodaj plik w `src/auras/pixel` z unikatowym identyfikatorem i kolejnością, paletą oraz funkcją `draw`. Używaj wspólnych narzędzi z `src/effects/pixel.js`. Stałe punkty oblicz raz poza pętlą. Unikaj nowych płócien, pomiarów tekstu i odczytów pikseli w klatce. Nie łącz półprzezroczystych warstw, jeśli zmienia to ich krycie. Generator tworzy katalog, rejestr i granice warstw przy budowie.
+Zacznij od [schematu tworzenia aur](docs/schemat-aur.md). Istniejące podłoża, ozdoby i atmosfery można zestawiać w pliku jednej aury. Poniższe wskazówki dotyczą rozszerzania biblioteki elementów konturowych.
 
-### Atmosfera nowej aury
+### Nowe elementy konturowe
 
-1. Dodaj wpis w `src/auras/contours.js` i przypisz mu w `src/effects/map/art.js` funkcje podłoża i sylwetki oraz granice podłoża. Sprawdź najdalszy punkt animacji względem stóp. Wymiary samej postaci pozostają niezależne od obszaru ozdoby.
-2. W `src/effects/map/sky.js` dodaj wpis w `definitions` pod tym samym ID. Funkcja `theme(tint, opacity, capacity, tracks, sheet)` opisuje kolor tła, krycie, pojemność listy, kolejność ruchu elementów i opcjonalny arkusz dynamiczny. Wzory 07–12 mają okres 240 kroków przy 30 Hz.
+1. W `src/effects/map/art.js` dodaj nazwany element do `grounds` lub `ornaments`. Przy podłożu określ granice względem stóp. Wymiary samej postaci pozostają niezależne od obszaru ozdoby.
+2. Nową atmosferę w `src/effects/map/sky.js` zarejestruj pod własną nazwą w `skies`. Funkcja `theme(tint, opacity, capacity, tracks, sheet)` opisuje kolor tła, krycie, pojemność listy, kolejność ruchu elementów i opcjonalny arkusz dynamiczny. Wzory 07–12 mają okres 240 kroków przy 30 Hz.
 3. Korzystaj ze wspólnych funkcji `climate`, `sides`, `trails` i `distance`. Własna funkcja otrzymuje atlas, funkcję `add` i fazę cyklu od zera do jedności. Zgłasza kolejne elementy przez `add(indeks, x, y, krycie, szerokość, wysokość)`. Współrzędne są względne wobec punktu (702, 408) na planszy 1408 × 791. Zachowaj kolejność przezroczystych warstw. Pomiń własne zegary, płótna, odczyty z mapy i osobne pętle animacji.
 4. Motywy wielokrotnego użytku rejestruj raz w `motifs` przez `tile`. Domyślnie mają ostre krawędzie. Tylko miękkie elementy, np. mgła, potrzebują interpolacji. Dla zmiennej geometrii przekaż `sheet` z wymiarami komórki, liczbami kolumn i wierszy oraz funkcją `paint(raster, t)`. Pierwsza komórka ma indeks −1, kolejna −2. Nie zapisuj całej animacji w atlasie.
 5. Ustal pojemność z maksymalnej liczby zgłoszeń w jednym kroku. Sprawdź cały okres, zmianę wzoru, zmianę rozmiaru okna i zwolnienie buforów. Przepełnienie atlasu lub listy oznacza błąd definicji. Testy zgodności z poprzednią wersją obejmują jej wzory. Dla nowego efektu dodaj własną próbę pełnego cyklu.

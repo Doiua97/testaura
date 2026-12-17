@@ -198,9 +198,9 @@ function distance(index, span, accent) {
 function theme(tint, opacity, capacity, tracks, sheet) {
   return { tint, opacity, capacity, period: 240, tracks, sheet };
 }
-export function createSky(art) {
-  const definitions = {
-    c07: theme('#004e45', 0.43, 224, [
+export function createSky(art, recipes) {
+  const skies = {
+    jade: theme('#004e45', 0.43, 224, [
       climate((s, add, t, j, side, p, x, y) => {
         const a = sin(PI * p) ** 0.84;
         add(s.fog, x, y, a * 0.29, 98, 106);
@@ -213,7 +213,7 @@ export function createSky(art) {
         return true;
       }),
     ]),
-    c08: theme('#230530', 0.68, 112, [
+    abyss: theme('#230530', 0.68, 112, [
       climate((s, add, t, j, side, p, x, y) => {
         if (j % 3 !== 0) return;
         const q = glow(t * 2 + j * 0.32),
@@ -234,7 +234,7 @@ export function createSky(art) {
       }),
       distance(1, -155),
     ]),
-    c09: theme(
+    ice: theme(
       '#17528c',
       0.44,
       360,
@@ -259,7 +259,7 @@ export function createSky(art) {
       ],
       { columns: 5, rows: 4, w: 56, h: 32, paint: art.ice },
     ),
-    c10: theme('#531756', 0.28, 260, [
+    garden: theme('#531756', 0.28, 260, [
       climate((s, add, t, j, side, p, x, y) => {
         for (let k = 0; k < 5; k++) {
           const q = frac(p + k * 0.18),
@@ -275,7 +275,7 @@ export function createSky(art) {
         return true;
       }),
     ]),
-    c11: theme('#a65a14', 0.25, 128, [
+    light: theme('#a65a14', 0.25, 128, [
       climate((s, add, t, j, side, p, x, y) => {
         const a = sin(PI * p) ** 0.84;
         if (j % 2 === 0) add(s.fog + 3, x, 79 - y, 0.29 * a, 196, 186);
@@ -298,7 +298,7 @@ export function createSky(art) {
         return true;
       }),
     ]),
-    c12: theme('#24091c', 0.63, 196, [
+    night: theme('#24091c', 0.63, 196, [
       climate((s, add, t, j, side, p, x, y) => {
         const a = sin(PI * p) ** 0.84;
         add(s.fog + 4, x, y, 0.22 * a, 304, 110);
@@ -325,6 +325,11 @@ export function createSky(art) {
       }),
     ]),
   };
+  const definitions = {};
+  for (const [id, { sky }] of Object.entries(recipes)) {
+    if (!Object.hasOwn(skies, sky)) throw Error(id + ': scenery.sky ' + sky);
+    definitions[id] = skies[sky];
+  }
   return createAtmosphere({
     build: () => createAtlas(320, 256, art.tile, motifs),
     definitions,

@@ -10,6 +10,12 @@ export const preset = {
   mount: { profile: true },
   order: 8,
 };
+
+export const scenery = {
+  ground: 'moon', motif: 'moth', count: 2,
+  tint: '#092f40', accent: '#b5a3f2', motion: 'fly',
+};
+
 import { white, ink, pulse } from '../../effects/math.js';
 export function draw({
   t,

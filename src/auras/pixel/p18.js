@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 17,
 };
+
+export const scenery = {
+  ground: 'forge', motif: 'hammer', count: 4,
+  tint: '#441c22', accent: '#ff5626', motion: 'spark',
+};
+
 import { PI, sin, cos, pow, TAU, fract, rand } from '../../effects/math.js';
 export function draw({
   t,

@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 3,
 };
+
+export const scenery = {
+  ground: 'fold', motif: 'crane', count: 4,
+  tint: '#54143a', accent: '#f56281', motion: 'fly',
+};
+
 import { sin, cos, TAU, white, gold } from '../../effects/math.js';
 export function draw({ t, front, C, H, b, pt, line, path, poly, star, dust, place }) {
   const birds = [0, 1, 2].map((i) => {

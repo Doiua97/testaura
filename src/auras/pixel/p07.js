@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 6,
 };
+
+export const scenery = {
+  ground: 'mirror', motif: 'shard', count: 6,
+  tint: '#161550', accent: '#b692ff', motion: 'drift',
+};
+
 import { PI, sin, cos, TAU, white, fract, rand, peak } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, k, b, line, path, poly, glow, star, under, place }) {
   if (!front) under(24);

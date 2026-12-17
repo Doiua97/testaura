@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 16,
 };
+
+export const scenery = {
+  ground: 'wake', motif: 'ship', count: 2,
+  tint: '#0e2741', accent: '#b2ffda', motion: 'fleet',
+};
+
 import { PI, sin, cos, abs } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, pt, line, path, poly, orb, glow, dust, place }) {
   if (!front) {

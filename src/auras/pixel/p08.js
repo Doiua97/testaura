@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 7,
 };
+
+export const scenery = {
+  ground: 'crater', motif: 'comet', count: 3,
+  tint: '#421239', accent: '#ffad63', motion: 'shower',
+};
+
 import { round, white, fract, rand } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, line, orb, glow, star, dust, splash }) {
   if (!front) {

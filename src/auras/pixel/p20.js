@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 19,
 };
+
+export const scenery = {
+  ground: 'gate', motif: 'gate', count: 2,
+  tint: '#40183d', accent: '#bda6ff', motion: 'dream',
+};
+
 import { PI, sin, cos, pow, ink, gold, fract, rand } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, pt, rect, line, orb, glow, each, place }) {
   if (!front) {

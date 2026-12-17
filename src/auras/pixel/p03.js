@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 2,
 };
+
+export const scenery = {
+  ground: 'storm', motif: 'bolt', count: 6,
+  tint: '#0c2252', accent: '#ab95ff', motion: 'strike',
+};
+
 import { sin, fl, peak } from '../../effects/math.js';
 const antlers = {};
 for (const s of [-1, 1]) {

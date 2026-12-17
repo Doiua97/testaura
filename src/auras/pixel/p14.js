@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 13,
 };
+
+export const scenery = {
+  ground: 'chord', motif: 'prism', count: 5,
+  tint: '#271449', accent: '#64eaff', motion: 'chime',
+};
+
 import { sin, abs, white, ink, fract, pulse, peak } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, k, pt, rect, line, poly, orb, glow }) {
   if (!front) {

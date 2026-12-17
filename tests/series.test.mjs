@@ -16,10 +16,10 @@ test('three scales, outline and two stable group assignments', () => {
     profiles.map((p) => p.outlineOnly),
     [false, false, false, true, false, false],
   );
-  const actors = Array.from({ length: 200 }, (_, i) => ({ d: { id: i + 1 } }));
+  const actors = Array.from({ length: Math.max(200, catalog.size) }, (_, i) => ({ d: { id: i + 1 } }));
   const cards = actors.map((a) => profiles[4].resolve(a, false));
-  assert.equal(new Set(cards).size, 20);
-  assert.equal(new Set(cards.slice(0, 20)).size, 20);
+  assert.equal(new Set(cards).size, catalog.size);
+  assert.equal(new Set(cards.slice(0, catalog.size)).size, catalog.size);
   assert.ok(actors.every((a, i) => profiles[4].resolve({ d: a.d }, false) === cards[i]));
   assert.ok(actors.every((a) => profiles[5].resolve(a, false) === catalog.get('p12')));
   assert.equal(makeProfiles(catalog, 'none')[0].hero.id, 'p01');

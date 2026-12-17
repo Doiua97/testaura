@@ -26,9 +26,12 @@ test('resolution guard, common pattern and mixed crowd cardinalities', () => {
   const fixed = scenarios(catalog, 1280, 720);
   assert.equal(fixed.length, scenarios(catalog, 5000, 4000).length);
   assert.equal(fixed.length + 1, scenarios(catalog, 1000, 600).length);
-  for (const n of [2, 5, 10, 20, 26, 50, 100, 200]) {
+  for (const n of [2, 5, 10, 20, catalog.size, 50, 100, 200]) {
     const c = fixed.find((s) => s.title === 'Mix ' + n);
-    assert.equal(new Set(Array.from({ length: n }, (_, slot) => c.resolve({ slot }))).size, Math.min(26, n));
+    assert.equal(
+      new Set(Array.from({ length: n }, (_, slot) => c.resolve({ slot }))).size,
+      Math.min(catalog.size, n),
+    );
   }
 });
 test('complete simulation has matched callbacks, a single sky, no other players or GPU required', () => {
@@ -69,7 +72,7 @@ test('complete simulation has matched callbacks, a single sky, no other players 
     },
   });
   let data;
-  for (let f = 0; f < 16500 && !data; f++) {
+  for (let f = 0; f < 16500 + 1000 * contours.length && !data; f++) {
     time += 17;
     data = replay.next({}, false);
   }
@@ -88,7 +91,7 @@ test('complete simulation has matched callbacks, a single sky, no other players 
     data.breakdown.waves.map((r) => r.count),
     [1, 20, 50, 100, 200],
   );
-  assert.equal(data.breakdown.rows.length, 8);
+  assert.equal(data.breakdown.rows.length, contours.length + 2);
   assert.ok(data.rows.every((row) => row.worstJS.gap === 17 && row.worstGap.frame === 1));
   const lines = [];
   replayReport(lines, data);

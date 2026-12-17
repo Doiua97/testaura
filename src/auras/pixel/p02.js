@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 1,
 };
+
+export const scenery = {
+  ground: 'pool', motif: 'fish', count: 2,
+  tint: '#063955', accent: '#ff8849', motion: 'shoal',
+};
+
 import { PI, sin, cos, abs, pow, white, ink, fract, rand } from '../../effects/math.js';
 export function draw({ t, front, C, k, pt, line, poly, orb, ring, glow, under, splash, place }) {
   if (!front) {

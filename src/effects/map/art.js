@@ -4,7 +4,7 @@ import { createRaster } from './raster.js';
 import { surface } from '../../engine/surface.js';
 // Shared pixel primitives for the contour motifs and the floor. All coordinates
 // are local to the two small transparent layers. No capture of the game canvas.
-export function createArt() {
+export function createArt(recipes) {
   let g, colour, alpha, body, floorPixels, scratch, raster;
   let mantle, stampLayer, preview;
   let usedFloor = false;
@@ -1083,15 +1083,23 @@ export function createArt() {
     oval(0, 1, 25, 6, base, 0.86);
     ring(25, p.light, 0.91, 1, 0, 1, 0.24, 0, 1);
   }
-  // Ground, silhouette and padded floor bounds relative to the feet.
-  const patterns = {
-    c07: [palace, dragon, [172, 124, 184]],
-    c08: [rift, gaze, [140, 148, 208]],
-    c09: [winter, frost, [156, 116, 182]],
-    c10: [garden, silk, [140, 116, 174]],
-    c11: [holy, seraph, [156, 176, 242]],
-    c12: [blood, nocturne, [170, 122, 184]],
+  // Bounds belong to the ground, regardless of the paired ornament.
+  const grounds = {
+    palace: [palace, [172, 124, 184]],
+    rift: [rift, [140, 148, 208]],
+    winter: [winter, [156, 116, 182]],
+    garden: [garden, [140, 116, 174]],
+    holy: [holy, [156, 176, 242]],
+    blood: [blood, [170, 122, 184]],
   };
+  const ornaments = { dragon, gaze, frost, silk, seraph, nocturne };
+  const patterns = {};
+  for (const [id, { ground, decoration }] of Object.entries(recipes)) {
+    if (!Object.hasOwn(grounds, ground)) throw Error(id + ': scenery.ground ' + ground);
+    if (!Object.hasOwn(ornaments, decoration)) throw Error(id + ': scenery.decoration ' + decoration);
+    const [paint, extent] = grounds[ground];
+    patterns[id] = [paint, ornaments[decoration], extent];
+  }
   return {
     extent: (p) => patterns[p.id][2],
     layer(ctx, p, t, decoration, overlay) {

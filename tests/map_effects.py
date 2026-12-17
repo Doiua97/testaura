@@ -1,4 +1,4 @@
-from browser import prepare, ROOT, READY
+from browser import prepare, ROOT, READY, contour_ids
 from playwright.sync_api import sync_playwright
 import os,json
 
@@ -36,8 +36,8 @@ with sync_playwright() as pw:
           floor,sky,ctx.getImageData(160,226,1,1).data.slice(0,3).join()]
       }
     }""")
-    for i in range(7,13):
-        choose.select_option('c%02d'%i)
+    for i in contour_ids:
+        choose.select_option(i)
         page.wait_for_function(READY)
         assert not ui.locator('#aura-size').is_visible()
         for z in [1,.8,1.3]:
@@ -75,7 +75,7 @@ with sync_playwright() as pw:
     assert ev('render().layers')==4
     assert ev('requestLog.at(-1)')=='dist/classic.js'
     assert not errors,errors
-    print('PASS 6 map presets, zoom, identity, layers, battle, hiding, lazy loading',flush=True)
+    print(f'PASS {len(contour_ids)} map presets, zoom, identity, layers, battle, hiding, lazy loading',flush=True)
     data=ev("""async()=>{
     const {createMapRenderer}=await import('/dist/map.js');
     const {contours}=await import('/src/auras/contours.js');

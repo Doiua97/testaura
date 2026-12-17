@@ -10,6 +10,12 @@ export const preset = {
   mount: { ground: 24, profile: true, back: { pivot: 14, height: 0.125, side: 0.1, nearOnly: true } },
   order: 0,
 };
+
+export const scenery = {
+  ground: 'sun', motif: 'flame', count: 9,
+  tint: '#400e29', accent: '#ffae35', motion: 'rise',
+};
+
 import { PI, sin, cos, pow, white, fract } from '../../effects/math.js';
 const tail = Array.from({ length: 26 }, (_, j) => {
   const f = j / 25;

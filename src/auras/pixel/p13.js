@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 12,
 };
+
+export const scenery = {
+  ground: 'seal', motif: 'charm', count: 8,
+  tint: '#421029', accent: '#f6a750', motion: 'drift',
+};
+
 import { PI, sin, cos, white, peak } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, k, b, pt, rect, line, path, ring, glow, star, place }) {
   const R = 31 + 4 * sin(2 * t);

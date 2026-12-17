@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 11,
 };
+
+export const scenery = {
+  ground: 'rose', motif: 'rose', count: 6,
+  tint: '#580f38', accent: '#ffc5ec', motion: 'petal',
+};
+
 import { PI, sin, cos, pulse } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, pt, path, poly, orb, ring, glow, dust, each }) {
   if (front) {

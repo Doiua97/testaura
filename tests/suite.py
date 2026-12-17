@@ -2,7 +2,7 @@
 
 import os
 from playwright.sync_api import sync_playwright
-from browser import prepare
+from browser import prepare, catalog_size
 
 
 def check(browser, real):
@@ -95,13 +95,13 @@ def check(browser, real):
         )
         report = page.evaluate("ui.querySelector('.bench-report').value")
         assert (
-            report.count("Profil aur • 26/26") == 1
+            report.count(f"Profil aur • {catalog_size}/{catalog_size}") == 1
             and "Operacje poza pomiarem" in report
         )
         assert (
             "undefined" not in report and "NaN" not in report and "Doiua" not in report
         )
-        assert ("26 wspólnych wzorów" in report) == bool(run)
+        assert (f"{catalog_size} wspólnych wzorów" in report) == bool(run)
         assert ("Pierwsze spotkanie •" in report) == (not run)
         assert report.count("| obroty |") == (0 if run else 2)
         assert ("Tłum syntetyczny • 18/18" in report) == (not run)
@@ -117,7 +117,7 @@ def check(browser, real):
             assert "Najdroższa klatka JS" in report and "Podział kosztów" in report
             assert "Obrysy • trafienia" in report and "powroty po wyparciu" in report
             assert "Mix 200 • 1280×720 • aury 200" in report
-            assert report.count("maks. graczy 26") == 3
+            assert report.count(f"maks. graczy {catalog_size}") == 3
             print(
                 report.split("Tłum syntetyczny")[1].split("Pamięć • 90")[0], flush=True
             )
@@ -127,11 +127,11 @@ def check(browser, real):
             .split("\n\n")[0]
             .splitlines()
         )
-        assert len(rows) == 26 and all(len(line.split(" | ")) == 9 for line in rows)
+        assert len(rows) == catalog_size and all(len(line.split(" | ")) == 9 for line in rows)
         assert all(int(line.split(" | ")[-2].split("/")[0]) >= 2 for line in rows)
         assert any("Szept głębin" in line and "/4,0/" in line for line in rows)
         saved = page.evaluate("saved")
-        assert len(saved["benchmark"]["rows"]) == 26
+        assert len(saved["benchmark"]["rows"]) == catalog_size
         assert all(
             isinstance(row[0], str)
             and len(row) == 5

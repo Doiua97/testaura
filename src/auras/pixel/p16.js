@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 15,
 };
+
+export const scenery = {
+  ground: 'deck', motif: 'card', count: 4,
+  tint: '#3c0d27', accent: '#ffd561', motion: 'deal',
+};
+
 import { sin, cos, abs, ink, peak } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, k, pt, rect, line, poly, orb, star, dust, under, place }) {
   if (front) {

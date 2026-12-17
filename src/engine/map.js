@@ -1,3 +1,4 @@
+import { recipes } from '../auras/contours.js';
 import { createSilhouettes } from './silhouette.js';
 import { createPool } from './pool.js';
 import { createOutlines } from './outlines.js';
@@ -7,8 +8,8 @@ import { createArt } from '../effects/map/art.js';
 import { createSky } from '../effects/map/sky.js';
 
 export function createMapRenderer(reserve) {
-  const art = createArt(),
-    sky = createSky(art);
+  const art = createArt(recipes),
+    sky = createSky(art, recipes);
   const pool = createPool(6, 1024 * 1024);
   const buffer = (w, h) => surface(w, h).getContext('2d');
   const shapes = createSilhouettes();

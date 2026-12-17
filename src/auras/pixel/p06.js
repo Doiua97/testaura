@@ -9,6 +9,12 @@ export const preset = {
   kind: 'pixel',
   order: 5,
 };
+
+export const scenery = {
+  ground: 'compass', motif: 'compass', count: 4,
+  tint: '#0d1e4c', accent: '#ffc467', motion: 'chart',
+};
+
 import { PI, sin, cos, TAU, white, gold, rand, peak } from '../../effects/math.js';
 export function draw({ t, front, C, H, D, k, line, orb, ring, glow, star }) {
   if (!front) {

@@ -1,7 +1,7 @@
 """NI sprite directions, occlusion and shared surfaces in a real browser."""
 import os
 from pathlib import Path
-from browser import prepare
+from browser import prepare, pixel_ids
 from playwright.sync_api import sync_playwright
 
 
@@ -15,5 +15,5 @@ if __name__ == "__main__":
         result = page.evaluate("verifyDirections()")
         print(result)
         assert not errors, errors
-        assert result["count"] == 20 and result["poses"] == result["wingPoses"] == 120 * 3 * 3 * 3
+        assert result["count"] == len(pixel_ids) and result["poses"] == result["wingPoses"] == 120 * 3 * 3 * 3
         browser.close()

@@ -37,7 +37,7 @@ window.compareLayers = async (ticks) => {
     const renderers = await Promise.all(
       versions.map(async (prefix) => (await import(prefix + '/dist/' + kind + '.js')).createRenderer()),
     );
-    for (const p of presets.filter((p) => p.kind === kind)) {
+    for (const p of presets.filter((p) => p.kind === kind && /^p(0[1-9]|1\d|20)$/.test(p.id))) {
       for (let j = 0; j < ticks; j++) {
         const z = [1, 0.8, 1.3, 1, 1, 1.1, 1, 1][j % 8];
         const height = [48, 48, 48, 40, 64, 60, 48, 48][j % 8];
