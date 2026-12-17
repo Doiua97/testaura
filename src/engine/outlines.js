@@ -1,3 +1,4 @@
+import { createAuraEdge, edgePad } from './aura-edge.js';
 import { surfaceBytes } from './pool.js';
 
 // One current frame per source and colour. Share immutable sheets across actors.
@@ -8,6 +9,8 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
     bytes = 0,
     spare = 0;
   const groups = new Set();
+  const edge = createAuraEdge(buffer);
+  const palettes = new WeakMap();
   // Capture only the active sprite frame. Never read pixels from the game canvas.
   const sprite = { image: null, sx: 0, sy: 0, w: 0, h: 0 };
   const probe = {
@@ -79,7 +82,7 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
     }
     return group;
   }
-  function get(hero, p, stats, hollow = false) {
+  function get(hero, p, stats, standalone = false) {
     if (!hero?.drawIcon) return null;
     probe.globalAlpha = 1;
     let group;
@@ -87,10 +90,19 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
       hero.drawIcon(probe, true);
       if (!sprite.image) return null;
       const { image, sx, sy, w, h } = sprite;
-      group = lookup(hero, image, hollow ? p.c + '-edge' : p.c);
+      const pad = standalone ? edgePad : 2;
+      let colour = p.c;
+      if (standalone) {
+        colour = palettes.get(p);
+        if (!colour) {
+          colour = [p.light, p.c, p.dark].join('/');
+          palettes.set(p, colour);
+        }
+      }
+      group = lookup(hero, image, colour);
       group.used = true;
       const frames = group.frames;
-      if (frames.length && (frames[0].w !== w || frames[0].h !== h)) {
+      if (frames.length && (frames[0].w !== w || frames[0].h !== h || frames[0].pad !== pad)) {
         trim(group);
       }
       for (let i = 0; i < frames.length; i++) {
@@ -111,29 +123,29 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
       const size = old ? surfaceBytes(old.g.canvas) : 0;
       let frame;
       if (!old || (group.sheet && frames.length < 3 && spare + size <= reserve)) {
-        const g = buffer(w + 4, h + 4);
+        const g = buffer(w + 2 * pad, h + 2 * pad);
         bytes += surfaceBytes(g.canvas);
         spare += size;
-        frame = { g, w, h };
+        frame = { g, w, h, pad };
       } else frame = frames.pop();
       frames.unshift(frame);
       const g = frame.g;
-      g.clearRect(0, 0, w + 4, h + 4);
+      g.clearRect(0, 0, g.canvas.width, g.canvas.height);
       g.save();
       try {
-        for (const [x, y] of [
-          [1, 2],
-          [3, 2],
-          [2, 1],
-          [2, 3],
-        ])
-          g.drawImage(image, sx, sy, w, h, x, y, w, h);
-        g.globalCompositeOperation = 'source-in';
-        g.fillStyle = p.c;
-        g.fillRect(0, 0, w + 4, h + 4);
-        if (hollow) {
-          g.globalCompositeOperation = 'destination-out';
-          g.drawImage(image, sx, sy, w, h, 2, 2, w, h);
+        if (standalone) {
+          edge.paint(g, image, sx, sy, w, h, p);
+        } else {
+          for (const [x, y] of [
+            [1, 2],
+            [3, 2],
+            [2, 1],
+            [2, 3],
+          ])
+            g.drawImage(image, sx, sy, w, h, x, y, w, h);
+          g.globalCompositeOperation = 'source-in';
+          g.fillStyle = p.c;
+          g.fillRect(0, 0, w + 4, h + 4);
         }
       } finally {
         g.restore();
@@ -154,8 +166,9 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
   }
   return {
     get,
-    bytes: () => bytes,
+    bytes: () => bytes + edge.bytes(),
     prune() {
+      edge.prune();
       for (const group of groups) {
         if (!group.used) drop(group);
         else {
@@ -165,6 +178,7 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
       }
     },
     clear() {
+      edge.clear();
       for (const group of groups) drop(group);
       sheets = new WeakMap();
       actors = new WeakMap();

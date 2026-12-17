@@ -1,13 +1,13 @@
-# Aura Lab 0.18.0 — Margonem NI
+# Aura Lab 0.18.1 — Margonem NI
 
 Laboratorium zawiera **20 aur pikselowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Wydanie usuwa 17 aur HD, ich grafiki, osobny moduł rysowania i ramki nicków na mapie. Nie zmienia nazw ani identyfikatorów wzorów p01–p20.
 
 ## Uruchomienie
 
-Z instalatorem 0.6.0 wystarczy odświeżyć grę. Do pierwszej instalacji służy [Aura Lab 0.6.1 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). W oknie **✦ Aury** sprawdź numer 0.18.0. Instalator pobiera manifest i panel, a po wybraniu efektu wspólny moduł pikselowy. Oba moduły pochodzą z jednego commita i podlegają kontroli SHA-256. Zmiana wzoru nie wymaga pobierania grafik.
+Z instalatorem 0.6.0 wystarczy odświeżyć grę. Do pierwszej instalacji służy [Aura Lab 0.6.1 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). W oknie **✦ Aury** sprawdź numer 0.18.1. Instalator pobiera manifest i panel, a po wybraniu efektu wspólny moduł pikselowy. Oba moduły pochodzą z jednego commita i podlegają kontroli SHA-256. Zmiana wzoru nie wymaga pobierania grafik.
 
 - Wybór pikselowy, pozycja panelu, skala 65–145% i przełącznik nicku pozostają zapisane. Po dawnej aurze HD zobaczysz **Dziewięć ogonów**. Jeśli wcześniej wybrano **Brak aury**, efekt pozostaje wyłączony.
-- **Sam obrys postaci** pokazuje pulsującą krawędź w kolorze wybranej aury. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
+- **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
 - **Symulacja** przypisuje pozostałym graczom losowe wzory lub ten sam wzór co własnej postaci. Na prawym końcu suwaka uwzględnia wszystkich widocznych. Przypisania i podgląd obrysu są tymczasowe.
 - Przycisk i nagłówek okna można przeciągać. Ukryty przycisk przywrócisz z menu Tampermonkey.
 
@@ -75,9 +75,11 @@ Dodaj plik w `src/auras/pixel` z unikatowym identyfikatorem i kolejnością, pal
 
 ### Sylwetka 32 × 48 px
 
-`spriteCell` w `src/engine/layout.js` opisuje bazową klatkę. Jeśli klient udostępnia własne wymiary, adapter je respektuje. `src/engine/outlines.js` pobiera aktualny wycinek postaci z `drawIcon`, bez odczytywania pikseli mapy. Przy podglądzie `outlineOnly` nakłada przesunięcia o jeden piksel w czterech kierunkach, barwi maskę i wycina środek. Krawędź otacza widoczną sylwetkę, także podczas kroku i obrotu. Brak klatki oznacza pominięcie obrysu. Zwykła aura może wtedy nadal się animować.
+`spriteCell` w `src/engine/layout.js` opisuje bazową klatkę. Jeśli klient udostępnia własne wymiary, adapter je respektuje. `src/engine/outlines.js` pobiera aktualny wycinek postaci z `drawIcon`, bez odczytywania pikseli mapy. Podgląd `outlineOnly` śledzi wycinek klatki także podczas kroku i obrotu. Jeśli klient nie udostępnia klatki, pomija obrys. Pełna aura może wtedy nadal się animować.
 
-Sam obrys korzysta z jednej warstwy pod postacią. Dla klatki 32 × 48 bufor z marginesem ma 36 × 52 px. Kolor pochodzi z `preset.c`. Wariant z pustym środkiem ma osobny klucz pamięci, więc przełączenie podglądu nie zmienia zwykłej aury. Wzory z katalogu nadal używają dwóch warstw. Przed dodaniem samodzielnych wzorów obrysowych uwzględnij ich pojedynczą warstwę i klatkę postaci także w profilerze par warstw.
+`src/engine/aura-edge.js` rozszerza maskę sylwetki do 1, 2, 4 i 7 px. Odejmowanie poprzedniej maski od następnej daje cztery pasma. Pierwsze korzysta z `preset.light`, drugie z `preset.c`, dwa ostatnie z `preset.dark`. Wzór rozproszenia pikseli jest zakotwiczony w klatce postaci. Przezroczysty środek pozostawia strój i twarz bez zmian. Rozwiązanie korzysta tylko z operacji Canvas 2D i działa również wtedy, gdy przeglądarka blokuje bezpośredni odczyt pikseli grafiki.
+
+Dla klatki 32 × 48 gotowa otoczka ma 46 × 62 px. Dwa robocze płótna silnik współdzieli między postaciami. Gotową otoczkę przechowuje według źródła, wycinka i palety. Pulsowanie zmienia przezroczystość przy nakładaniu gotowej warstwy. Wzory z katalogu nadal używają dwóch warstw. Przed dodaniem samodzielnych wzorów obrysowych uwzględnij ich pojedynczą warstwę i klatkę postaci także w profilerze par warstw.
 
 ### Mocowanie z osobnymi warstwami
 
@@ -107,6 +109,7 @@ npm ci
 npm run build
 npm test
 python tests/browser.py
+python tests/edge.py
 python tests/directions.py
 python tests/diagnostics.py
 python tests/suite.py
@@ -115,7 +118,7 @@ python tests/crowd_bench.py
 python tests/startup.py
 ```
 
-Dla testów `tests/visual.py` i `tests/pixel_frames.py` ustaw `BASELINE` na katalog wydania 0.17.3. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
+Dla testów `tests/visual.py` i `tests/pixel_frames.py` ustaw `BASELINE` na katalog wydania 0.18.0. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
 
 ### Wydanie
 

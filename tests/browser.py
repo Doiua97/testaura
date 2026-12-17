@@ -108,7 +108,15 @@ if __name__ == "__main__":
               hero.drawIcon=(c)=>c.drawImage(sheet,step*32,0,32,48,144,116,32,48);
               const result=render();
               const a=(dx,dy)=>ctx.getImageData(144+dx,116+dy,1,1).data[3];
-              if(result.count!==2*(w+h)||!a(x-1,y)||!a(x,y-1)||!a(x+w,y)||!a(x,y+h)||a(x,y)||a(16,24)||a(0,0))return false;
+              if(result.count<=4*(w+h)||!a(x-1,y)||!a(x,y-1)||!a(x+w,y)||!a(x,y+h)||a(x,y)||a(16,24)||a(0,0))return false;
+              const columns=[];
+              for(let d=1;d<=7;d++){
+                columns.push(Array.from({length:24},(_,j)=>a(x-d,y+8+j)).filter(Boolean));
+              }
+              const [inner,main,checks]=columns;
+              const outer=columns.slice(4).flat();
+              if(inner.length!==24||main.length!==24||checks.length!==12||outer.length!==18)return false;
+              if(!(inner[0]>main[0]&&main[0]>checks[0]&&checks[0]>outer[0])||a(x-8,y+12))return false;
             }
             delete hero.drawIcon;
             return render().count===0;

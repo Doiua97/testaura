@@ -133,12 +133,12 @@ export function createRenderer() {
     }
     return fresh;
   }
-  function outline(ctx, p, t, frame, hollow) {
-    const sprite = outlines.get(frame.hero, p, frame.outlines, hollow);
+  function outline(ctx, p, t, frame, standalone) {
+    const sprite = outlines.get(frame.hero, p, frame.outlines, standalone);
     if (!sprite) return null;
     ctx.scale(1 / frame.scale, 1 / frame.scale);
-    ctx.globalAlpha *= 0.6 + 0.32 * pulse(t * 3);
-    ctx.drawImage(sprite.g.canvas, -round(sprite.w / 2) - 2, -sprite.h);
+    ctx.globalAlpha *= standalone ? 0.74 + 0.26 * pulse(t * 3) : 0.6 + 0.32 * pulse(t * 3);
+    ctx.drawImage(sprite.g.canvas, -round(sprite.w / 2) - sprite.pad, 2 - sprite.h - sprite.pad);
     return sprite.generated;
   }
   function paint(ctx, p, t, front, frame) {
