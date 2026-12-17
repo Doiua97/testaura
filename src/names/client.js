@@ -205,15 +205,21 @@ export function clientNames({ win, doc, getEngine, state, catalog }) {
     const prefix = 'html[' + ATTR + '] ',
       light = prefix + '.interface-layer .hero-name-light-mode ';
     const target = [prefix + '.' + MARK, light + '.hero-name-nick', light + '.hero-name-suffix'].join(',');
+    const chatSelector = account
+      ? '.new-chat-message .information-part .author-section[' + AUTHOR + '="' + account + '"]'
+      : '';
+    const animated = account ? target + ',html[' + ATTR + '^="c"] ' + chatSelector : target;
     rules.push(
-      target +
+      animated +
         '{background-image:var(--al-nick-gradient)!important;background-color:transparent!important;background-repeat:repeat!important;background-size:250% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 1px 1px #110c18);animation:doiua-aura-nick-shine 2.8s linear infinite!important}',
       '@keyframes doiua-aura-nick-shine{from{background-position:0 0}to{background-position:250% 0}}',
-      '@media(prefers-reduced-motion:reduce){' + target + '{animation:none!important}}',
+      '@media(prefers-reduced-motion:reduce){' + animated + '{animation:none!important}}',
     );
     if (account)
       rules.push(
-        prefix +
+        'html[' +
+          ATTR +
+          '^="p"] ' +
           '.new-chat-message .information-part .author-section[' +
           AUTHOR +
           '="' +

@@ -1,17 +1,37 @@
-# Aura Lab 0.18.1 — Margonem NI
+# Aura Lab 0.19.0 — Margonem NI
 
-Laboratorium zawiera **20 aur pikselowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Wydanie usuwa 17 aur HD, ich grafiki, osobny moduł rysowania i ramki nicków na mapie. Nie zmienia nazw ani identyfikatorów wzorów p01–p20.
+Laboratorium zawiera **20 klasycznych aur pikselowych i 6 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20 i ustawienia dotychczasowych aur zostają zachowane.
 
 ## Uruchomienie
 
-Z instalatorem 0.6.0 wystarczy odświeżyć grę. Do pierwszej instalacji służy [Aura Lab 0.6.1 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js). W oknie **✦ Aury** sprawdź numer 0.18.1. Instalator pobiera manifest i panel, a po wybraniu efektu wspólny moduł pikselowy. Oba moduły pochodzą z jednego commita i podlegają kontroli SHA-256. Zmiana wzoru nie wymaga pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.19.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
-- Wybór pikselowy, pozycja panelu, skala 65–145% i przełącznik nicku pozostają zapisane. Po dawnej aurze HD zobaczysz **Dziewięć ogonów**. Jeśli wcześniej wybrano **Brak aury**, efekt pozostaje wyłączony.
+- Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
 - **Symulacja** przypisuje pozostałym graczom losowe wzory lub ten sam wzór co własnej postaci. Na prawym końcu suwaka uwzględnia wszystkich widocznych. Przypisania i podgląd obrysu są tymczasowe.
 - Przycisk i nagłówek okna można przeciągać. Ukryty przycisk przywrócisz z menu Tampermonkey.
 
-## Aury pikselowe
+## Aury konturowe
+
+Wybierz wzór w grupie **Aury konturowe**. W zakładce **Symulacja** możesz również przydzielić innym graczom losowe kontury albo wzory z obu grup.
+
+| ID | Sylwetka | Efekt mapy |
+| --- | --- | --- |
+| c07 | Smok z jadeitu | Szlak smoka |
+| c08 | Spojrzenie Otchłani | Szczeliny Otchłani |
+| c09 | Korona szronu | Lodowy rozkwit |
+| c10 | Jedwabne sny | Ogród na wietrze |
+| c11 | Przysięga serafina | Katedra światła |
+| c12 | Książę nocy | Karmazynowy przypływ |
+
+Domyślnie wszystkie cztery elementy są aktywne. Zachowana preferencja nicku ma pierwszeństwo.
+
+- **Sylwetka** łączy ruchomy ornament i obrys aktualnej klatki postaci. Podgląd „Sam obrys postaci” tymczasowo pomija ozdoby, podłoże i atmosferę.
+- **Podłoże** porusza się ze stopami gracza. Każdy gracz ma własne położenie, a osoby z takim samym wzorem współdzielą animację.
+- **Atmosfera** zajmuje widok mapy. Jedna warstwa obsługuje cały ekran gry. Priorytet ma własna widoczna aura konturowa. W pozostałych przypadkach silnik wybiera najbliższą widoczną postać z takim efektem. Przy remisie decyduje ID wzoru. Bez widocznego źródła atmosfera znika.
+- **Tożsamość** korzysta z palety wybranej aury na czacie, w HUD-zie i w dymku własnej postaci. Symulacja innych graczy dotyczy tylko mapy.
+
+## Klasyczne aury pikselowe
 
 Kolejność w panelu jest taka sama jak w galerii koncepcji.
 
@@ -39,18 +59,24 @@ Warstwy przed postacią i za nią powstają w Canvas 2D. Dziewięć ogonów ma n
 
 ## Pomiary
 
-**Diagnostyka → Test A/B** obejmuje własną aurę przy 65%, 100% i 145%, sam obrys, grupę z różnymi wzorami i grupę ze wspólnym wzorem. Każda próba porównuje po 10 sekund z aurami i bez nich. Można chodzić po tej samej mapie. Raport pokazuje ruch i postój, zmienną liczbę widocznych postaci i wzorów oraz użycie buforów. Bez innych graczy dwie próby grupowe są pomijane.
+**Diagnostyka → Test A/B** po wybraniu wzoru konturowego sprawdza kolejno sylwetkę, sylwetkę z podłożem, komplet z atmosferą, sam obrys, grupę różnych konturów i wspólny wzór. Raport osobno pokazuje czas JS atmosfery.
+
+Dla klasycznych wzorów seria obejmuje własną aurę przy 65%, 100% i 145%, sam obrys, grupę z różnymi wzorami i grupę ze wspólnym wzorem. Każda próba porównuje po 10 sekund z aurami i bez nich. Można chodzić po tej samej mapie. Raport pokazuje ruch i postój, zmienną liczbę widocznych postaci i wzorów oraz użycie buforów. Bez innych graczy dwie próby grupowe są pomijane.
 
 **Diagnostyka → Silnik → Pełny test silnika** wykonuje kolejno cztery pomiary. Każdy można również uruchomić oddzielnie.
 
 1. **Start i obroty** mierzą pierwsze rysowanie oraz cztery kierunki ogonów i skrzydeł. Eksperyment WebGL 2 korzysta z osobnego płótna poza mapą.
-2. **Profil** mierzy każdy z 20 wzorów po rozgrzewce w trzech przebiegach po 120 chwil animacji. Oddzielnie liczy operacje rysowania.
-3. **Spotkania i tłum** obejmują 50, 100 i 200 syntetycznych postaci. Każdą grupę sprawdzamy z jednym wzorem, z 20 wzorami, z obrotami, z obrotami i obrysami oraz przy różnym wzroście. Cztery dodatkowe sceny odtwarzają krok jednej lub dwóch postaci. Protokół 2 rozdziela wyniki tłumu od wcześniejszych prób z innym zestawem efektów.
+2. **Profil** mierzy każdy z 26 wzorów po rozgrzewce w trzech przebiegach po 120 chwil animacji. Oddzielnie liczy operacje rysowania.
+3. **Spotkania i tłum** obejmują 50, 100 i 200 syntetycznych postaci. Każdą grupę sprawdzamy z jednym wzorem, z 20 wzorami, z obrotami, z obrotami i obrysami oraz przy różnym wzroście. Do każdego rozmiaru tłumu dochodzi próba sześciu konturów z jedną atmosferą. Łącznie daje to 18 prób. Cztery dodatkowe sceny odtwarzają krok jednej lub dwóch postaci. Protokół 2 rozdziela wyniki tłumu od wcześniejszych prób z innym zestawem efektów.
 4. **Pamięć** obejmuje trzy cykle po 20 sekund zmian i 10 sekund z własną aurą. Raport mierzy powrót do jednego zestawu buforów i pokazuje osobno tablice geometrii.
 
 Czas JS nie obejmuje pracy GPU. Rozmiary powierzchni są szacunkowe i nie obejmują całej pamięci przeglądarki. Dane porównawcze zostają lokalnie.
 
 ## Jak działa optymalizacja Canvas 2D
+
+Moduł `dist/map.js` zawiera efekty konturowe i atmosferę. `src/engine/map.js` współpracuje ze wspólnym zegarem i adapterem gry. `src/effects/map/sky.js` przygotowuje małe elementy w atlasie 256 × 256 i tło gradientowe 192 × 128. Pozycje cząstek trafiają do jednej wielokrotnie wykorzystywanej tablicy. Koszt przygotowania atmosfery nie zależy od liczby graczy. Silnik nie kopiuje pełnego ekranu ani nie odczytuje obrazu mapy.
+
+`src/effects/map/art.js` rysuje lokalne motywy. Gęste grupy pikseli składa w buforze RGBA z `src/effects/map/raster.js`. Bufor roboczy podłoża jest wspólny i zwalniany po bezczynności. Przy dodawaniu wzoru sprawdź granice obu warstw w całym cyklu, przezroczystość przy nakładaniu i powrót pamięci po zmianie wzoru.
 
 - Twoja aura zachowuje priorytet i dotychczasowe tempo do 30 aktualizacji na sekundę. Gdy ktoś stoi bezpośrednio na Tobie, jego efekt płynnie traci część intensywności.
 - Dla jednego wzoru obowiązuje wspólny czas animacji. Wybiera go najbliższa postać z daną aurą. Własny wzór ma zawsze pierwszy priorytet. Zgodne warstwy są używane ponownie.
@@ -79,7 +105,7 @@ Dodaj plik w `src/auras/pixel` z unikatowym identyfikatorem i kolejnością, pal
 
 `src/engine/aura-edge.js` rozszerza maskę sylwetki do 1, 2, 4 i 7 px. Odejmowanie poprzedniej maski od następnej daje cztery pasma. Pierwsze korzysta z `preset.light`, drugie z `preset.c`, dwa ostatnie z `preset.dark`. Wzór rozproszenia pikseli jest zakotwiczony w klatce postaci. Przezroczysty środek pozostawia strój i twarz bez zmian. Rozwiązanie korzysta tylko z operacji Canvas 2D i działa również wtedy, gdy przeglądarka blokuje bezpośredni odczyt pikseli grafiki.
 
-Dla klatki 32 × 48 gotowa otoczka ma 46 × 62 px. Dwa robocze płótna silnik współdzieli między postaciami. Gotową otoczkę przechowuje według źródła, wycinka i palety. Pulsowanie zmienia przezroczystość przy nakładaniu gotowej warstwy. Wzory z katalogu nadal używają dwóch warstw. Przed dodaniem samodzielnych wzorów obrysowych uwzględnij ich pojedynczą warstwę i klatkę postaci także w profilerze par warstw.
+Dla klatki 32 × 48 gotowa otoczka ma 46 × 62 px. Dwa robocze płótna silnik współdzieli między postaciami. Gotową otoczkę przechowuje według źródła, wycinka i palety. Pulsowanie zmienia przezroczystość przy nakładaniu gotowej warstwy. Profil par warstw mierzy ozdobę i podłoże bez postaci. Koszt dopasowania obrysu do kroku widać w próbach tłumu oraz w serii A/B.
 
 ### Mocowanie z osobnymi warstwami
 
@@ -98,7 +124,7 @@ Gdy `mount.back.overhead` jest włączone, warstwa `far` służy wyłącznie ozd
 
 Ten adapter jest testowany w repozytorium jako część do późniejszej integracji. Nie jest ładowany w instalatorze laboratoryjnym. Nie nawiązuje połączenia z PA ani nie zapisuje przydziałów.
 
-Punktem wejścia jest `createEngine({ loadModule, notify })`. Host dostarcza moduł `pixel` z funkcją `createRenderer`. Adapter mapy otrzymuje `resolve(actor, self)`. Dane przypisań są odczytywane lokalnie poza żądaniami sieciowymi podczas rysowania.
+Punktem wejścia jest `createEngine({ loadModule, notify })`. Host mapuje klucz `pixel` na `dist/classic.js` z funkcją `createRenderer`, a klucz `map` na `dist/map.js` z funkcją `createMapRenderer`. Plik `dist/pixel.js` służy wyłącznie do zgodności ze starszymi instalatorami. Adapter mapy otrzymuje `resolve(actor, self)`. Dane przypisań są odczytywane lokalnie poza żądaniami sieciowymi podczas rysowania.
 
 ## Budowa i testy
 
@@ -109,6 +135,7 @@ npm ci
 npm run build
 npm test
 python tests/browser.py
+python tests/map_effects.py
 python tests/edge.py
 python tests/directions.py
 python tests/diagnostics.py
@@ -118,7 +145,7 @@ python tests/crowd_bench.py
 python tests/startup.py
 ```
 
-Dla testów `tests/visual.py` i `tests/pixel_frames.py` ustaw `BASELINE` na katalog wydania 0.18.0. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
+Dla testów `tests/visual.py` i `tests/pixel_frames.py` ustaw `BASELINE` na katalog wydania 0.18.1. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
 
 ### Wydanie
 

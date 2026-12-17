@@ -4,6 +4,7 @@ export function samples() {
   let timed = 0,
     total = 0,
     pixel = 0,
+    sky = 0,
     scene = 0,
     stalls = 0;
   function add(dt, cost) {
@@ -14,6 +15,7 @@ export function samples() {
     if (cost) {
       timed++;
       pixel += cost.pixel;
+      sky += cost.sky ?? 0;
       scene += cost.scene;
     }
   }
@@ -29,13 +31,14 @@ export function samples() {
       worst: times[n - 1] || 0,
       stalls,
       pixelMs: pixel / div,
+      skyMs: sky / div,
       sceneMs: scene / div,
-      ms: (pixel + scene) / div,
+      ms: (pixel + scene + sky) / div,
     };
   }
   function reset() {
     times.length = 0;
-    timed = total = pixel = scene = stalls = 0;
+    timed = total = pixel = sky = scene = stalls = 0;
   }
   return { add, summary, reset };
 }

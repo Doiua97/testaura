@@ -55,16 +55,17 @@ if __name__ == "__main__":
             [
                 "manifest.json",
                 "dist/lab.js",
-                "dist/pixel.js",
+                "dist/classic.js",
             ]
         )
         select = page.locator("#doiua-aura-lab").locator("#aura-select")
-        assert select.locator("option").count() == 21
+        assert select.locator("option").count() == 27
         groups = select.locator("optgroup").evaluate_all(
             "groups=>groups.map(g=>[g.label,Array.from(g.children,o=>o.value)])"
         )
         assert groups == [
             ["Aury pikselowe", pixel_ids],
+            ["Aury konturowe", [f"c{i:02}" for i in range(7,13)]],
         ], groups
         assert select.input_value() == "p01"
         assert (
@@ -292,7 +293,7 @@ if __name__ == "__main__":
         assert page.evaluate("requestLog") == [
             "manifest.json",
             "dist/lab.js",
-            "dist/pixel.js",
+            "dist/classic.js",
         ]
         assert select.input_value() == "p20"
         assert page.evaluate("render(1).layers") == 2
@@ -361,7 +362,7 @@ if __name__ == "__main__":
         assert page.evaluate("render().layers") == 2
         lab.locator(".tab").first.click()
         assert page.evaluate("!('others' in saved)&&!('mode' in saved)")
-        page.evaluate("dispatchEvent(new Event('pagehide'));window.corrupt='dist/pixel.js';Engine.map.d={id:100}")
+        page.evaluate("dispatchEvent(new Event('pagehide'));window.corrupt='dist/classic.js';Engine.map.d={id:100}")
         page.add_script_tag(path=str(ROOT / "aura.user.js"))
         retry = lab.get_by_text("Spróbuj ponownie", exact=True)
         retry.wait_for(state="visible")

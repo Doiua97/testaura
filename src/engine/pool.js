@@ -27,8 +27,8 @@ export function createPool(limit, reserve = Infinity) {
         size -= layerBytes(v.item);
         continue;
       }
-      if (v.item.p?.kind === 'pixel')
-        for (let i = v.item.p.mount ? 0 : 1; i < 2; i++) {
+      if (v.item.p?.kind === 'pixel' || v.item.p?.kind === 'contour')
+        for (let i = v.item.p.mount || v.item.p.kind === 'contour' ? 0 : 1; i < 2; i++) {
           const layer = v.item.layers[i];
           if (!layer.g) continue;
           layer.idle ??= t;

@@ -24,10 +24,22 @@ export function scenarios(catalog) {
     })),
   );
 }
+export function mapScenarios(catalog) {
+  const themes = ['c07', 'c08', 'c09', 'c10', 'c11', 'c12'].map((id) => catalog.get(id));
+  if (!themes.every(Boolean)) return [];
+  return [50, 100, 200].map((count, j) => ({
+    key: count + '-5',
+    mode: 5,
+    count,
+    turn: true,
+    patterns: themes.slice(j * 2).concat(themes.slice(0, j * 2)),
+    label: count + ' · 6 konturów i mapa',
+  }));
+}
 export function layersFor(test, canvas, runtime, sheet) {
   let time = 0;
   const { count, patterns, mode, encounter = false } = test;
-  const walking = encounter || mode === 3;
+  const walking = encounter || mode === 3 || mode === 5;
   const pixelWearers = walking ? count : 0;
   let probes = 0,
     pose = 0;
@@ -121,7 +133,8 @@ export function layersFor(test, canvas, runtime, sheet) {
         m.layerDraws !== 2 * count ||
         m.skipped ||
         probes !== pixelWearers ||
-        queue.length !== 2 * count ||
+        queue.length !== 2 * count + Number(mode === 5) ||
+        (mode === 5 && (m.skies !== 1 || m.skyId !== people[0].pattern.id)) ||
         (walking && m.outlines.hits + m.outlines.misses !== count) ||
         m.level !== (encounter || test.compass ? 0 : 1)
       )
@@ -155,12 +168,14 @@ function result(test, passes, generated, peak, geo) {
   };
 }
 export function createCrowd(doc, now, catalog, runtime) {
-  const cases = scenarios(catalog);
+  const cases = scenarios(catalog).concat(mapScenarios(catalog));
   const crowdCount = cases.length;
   const walk = encounters(catalog);
   cases.push(...walk);
   let sheet, hits, misses, entry;
-  const all = cases.find((s) => s.mode === 3).patterns;
+  const all = cases
+    .find((s) => s.mode === 3)
+    .patterns.concat(cases.find((s) => s.mode === 5)?.patterns ?? []);
   if (all.some((p) => !p)) throw Error('Brak wzoru w scenariuszu');
   const canvas = doc.createElement('canvas');
   canvas.width = 1080;
@@ -199,7 +214,7 @@ export function createCrowd(doc, now, catalog, runtime) {
       const test = cases[rows.length],
         tick = step % (warm + frames),
         run = Math.floor(step / (warm + frames));
-      if (test.encounter || test.mode === 3) sheet ??= walkingSheet(doc);
+      if (test.encounter || test.mode === 3 || test.mode === 5) sheet ??= walkingSheet(doc);
       if (!tick) {
         if (!step) {
           passes = [[], [], []];
@@ -279,7 +294,7 @@ export function crowdReference(rows, version) {
   const main = rows.filter((r) => !r.encounter),
     walk = rows.filter((r) => r.encounter);
   if (
-    main.length !== family.length * 3 ||
+    (main.length !== family.length * 3 && main.length !== (family.length + 1) * 3) ||
     (walk.length !== 0 && walk.length !== 4) ||
     rows.some((r) => !(r.ms > 0) || ![r.ms, r.low, r.high, r.p95, r.peak, r.generated].every(Number.isFinite))
   )
@@ -314,7 +329,9 @@ export function crowdReport(lines, rows, previous) {
     '',
     'Tłum syntetyczny • ' +
       main.length +
-      '/15 • protokół ' +
+      '/' +
+      (main.some((r) => r.key.endsWith('-5')) ? 18 : 15) +
+      ' • protokół ' +
       protocol +
       ' • ' +
       runs +
@@ -324,6 +341,7 @@ export function crowdReport(lines, rows, previous) {
       frames +
       ' klatek)',
     '1080 × 850 • zegar 60 Hz • pikselowe 100% • tempo zrównoważone • obrysy na klatkach 32 × 48 w próbie z obrotami i obrysami',
+    '6 konturów i mapa obejmuje podłoże, ruch postaci i jedną atmosferę. Licznik warstw dotyczy postaci.',
     'Czas JS sceny i warstw w ms. Mediany średnich i P95, maksimum ze 144 klatek. Płótno testowe wyłączone z pamięci.',
     'Postacie i tryb | wzory | średnia (zakres) / P95 / maks. | >16,67 ms | nowe / rysowane / P95 nowych | szczyt MiB / geometria KiB',
   );

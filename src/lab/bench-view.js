@@ -7,8 +7,16 @@ const ms = (v) => number(v, 3) + ' ms';
 const ranking = (rows) => rows.filter((r) => !r.error).sort((a, b) => b.total - a.total);
 const kb = (bytes) => number(bytes / 1024, 1) + ' KiB';
 function summary(rows) {
-  const mean = (k) => rows.reduce((sum, r) => sum + r[k], 0) / rows.length;
-  return rows.length ? [['Pikselowe', mean('total'), mean('generate')]] : [];
+  const groups = [];
+  for (const [kind, name] of [
+    ['pixel', 'Pikselowe'],
+    ['contour', 'Konturowe'],
+  ]) {
+    const list = rows.filter((r) => r.kind === kind);
+    const mean = (k) => list.reduce((sum, r) => sum + r[k], 0) / list.length;
+    if (list.length) groups.push([name, mean('total'), mean('generate')]);
+  }
+  return groups;
 }
 function operationReport(lines, ranked, previous) {
   if (!ranked.length) return;
@@ -48,7 +56,7 @@ function operationReport(lines, ranked, previous) {
     'Operacje poza pomiarem czasu • średnie na parę z ' +
       traceFrames +
       ' chwil. Wywołania pędzla obejmują tylko bezpośrednie polecenia wzoru.',
-    'Wzór | fillRect / drawImage | save / restore | translate / rotate / scale / setTransform | beginPath / stroke / fill | poly / path / orb / orbs / ring | gradienty start / na parę | nowe Canvas start / animacja łącznie | tablice KiB',
+    'Wzór | fillRect / drawImage / putImageData | save / restore | translate / rotate / scale / setTransform | beginPath / stroke / fill | poly / path / orb / orbs / ring | gradienty start / na parę | nowe Canvas start / animacja łącznie | tablice KiB',
   );
   for (const r of ranked) {
     const c = r.ops;
@@ -57,7 +65,7 @@ function operationReport(lines, ranked, previous) {
     lines.push(
       [
         r.name,
-        per('fillRect', 'drawImage'),
+        per('fillRect', 'drawImage', 'putImageData'),
         per('save', 'restore'),
         per('translate', 'rotate', 'scale', 'setTransform'),
         per('beginPath', 'stroke', 'fill'),
@@ -90,14 +98,14 @@ export function benchReport(reports, version) {
     lines.push(
       '',
       'Profil aur • ' + ranked.length + '/' + profile.length + ' • pikselowe 100%',
-      '3 × 120 chwil po rozgrzewce. Mediany z trzech prób dla pary warstw, bez postaci. Maksimum z 360 próbek.',
+      '3 × 120 chwil po rozgrzewce. Mediany z trzech prób dla pary warstw, bez postaci i atmosfery. Maksimum z 360 próbek.',
       'Wzór | nowa z rysowaniem | samo generowanie (śr. / P95 / maks.) | gotowa | bufory | zakres średnich nowej pary',
     );
     for (const r of ranked)
       lines.push(
         r.name +
           ' (' +
-          'pikselowa' +
+          (r.kind === 'contour' ? 'konturowa' : 'pikselowa') +
           ') | ' +
           ms(r.total) +
           ' | ' +
@@ -174,12 +182,12 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   const profile = button(
     'action',
     'Profil wszystkich aur (' + state.count + ')',
-    '3 przebiegi i zliczanie operacji. Około 50 s przy 57 FPS plus ładowanie',
+    '3 przebiegi i zliczanie operacji. Około 65 s przy 57 FPS plus ładowanie',
   );
   const crowd = button(
     'action',
     'Spotkania i tłum',
-    '1 i 2 postacie w ruchu oraz tłum 50, 100 i 200 osób. Około 72 s przy 57 FPS plus ładowanie',
+    '1 i 2 postacie w ruchu oraz tłum 50, 100 i 200 osób. Około 85 s przy 57 FPS plus ładowanie',
   );
   crowd.id = 'crowd-test';
   const memory = button('action', 'Test pamięci · 90 s', 'Trzy cykle obciążenia i odpoczynku');

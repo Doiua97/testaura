@@ -54,7 +54,7 @@ def check(browser):
         page.evaluate("showOthers(" + str(19 if run else 0) + ")")
         prior = page.evaluate("saved")
         lab.locator("#crowd-test").click()
-        for i in range(270):
+        for i in range(390):
             if run and i % 25 == 0:
                 page.evaluate("n=>{showOthers(n);Engine.map.d={id:n+1}}", (i + 9) % 18)
             if page.evaluate("""()=>{
@@ -65,7 +65,7 @@ def check(browser):
             page.wait_for_timeout(4)
         assert not page.evaluate("running()")
         report = page.evaluate("readReport()")
-        assert "Tłum syntetyczny • 15/15" in report and (
+        assert "Tłum syntetyczny • 18/18" in report and (
             "Tłum względem" in report
         ) == bool(run), (report, errors)
         assert "NaN" not in report and "undefined" not in report
@@ -85,7 +85,7 @@ def check(browser):
         for key, avg, low, high, p95, peak, new in walk:
             assert key.startswith("walk2.") and 0 < avg <= high and low <= avg
             assert p95 > 0 and peak > 0 and new in (144, 288)
-        assert len(entries) == 15
+        assert len(entries) == 18
         for key, avg, low, high, p95, peak, new in entries:
             count, mode = map(int, key.split("-"))
             assert low <= avg <= high and avg > 0 and p95 > 0 and peak > 0
@@ -95,7 +95,7 @@ def check(browser):
             assert [(r[0], r[5], r[6]) for r in entries] == expected
         else:
             expected = [(r[0], r[5], r[6]) for r in entries]
-        assert page.evaluate("requestLog.length===3")
+        assert page.evaluate("requestLog.length===4")
         lab.locator("#crowd-test").click()
         page.evaluate("step()")
         lab.locator("#bench-stop").click()
@@ -125,7 +125,7 @@ def check(browser):
     page.close()
     assert not errors, errors
     print(
-        "PASS 15 scenes and 4 encounters, equal workloads solo and on changing maps, comparison, profile retention, stop, battle, render failure, released canvas"
+        "PASS 18 scenes and 4 encounters, equal workloads solo and on changing maps, comparison, profile retention, stop, battle, render failure, released canvas"
     )
 
 

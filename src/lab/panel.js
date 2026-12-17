@@ -146,7 +146,7 @@ export function createPanel({
     };
   }
   function setScale(v, persist = false) {
-    sizeRow.hidden = !catalog.has(state.id) || state.outlineOnly;
+    sizeRow.hidden = catalog.get(state.id)?.kind !== 'pixel' || state.outlineOnly;
     scaleInput.hidden = scaleInput.disabled = sizeRow.hidden;
     if (sizeRow.hidden) return;
     state.scale = clamp(Number(v) || 100, 65, 145);
@@ -160,6 +160,8 @@ export function createPanel({
     nickCheck.checked = state.nick;
     outlineCheck.disabled = !catalog.has(state.id);
     outlineCheck.checked = state.outlineOnly;
+    for (const key of ['silhouette', 'ground', 'atmosphere'])
+      ui.shadowRoot.getElementById('aura-' + key).disabled = state.outlineOnly;
     change();
     ui.style.setProperty('--al-accent', catalog.get(state.id)?.c || '#a68a56');
     setStatus();
@@ -199,7 +201,7 @@ export function createPanel({
       const group = el('optgroup');
       group.label = name;
       for (const p of items) {
-        const opt = el('option', '', p.name);
+        const opt = el('option', '', p.scene ? p.id.slice(1) + ' · ' + p.name : p.name);
         opt.value = p.id;
         group.append(opt);
       }
@@ -223,6 +225,18 @@ export function createPanel({
       label.append(input, doc.createTextNode(text));
       return { label, input };
     };
+    const extra = ['silhouette', 'ground', 'atmosphere'].map((key, i) => {
+      const item = check(['Sylwetka konturowa', 'Podłoże pod postaciami', 'Atmosfera mapy'][i]);
+      item.input.id = 'aura-' + key;
+      item.input.checked = state[key];
+      item.input.addEventListener('change', () => {
+        state[key] = item.input.checked;
+        save();
+        controls();
+        layout();
+      });
+      return item.label;
+    });
     const nick = check('Animowany nick, poziom i profesja'),
       outline = check('Sam obrys postaci');
     nickCheck = nick.input;
@@ -243,7 +257,7 @@ export function createPanel({
     scaleReset.addEventListener('click', () => setScale(100, true));
     select.addEventListener('change', () => {
       state.id = catalog.has(select.value) ? select.value : 'none';
-      if (state.id === 'none') state.outlineOnly = false;
+      if (state.id === 'none' || catalog.get(state.id)?.kind === 'contour') state.outlineOnly = false;
       resetError();
       save();
       controls();
@@ -291,7 +305,7 @@ export function createPanel({
       el,
       button,
       head,
-      fields: [label, select, sizeRow, scaleInput, outline.label, nick.label],
+      fields: [label, select, sizeRow, scaleInput, outline.label, ...extra, nick.label],
       foot: [status, retry, note, reset],
       state,
       layout,

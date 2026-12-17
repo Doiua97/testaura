@@ -47,7 +47,7 @@ def check(browser, real):
         )
         if not run:
             assert page.evaluate("running()")
-            for _ in range(260):
+            for _ in range(390):
                 done = page.evaluate("""()=>{
                   for(let j=0;j<20&&running()&&!saved.benchmark.crowd;j++)frame();
                   return !running()||!!saved.benchmark.crowd
@@ -56,10 +56,10 @@ def check(browser, real):
                     break
                 page.wait_for_timeout(5)
             assert done and page.evaluate(
-                "running() && saved.benchmark.crowd.rows.length===15"
+                "running() && saved.benchmark.crowd.rows.length===18"
             ), (errors, page.evaluate("ui.querySelector('.bench-status').textContent"))
             assert page.evaluate("saved.benchmark.crowd.encounters.length===4")
-            print("PASS 15 synthetic scenes and 4 encounters", flush=True)
+            print("PASS 18 synthetic scenes and 4 encounters", flush=True)
             if real:
                 page.evaluate("window.handle=setInterval(frame,34)")
                 page.wait_for_function("!running()", timeout=101000)
@@ -78,16 +78,16 @@ def check(browser, real):
         )
         report = page.evaluate("ui.querySelector('.bench-report').value")
         assert (
-            report.count("Profil aur • 20/20") == 1
+            report.count("Profil aur • 26/26") == 1
             and "Operacje poza pomiarem" in report
         )
         assert (
             "undefined" not in report and "NaN" not in report and "Doiua" not in report
         )
-        assert ("20 wspólnych wzorów" in report) == bool(run)
+        assert ("26 wspólnych wzorów" in report) == bool(run)
         assert ("Pierwsze spotkanie •" in report) == (not run)
         assert report.count("| obroty |") == (0 if run else 2)
-        assert ("Tłum syntetyczny • 15/15" in report) == (not run)
+        assert ("Tłum syntetyczny • 18/18" in report) == (not run)
         if not run:
             print(
                 report.split("Tłum syntetyczny")[1].split("Pamięć • 90")[0], flush=True
@@ -98,11 +98,11 @@ def check(browser, real):
             .split("\n\n")[0]
             .splitlines()
         )
-        assert len(rows) == 20 and all(len(line.split(" | ")) == 9 for line in rows)
+        assert len(rows) == 26 and all(len(line.split(" | ")) == 9 for line in rows)
         assert all(int(line.split(" | ")[-2].split("/")[0]) >= 2 for line in rows)
         assert any("Szept głębin" in line and "/4,0/" in line for line in rows)
         saved = page.evaluate("saved")
-        assert len(saved["benchmark"]["rows"]) == 20
+        assert len(saved["benchmark"]["rows"]) == 26
         assert all(
             isinstance(row[0], str)
             and len(row) == 5

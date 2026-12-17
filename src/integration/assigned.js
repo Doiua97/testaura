@@ -15,7 +15,7 @@ export function createAssignedScene({
     if (typeof id === 'number' && (!Number.isSafeInteger(id) || id < 1)) return;
     if (typeof id === 'string' && !/^[1-9][0-9]*$/.test(id)) return;
     const preset = assignments.get(String(id));
-    if (preset?.id && preset.kind === 'pixel') return preset;
+    if (preset?.id && ['pixel', 'contour'].includes(preset.kind)) return preset;
   };
   return createMapAdapter({
     runtime,

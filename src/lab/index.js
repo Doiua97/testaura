@@ -1,4 +1,5 @@
 import { createBench } from './bench.js';
+import { contours } from '../auras/contours.js';
 import { presets } from '../catalog.js';
 import { createEngine } from '../engine/index.js';
 import { createMapAdapter } from '../integration/map.js';
@@ -12,13 +13,19 @@ export function start(host) {
   const win = host.client,
     doc = win.document;
   if (win.__doiuaAuraLab) return;
-  const catalog = new Map(presets.map((p) => [p.id, p]));
-  const groups = [['Aury pikselowe', presets]];
+  const catalog = new Map([...presets, ...contours].map((p) => [p.id, p]));
+  const groups = [
+    ['Aury pikselowe', presets],
+    ['Aury konturowe', contours],
+  ];
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   const saved = host.load() || {};
   const state = {
     id: saved.id === 'none' || catalog.has(saved.id) ? saved.id : 'p01',
     scale: clamp(Number(saved.scale) || 100, 65, 145),
+    silhouette: saved.silhouette !== false,
+    ground: saved.ground !== false,
+    atmosphere: saved.atmosphere !== false,
     nick: saved.nick !== false,
     open: saved.open === true,
     hidden: saved.hidden === true,
@@ -30,8 +37,19 @@ export function start(host) {
   let benchmark = saved.benchmark;
   const save = () => {
     try {
-      const { id, scale, nick, open, hidden, pos } = state;
-      host.save({ id, scale, nick, open, hidden, pos, ...(benchmark ? { benchmark } : {}) });
+      const { id, scale, nick, silhouette, ground, atmosphere, open, hidden, pos } = state;
+      host.save({
+        id,
+        scale,
+        nick,
+        silhouette,
+        ground,
+        atmosphere,
+        open,
+        hidden,
+        pos,
+        ...(benchmark ? { benchmark } : {}),
+      });
     } catch (error) {
       console.warn('[Aura Lab] Zapis:', error);
     }
@@ -54,12 +72,22 @@ export function start(host) {
   const lab = simulation(catalog, state);
   let startupSample = null;
   const clock = () => win.performance.now();
+  let compat;
+  function load(kind) {
+    if (host.splitEffects) return host.loadModule(kind === 'pixel' ? 'classic' : kind);
+    return (compat ??= Promise.resolve()
+      .then(() => host.loadModule('pixel'))
+      .catch((error) => {
+        compat = null;
+        throw error;
+      }));
+  }
   const runtime = createEngine({
     loadModule(kind) {
       const sample = startupSample;
-      if (!sample) return host.loadModule(kind);
+      if (!sample) return load(kind);
       const start = clock();
-      return Promise.resolve(host.loadModule(kind)).then((mod) => {
+      return Promise.resolve(load(kind)).then((mod) => {
         sample.module = clock() - start;
         return mod;
       });

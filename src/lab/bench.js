@@ -24,7 +24,7 @@ export function createBench({
   monitor,
 }) {
   const all = [...catalog.values()];
-  const deck = all;
+  const deck = all.slice().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'contour' ? -1 : 1));
   const state = { running: false, progress: 0, count: all.length, reason: '', reports: {} };
   let suite,
     startup,

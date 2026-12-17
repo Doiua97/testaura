@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Aura Lab — Margonem NI
 // @namespace    https://github.com/Doiua97/testaura
-// @version      0.6.1
+// @version      0.6.2
 // @description  Lokalne laboratorium aur pikselowych dla Margonem NI.
 // @author       Doiua
 // @match        https://*.margonem.pl/*
@@ -55,7 +55,7 @@
     if (manifest.contract !== 1 || !/^[a-f0-9]{40}$/.test(manifest.revision)) throw Error('Niezgodny manifest Aura Lab');
     async function read(path,signal) {
         const expected = manifest.files[path];
-        if (!/^dist\/(lab|pixel)\.js$/.test(path) ||
+        if (!/^dist\/(lab|pixel|classic|map)\.js$/.test(path) ||
             !/^[a-f0-9]{64}$/.test(expected)) throw Error('Nieznany plik Aura Lab');
         const bytes = await download(manifest.revision + '/' + path,signal);
         const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
@@ -70,7 +70,7 @@
     const lab = await loadModule('lab');
     if (lab.version !== manifest.version) throw Error('Niezgodna wersja Aura Lab');
     if (!lifetime.signal.aborted) lab.start({
-        client, loadModule,
+        client, loadModule, splitEffects: true,
         load: () => GM_getValue('aura-lab',{}),
         save: value => GM_setValue('aura-lab',value),
         menu: (name,fn) => GM_registerMenuCommand(name,fn),

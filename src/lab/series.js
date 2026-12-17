@@ -31,7 +31,18 @@ export function makeProfiles(catalog, id) {
     };
   }
   const rank = ranks();
-  return scenarios.map(([title, mode, scale, crowd = false], i) => {
+  const plan =
+    hero.kind === 'contour'
+      ? [
+          ['Sylwetka', 'body', 100],
+          ['Sylwetka i podłoże', 'ground', 100],
+          ['Pełna aura z atmosferą', 'full', 100],
+          ['Sam obrys postaci', 'outline', 100],
+          ['Grupa konturowa', 'full', 100, true],
+          ['Wspólna aura', 'same', 100, true],
+        ]
+      : scenarios;
+  return plan.map(([title, mode, scale, crowd = false], i) => {
     return {
       number: i + 1,
       title,
@@ -40,6 +51,8 @@ export function makeProfiles(catalog, id) {
       scale,
       crowd,
       outlineOnly: mode === 'outline',
+      ground: mode !== 'body',
+      atmosphere: mode === 'full' || mode === 'same',
       resolve(actor, self) {
         if (self || mode === 'same') return hero;
         return crowd ? cards[rank(actor) % cards.length] : undefined;
@@ -224,6 +237,9 @@ export function createSeries({ now, catalog, settings, runtime }) {
     check,
     cancel,
     confirm,
+    get contour() {
+      return catalog.get(settings.id)?.kind === 'contour';
+    },
     get profile() {
       return profile;
     },

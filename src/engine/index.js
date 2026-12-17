@@ -1,78 +1,115 @@
-// One lazy module for all pixel patterns, including the outline preview.
+// One lifecycle for both families. A failed transfer never blocks the other family.
 export function createEngine({ loadModule, notify = () => {} }) {
-  let renderer,
-    pending = false,
-    failed = false,
-    closed = false;
-  const wanted = new Set();
-  function load() {
-    if (closed || !wanted.size || renderer || pending || failed) return;
-    pending = true;
-    Promise.resolve()
-      .then(() => loadModule('pixel'))
-      .then((mod) => {
-        if (closed) return;
-        renderer = mod.createRenderer();
-        renderer.setActiveCount?.(wanted.size);
-      })
-      .catch((error) => {
-        if (!closed) {
-          failed = true;
-          console.warn('[Aura Lab]', error);
-        }
-      })
-      .finally(() => {
-        pending = false;
-        if (!closed) notify();
-      });
+  let closed = false;
+  function family(module, factory) {
+    let renderer = null,
+      pending = false,
+      failed = false;
+    const wanted = new Set();
+    function load() {
+      if (closed || !wanted.size || renderer || pending || failed) return;
+      pending = true;
+      Promise.resolve()
+        .then(() => loadModule(module))
+        .then((mod) => {
+          if (closed) return;
+          renderer = mod[factory]();
+          renderer.setActiveCount?.(wanted.size);
+        })
+        .catch((error) => {
+          if (!closed) {
+            failed = true;
+            console.warn('[Aura Lab]', error);
+          }
+        })
+        .finally(() => {
+          pending = false;
+          if (!closed) notify();
+        });
+    }
+    return {
+      wanted,
+      load,
+      get renderer() {
+        return renderer;
+      },
+      get pending() {
+        return pending && !closed;
+      },
+      get error() {
+        return failed && wanted.size > 0;
+      },
+      retry() {
+        failed = false;
+        load();
+      },
+      close() {
+        renderer = null;
+      },
+    };
   }
+  const pixel = family('pixel', 'createRenderer'),
+    contour = family('map', 'createMapRenderer');
+  const modules = [pixel, contour];
+  const of = (p) => (p?.kind === 'pixel' ? pixel : p?.kind === 'contour' ? contour : null);
+  const last = [];
   function request(presets) {
     if (closed) return;
-    if (presets.length === wanted.size) {
+    if (last.length === presets.length) {
       let i = 0;
-      for (const id of wanted) {
-        if (presets[i]?.id !== id || presets[i]?.kind !== 'pixel') break;
-        i++;
-      }
-      if (i === presets.length) return;
+      while (i < last.length && last[i] === presets[i]) i++;
+      if (i === last.length) return;
     }
-    const before = wanted.size;
-    wanted.clear();
-    for (const p of presets) if (p?.kind === 'pixel') wanted.add(p.id);
-    if (before !== wanted.size) renderer?.setActiveCount?.(wanted.size);
-    load();
+    last.length = presets.length;
+    for (let i = 0; i < last.length; i++) last[i] = presets[i];
+    for (const entry of modules) entry.wanted.clear();
+    for (const p of presets) of(p)?.wanted.add(p.id);
+    for (const entry of modules) {
+      entry.renderer?.setActiveCount?.(entry.wanted.size);
+      entry.load();
+    }
+  }
+  function clear() {
+    for (const mod of modules) mod.renderer?.reset();
   }
   function reset(keep) {
-    renderer?.reset();
+    clear();
     request(keep ? [keep] : []);
   }
   return {
     request,
     reset,
     suspend: () => reset(),
-    setTrial: () => renderer?.reset(),
+    setTrial: clear,
     dispose() {
       reset();
       closed = true;
-      renderer = null;
+      for (const mod of modules) mod.close();
     },
-    ready: (p) => p?.kind === 'pixel' && !!renderer,
-    renderer: () => renderer,
-    loading: () => Number(pending && !closed),
-    hasErrors: () => failed && !!wanted.size,
-    failed: (id) => failed && wanted.has(id),
+    ready: (p) => !!of(p)?.renderer,
+    renderer: (p) => of(p)?.renderer,
+    loading: () => Number(pixel.pending) + Number(contour.pending),
+    hasErrors: () => pixel.error || contour.error,
+    failed: (id) => modules.some((m) => m.error && m.wanted.has(id)),
     retry() {
-      failed = false;
-      load();
+      for (const m of modules) m.retry();
       notify();
     },
-    prune: (t) => renderer?.prune?.(t),
-    stats: () => ({
-      pixelBytes: renderer?.bytes?.() ?? 0,
-      geometryBytes: renderer?.geometryBytes?.() ?? 0,
-      buffers: renderer?.layers?.() ?? 0,
-      loading: Number(pending && !closed),
-      errors: Number(failed && !!wanted.size),
-    }),
+    prune(t) {
+      for (const m of modules) m.renderer?.prune?.(t);
+    },
+    stats() {
+      const a = pixel.renderer,
+        b = contour.renderer,
+        mapBytes = b?.bytes?.() ?? 0;
+      return {
+        pixelBytes: (a?.bytes?.() ?? 0) + mapBytes,
+        mapBytes,
+        geometryBytes: (a?.geometryBytes?.() ?? 0) + (b?.geometryBytes?.() ?? 0),
+        buffers: (a?.layers?.() ?? 0) + (b?.layers?.() ?? 0),
+        loading: Number(pixel.pending) + Number(contour.pending),
+        errors: Number(pixel.error) + Number(contour.error),
+      };
+    },
   };
 }

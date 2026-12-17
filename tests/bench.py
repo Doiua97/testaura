@@ -61,10 +61,10 @@ def check(browser, real):
             page.wait_for_timeout(12)
         result = page.evaluate("report()")
         assert (
-            "20/20" in result
-            and result.count("(pikselowa)") == 20
+            "26/26" in result
+            and result.count("(pikselowa)") == 20 and result.count("(konturowa)") == 6
         ), (result, errors)
-        print("PASS 20/20 profiles with warm-up and both layers")
+        print("PASS 26/26 profiles with warm-up and both layers")
         begin("memory-test")
         for i in range(460):
             if i == 47:
@@ -78,7 +78,7 @@ def check(browser, real):
         result = page.evaluate("report()")
         print(result.split("Pamięć •")[-1], flush=True)
         assert (
-            "20/20" in result
+            "26/26" in result
             and "zmiany mapy 1" in result
             and result.count("stabilna scena tak") == 3
         )

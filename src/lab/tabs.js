@@ -43,6 +43,8 @@ export function tabs({
   which.htmlFor = mode.id;
   for (const [key, text] of [
     ['pixel', 'Losowe • pikselowe'],
+    ['contour', 'Losowe • konturowe'],
+    ['mixed', 'Losowe • wszystkie'],
     ['same', 'Taka jak moja'],
   ]) {
     const opt = el('option', '', text);

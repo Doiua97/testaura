@@ -3,6 +3,7 @@ import { summarize } from './probe.js';
 export const traceFrames = 12;
 const methods = [
   'fillRect',
+  'putImageData',
   'drawImage',
   'save',
   'restore',

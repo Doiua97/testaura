@@ -92,7 +92,7 @@ export function createMapAdapter({
   const facing = createFacing();
   const cadence = createCadence();
   const sample = samples(),
-    cost = { scene: 0, pixel: 0 };
+    cost = { scene: 0, pixel: 0, sky: 0 };
   let slotPeak = 0,
     pruneAt = 0,
     trial = null;
@@ -116,6 +116,34 @@ export function createMapAdapter({
     groups: 0,
     level: 0,
     skipped: 0,
+  };
+  // The sky belongs to the viewport. Only one drawable can reach the renderer.
+  let owner = null,
+    nearest = Infinity,
+    skyFailed = false;
+  const sky = {
+    getAlwaysDraw: () => true,
+    getOrder() {
+      return this.order;
+    },
+    draw(g) {
+      if (!owner?.hero || skyFailed) return;
+      const before = measuring ? now() : 0;
+      g.save();
+      try {
+        const scale = g.getTransform?.();
+        const w = g.canvas.width / (scale?.a || 1),
+          h = g.canvas.height / (scale?.d || 1);
+        owner.renderer.sky(g, owner.p, owner.t, w, h);
+        metrics.skies++;
+      } catch (error) {
+        skyFailed = true;
+        onError(error, owner.p);
+      } finally {
+        g.restore();
+        if (measuring) cost.sky += now() - before;
+      }
+    },
   };
   function slot() {
     // The map already isolates every draw with save/restore, including errors.
@@ -186,6 +214,10 @@ export function createMapAdapter({
       metrics.groups =
       metrics.skipped =
         0;
+    owner = null;
+    nearest = Infinity;
+    metrics.skies = 0;
+    metrics.skyId = null;
     seen.clear();
     wanted.length = 0;
     cadence.begin();
@@ -195,7 +227,7 @@ export function createMapAdapter({
     since = previous = null;
     Object.assign(metrics, sample.summary());
     metrics.level = 0;
-    cost.scene = cost.pixel = 0;
+    cost.scene = cost.pixel = cost.sky = 0;
     facing.clear();
     cadence.reset();
     slotPeak = pruneAt = 0;
@@ -206,6 +238,7 @@ export function createMapAdapter({
     resetClock();
     slots.length = 0;
     broken.clear();
+    skyFailed = false;
     trial = null;
     runtime.reset(keep);
     mapKey = null;
@@ -280,7 +313,7 @@ export function createMapAdapter({
         since = tm;
       }
     }
-    cost.scene = cost.pixel = 0;
+    cost.scene = cost.pixel = cost.sky = 0;
     clear();
     const nextTrial = comparison?.profile ?? null;
     if (nextTrial !== trial) {
@@ -312,7 +345,12 @@ export function createMapAdapter({
       else if (!position(h, f)) return false;
       const factor = Math.max(0.8, Math.min(1.5, f.height / spriteCell.height));
       // Retain partially visible rings and ornaments at the edges.
-      const pad = Math.max(136, Math.ceil((126 * factor * (view.scale ?? 100)) / 100) + 20);
+      const p = self ? current : choose(h, false);
+      if (!p || broken.has(p.id)) return false;
+      const pad =
+        p.kind === 'contour'
+          ? Math.ceil(180 * factor) + 20
+          : Math.max(136, Math.ceil((126 * factor * (view.scale ?? 100)) / 100) + 20);
       if (
         f.x + pad < 0 ||
         f.x - pad > width ||
@@ -322,13 +360,15 @@ export function createMapAdapter({
         metrics.skipped++;
         return false;
       }
-      const p = self ? current : choose(h, false);
-      if (!p || broken.has(p.id)) return false;
       f.outlineOnly = !!(p.outlineOnly || view.outlineOnly);
-      f.scale = f.outlineOnly ? 1 : (factor * (view.scale ?? 100)) / 100;
+      f.ground = view.ground !== false;
+      f.scale = f.outlineOnly ? 1 : p.kind === 'contour' ? factor : (factor * (view.scale ?? 100)) / 100;
       const distance = hasHero && !self ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
       f.self = self;
-      f.facing = !f.outlineOnly && settings.directional !== false ? facing.get(h, f.rx, f.ry) : 0;
+      f.facing =
+        !f.outlineOnly && p.kind !== 'contour' && settings.directional !== false
+          ? facing.get(h, f.rx, f.ry)
+          : 0;
       f.group = cadence.add(p, distance, self, f);
       metrics.visible++;
       if (!runtime.ready(p)) return true;
@@ -337,6 +377,22 @@ export function createMapAdapter({
       f.p = p;
       f.renderer = runtime.renderer(p);
       f.hero = h;
+      if (
+        p.kind === 'contour' &&
+        !f.outlineOnly &&
+        view.atmosphere !== false &&
+        !skyFailed &&
+        f.x >= 0 &&
+        f.x < width &&
+        f.y >= 0 &&
+        f.y - f.height < height
+      ) {
+        const rank = self ? -1 : distance;
+        if (rank < nearest || (rank === nearest && p.id < owner.p.id)) {
+          owner = f;
+          nearest = rank;
+        }
+      }
       f.opacity = !self && selfDrawn && distance < 1.25 ? 0.48 + (0.52 * distance) / 1.25 : 1;
       metrics.drawn++;
       metrics.pixel++;
@@ -377,8 +433,22 @@ export function createMapAdapter({
       back.ry = front.ry = f.ry;
       back.order = f.order - 0.01;
       front.order = f.order + 0.01;
-      if (f.outlineOnly) e.renderer.add(back);
+      if (f.p.kind === 'contour' && !f.outlineOnly) {
+        // Ground under the actors, ornament and alpha outline immediately behind the wearer.
+        back.order = -0.5;
+        front.order = f.order - 0.005;
+        if (f.ground && view.silhouette !== false) e.renderer.add(back, front);
+        else if (f.ground) e.renderer.add(back);
+        else if (view.silhouette !== false) e.renderer.add(front);
+      } else if (f.outlineOnly) e.renderer.add(back);
       else e.renderer.add(back, front);
+    }
+    if (owner) {
+      metrics.skyId = owner.p.id;
+      sky.rx = owner.rx;
+      sky.ry = owner.ry;
+      sky.order = (e.renderer.getHighestOrderWithoutSort?.() ?? 20007) + 1;
+      e.renderer.add(sky);
     }
   }
   return {
@@ -400,6 +470,7 @@ export function createMapAdapter({
     metrics,
     retry() {
       broken.clear();
+      skyFailed = false;
       runtime.retry();
     },
   };

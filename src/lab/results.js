@@ -63,6 +63,8 @@ export function formatReport(state, version) {
         ms(a.ms) +
         ' • pikselowe ' +
         ms(a.pixelMs) +
+        ' • atmosfera ' +
+        ms(a.skyMs ?? 0) +
         ' • scena ' +
         ms(a.sceneMs),
       'Warstwy aur  rysowania ' +
@@ -99,9 +101,10 @@ export function formatReport(state, version) {
 export function results({ el, button, layout, comparison, version, win, setStatus, test }) {
   const state = comparison.state;
   const help = el('div', 'test-help');
+  const intro = el('div');
   help.append(
     el('strong', '', '6 automatycznych prób'),
-    el('div', '', '1–3   Własna aura w skali 65%, 100% i 145%'),
+    intro,
     el('div', '', '4   Sam obrys sylwetki'),
     el('div', '', '5–6   Grupa z różnymi aurami i z jednym wzorem'),
     el(
@@ -184,6 +187,10 @@ export function results({ el, button, layout, comparison, version, win, setStatu
     const running = state.running;
     const hasRows = !running && state.rows.length > 0;
     help.hidden = running || hasRows;
+    if (!help.hidden)
+      intro.textContent = comparison.contour
+        ? '1–3   Sylwetka, dodanie podłoża, pełna atmosfera'
+        : '1–3   Własna aura w skali 65%, 100% i 145%';
     progress.hidden = phase.hidden = population.hidden = !running;
     table.hidden = copy.hidden = warnings.hidden = !hasRows;
     action.disabled = !running && (!d.connected || d.fault);

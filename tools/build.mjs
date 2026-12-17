@@ -86,7 +86,12 @@ function hash(path) {
   if (bytes.length > 2097152 || !bytes.length) throw Error('Size outside loader limits: ' + path);
   files[path] = createHash('sha256').update(bytes).digest('hex');
 }
-for (const [name, entry] of Object.entries({ lab: 'lab/index', pixel: 'engine/pixel' })) {
+for (const [name, entry] of Object.entries({
+  lab: 'lab/index',
+  classic: 'engine/pixel',
+  map: 'engine/map',
+  pixel: 'engine/compat',
+})) {
   const outfile = 'dist/' + name + '.js';
   const output = await build({
     entryPoints: ['src/' + entry + '.js'],
