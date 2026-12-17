@@ -110,8 +110,9 @@ window.verifyDirections = async () => {
   for (const dir of [1, 2, 3]) paint(p, dir);
   const up = paint(p, 3, 1, true);
   check(count(up, -5, -9, 10, 6, 145) > count(down, -5, -9, 10, 6, 145) + 15, 'tail roots missing');
-  check(!count(up, -4, -26, 8, 5, 145), 'solid band on upper back');
-  check(!count(up, -9, -42, 18, 14), 'tail covers head');
+  check(count(up, -4, -26, 8, 5, 145) > 20, 'gap in the middle of the fan');
+  check(count(up, -9, -42, 18, 14, 145) > 65, 'central tail clipped at head');
+  check(!count(paint(p, 3), -50, -60, 100, 50, 145), 'duplicate tails behind actor');
   const all = pix.bytes();
   check(all > one, 'profile bytes not counted');
   pix.prune(0);
@@ -152,6 +153,7 @@ window.verifyDirections = async () => {
         f.facing = 3;
         const tails = crop(p, f, t);
         let hips = 0,
+          crown = 0,
           covered = 0,
           total = 0;
         for (let j = 3; j < tails.length; j += 4) {
@@ -161,10 +163,26 @@ window.verifyDirections = async () => {
           if (tails[j] < 150 || tails[j] <= dust[j] + 10) continue;
           if (x < 8.5 && y >= 10 && y < 28) covered++;
           if (x < 3 && y >= 4 && y < 9) hips++;
-          check(!(x < 8.5 && y >= 27 && y < 43), 'tail above shoulders');
-          check(!(x < 4 && y >= 16 && y < 27), 'band across middle of back');
+          if (x < 5 && y >= 28 && y < 37) crown++;
         }
-        check(hips > 5 && covered < 0.65 * total, 'hip anchor ' + [height, scale, i, hips, covered, total]);
+        check(
+          hips > 5 && covered > 0.6 * total && crown > 8,
+          'incomplete rear fan ' + [height, scale, i, hips, covered, total, crown],
+        );
+        // The dust mask is rasterized before or after scaling, depending on reuse.
+        // Compare the fan only where neither particle layer contributes a pixel.
+        const own = crop(p, { ...f, self: true }, t);
+        const ownDust = crop(p, { ...f, self: true, facing: 0 }, t);
+        for (let k = 3; k < tails.length; k += 4) {
+          if (dust[k] || ownDust[k]) continue;
+          check(
+            tails[k] === own[k] &&
+              tails[k - 1] === own[k - 1] &&
+              tails[k - 2] === own[k - 2] &&
+              tails[k - 3] === own[k - 3],
+            'shared fan differs from own fan ' + [height, scale, i, k],
+          );
+        }
         for (const dir of [1, 2]) {
           f.facing = dir;
           checkProfile(p, f, t, 1 / 8);
@@ -245,7 +263,7 @@ window.verifyDirections = async () => {
     n = view('N'),
     w = view('W'),
     e = view('E');
-  check(n.body > s.body + 20 && !n.head && !n.upper, 'NI z-order ' + JSON.stringify([s, n]));
+  check(n.body > s.body + 20 && n.head > 45 && n.upper > 10, 'NI z-order ' + JSON.stringify([s, n]));
   check(w.right > 3 * w.left && e.left > 3 * e.right, 'NI profile');
   check(JSON.stringify(e) === JSON.stringify(view('E', 50)), 'camera turn');
   check(

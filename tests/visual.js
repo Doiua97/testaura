@@ -85,14 +85,14 @@ window.compareLayers = async (ticks) => {
           result.layers++;
         }
       }
-      // HD must match the pre-turn view. Check the two new attachments in directions.js.
+      // Only the rear fan changes in 0.17.3. Test that view in directions.js.
       for (const facing of [1, 2, 3]) {
         for (let j = 0; j < 12; j++) {
           const height = [40, 48, 64][j % 3];
           const scale = (height / 48) * (kind === 'hd' ? 0.7 : [0.65, 1, 1.45, 1][j % 4]);
           const ratio = scale * [1, 0.8, 1.2][j % 3];
           for (const front of [false, true]) {
-            if ((p.id === 'p01' || p.id === 'p19') && (facing === 3 || !front)) continue;
+            if (p.id === 'p01' && facing === 3) continue;
             const [a, b] = renderers.map((r, i) =>
               aura((g) => {
                 g.setTransform(ratio, 0, 0, ratio, 192, 238);

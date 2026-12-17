@@ -38,6 +38,8 @@ for (const kind of ['hd', 'pixel']) {
         !Number.isFinite(back.height) ||
         back.height < 0 ||
         back.height > 1 ||
+        (back.nearOnly !== undefined && typeof back.nearOnly !== 'boolean') ||
+        (back.nearOnly && back.overhead) ||
         (back.overhead !== undefined && typeof back.overhead !== 'boolean') ||
         (back.side !== undefined && (!Number.isFinite(back.side) || back.side < 0 || back.side > 1)))
     )

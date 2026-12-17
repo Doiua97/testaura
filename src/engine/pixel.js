@@ -91,6 +91,7 @@ export function createRenderer() {
       base.idle = null;
       fresh = updateLayer(active, base, t, false, frame, render);
       ctx.drawImage(base.g.canvas, -44, -62);
+      if (!side && back?.nearOnly) return fresh;
       // A shared ornament stays above the head as the attachment turns below it.
       if (back?.overhead) {
         const sky = (poses[1] ??= createPose(p, 1));
@@ -101,7 +102,7 @@ export function createRenderer() {
       }
     }
     if (front && side) return false;
-    const slot = side && (p.mount.profile || back) ? 2 : front && back ? 3 : 1;
+    const slot = side && (p.mount.profile || back) ? 2 : front && back && !back.nearOnly ? 3 : 1;
     const layer = (poses[slot] ??= createPose(p, slot));
     layer.idle = null;
     fresh = updateLayer(active, layer, t, false, frame, render) || fresh;
@@ -158,6 +159,8 @@ export function createRenderer() {
     try {
       ctx.imageSmoothingEnabled = false;
       const scale = frame.scale;
+      // Only the shared particles need a head cutout over a full foreground attachment.
+      const deferClip = clip && frame.facing === 3 && p.mount?.back?.nearOnly;
       if (clip) {
         if (layer.clipHead !== head) {
           const path = new Path2D();
@@ -166,9 +169,10 @@ export function createRenderer() {
           layer.clipHead = head;
           layer.clip = path;
         }
-        ctx.clip(layer.clip, 'evenodd');
+        if (!deferClip) ctx.clip(layer.clip, 'evenodd');
       }
       if (mounted) generated = attachment(ctx, active, t, front, frame) || generated;
+      if (deferClip) ctx.clip(layer.clip, 'evenodd');
       if (!mounted || front) {
         if (!mounted && frame.facing) {
           ctx.save();

@@ -9,7 +9,7 @@ export const preset = {
   above: 78,
   below: 11,
   kind: 'pixel',
-  mount: { ground: 24, profile: true, back: { pivot: 14, height: 0.125, side: 0.1 } },
+  mount: { ground: 24, profile: true, back: { pivot: 14, height: 0.125, side: 0.1, nearOnly: true } },
   order: 0,
 };
 import { PI, sin, cos, pow, white, fract } from '../../effects/math.js';
@@ -57,11 +57,8 @@ export function draw({
   const shine = l.subarray(40),
     outer = p.subarray(36),
     inner = q.subarray(0, 16);
-  // When looking north the two outer pairs wrap around the hips.
-  // Keep each curve intact from its root to its tip.
   for (let i = -4; i <= 4; i++) {
     const outerPair = Math.abs(i) >= 3;
-    if (backLayer && backLayer !== (outerPair ? 'near' : 'far')) continue;
     const a = i * (0.373 + 0.036 * b) + 0.064 * sin(3 * t + i),
       r = 43 + 4 * cos(i * 2 + t * 3) + 8 * b;
     const sway = 0.09 * sin(2 * t + i);

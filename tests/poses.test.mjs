@@ -39,19 +39,19 @@ test('the rear and side fans share a low root, clear the ground and keep nine fu
     draw(tools);
     return curves;
   };
-  assert.deepEqual(poseRoles(preset.mount), ['far', 'profile', 'near']);
+  assert.deepEqual(poseRoles(preset.mount), ['near', 'profile']);
   for (let i = 0; i < 120; i++) {
     const t = i / 30;
     const all = paths(t),
-      far = paths(t, 'far'),
       near = paths(t, 'near'),
       profile = paths(t, 'profile');
     // Each tail has two long outline paths and one highlight of equal length.
     assert.equal(all.length, 27);
-    assert.deepEqual(far, all.slice(6, 21));
-    assert.deepEqual(radii(near), radii([...all.slice(0, 6), ...all.slice(21)]));
+    assert.equal(near.length, 27);
+    assert.deepEqual(near.slice(6, 21), all.slice(6, 21));
+    assert.deepEqual(radii(near), radii(all));
     assert.deepEqual(radii(profile), radii(all));
-    for (const curve of [...far, ...near, ...profile]) {
+    for (const curve of [...near, ...profile]) {
       for (let j = 1; j < curve.length; j += 2) {
         const y = curve[j] + preset.mount.back.pivot;
         assert.ok(y * 1.45 < 48 * preset.mount.back.height - 1, 'ribbon reaches the ground');
