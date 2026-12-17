@@ -69,7 +69,7 @@ test('complete simulation has matched callbacks, a single sky, no other players 
     },
   });
   let data;
-  for (let f = 0; f < 12500 && !data; f++) {
+  for (let f = 0; f < 16500 && !data; f++) {
     time += 17;
     data = replay.next({}, false);
   }
@@ -84,6 +84,12 @@ test('complete simulation has matched callbacks, a single sky, no other players 
     assert.ok(row.skies === 0 || row.skies === 120 * row.rounds);
     assert.equal(row.entryGap, 17);
   }
+  assert.deepEqual(
+    data.breakdown.waves.map((r) => r.count),
+    [1, 20, 50, 100, 200],
+  );
+  assert.equal(data.breakdown.rows.length, 8);
+  assert.ok(data.rows.every((row) => row.worstJS.gap === 17 && row.worstGap.frame === 1));
   const lines = [];
   replayReport(lines, data);
   assert.doesNotMatch(lines.join(' '), /undefined|NaN|Infinity|niepełna/);
@@ -103,4 +109,15 @@ test('GPU feature denial stays local to the optional control', () => {
   assert.equal(probe.next().reason, 'disabled');
   probe.dispose();
   probe.dispose();
+});
+
+test('200-person cases repeat three times and vary only the phases of the same costumes', () => {
+  const fixed = scenarios(catalog, 1280, 720);
+  for (const styles of [8, 200]) {
+    const pair = fixed.filter((c) => c.styles === styles && c.count === 200);
+    assert.equal(pair.length, 2);
+    assert.ok(!pair[0].stagger && pair[1].stagger);
+    assert.ok(pair.every((c) => c.rounds === 3));
+    for (let slot = 0; slot < 200; slot++) assert.equal(pair[0].resolve({ slot }), pair[1].resolve({ slot }));
+  }
 });

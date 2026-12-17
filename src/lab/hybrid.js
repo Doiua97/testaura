@@ -1,3 +1,4 @@
+import { atlasTrial } from './atlas-trial.js';
 import { frameTrial } from './frame-trial.js';
 import { captureRects } from './rectangles.js';
 // Diagnostic only. Two private sources, each copied into its own Canvas 2D
@@ -35,7 +36,7 @@ export function createHybrid(doc, now, patterns = [], contours = []) {
     canvases.push(c);
     return c;
   }
-  let gl, buffer, program, full;
+  let gl, buffer, program, full, frames, atlas;
   const shaders = [];
   const rows = [];
   let phase = 0,
@@ -43,6 +44,8 @@ export function createHybrid(doc, now, patterns = [], contours = []) {
     plain = [],
     batch = [];
   function dispose() {
+    atlas?.dispose();
+    atlas = null;
     full?.dispose();
     full = null;
     if (gl) {
@@ -154,11 +157,20 @@ export function createHybrid(doc, now, patterns = [], contours = []) {
         if (gl.isContextLost()) throw Error('WebGL 2');
         if (phase === total) {
           try {
-            full ??= frameTrial(doc, now, gl, source, [...patterns, ...contours]);
-            const frames = full.next();
-            if (frames) return { rows, init, samples, frames };
+            if (!frames) {
+              full ??= frameTrial(doc, now, gl, source, [...patterns, ...contours]);
+              frames = full.next();
+              if (frames) {
+                full.dispose();
+                full = null;
+              }
+              return;
+            }
+            atlas ??= atlasTrial(doc, now, gl, source, contours);
+            const retained = atlas.next();
+            if (retained) return { rows, init, samples, frames, retained };
           } catch {
-            return { rows, init, samples, failed: true };
+            return { rows, init, samples, frames, failed: true };
           }
           return;
         }

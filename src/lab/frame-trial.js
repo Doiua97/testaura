@@ -13,8 +13,11 @@ function stats(values) {
 
 // Offload consecutive runs of axis-aligned colour fills. Preserve gradients,
 // transforms, clipping and ordering by flushing before every other operation.
-function recorder(gl, source) {
+function recorder(gl, source, threshold) {
   const values = new Float32Array(4096 * 8);
+  const styles = new Array(4096),
+    alphas = new Float64Array(4096),
+    inks = new Map();
   let batches = 0,
     boxes = 0;
   function canvas(c) {
@@ -28,6 +31,22 @@ function recorder(gl, source) {
       m;
     function flush() {
       if (!count) return;
+      if (count < threshold) {
+        save();
+        try {
+          identity();
+          for (let i = 0; i < count; i++) {
+            if (!i || styles[i] !== styles[i - 1]) g.fillStyle = styles[i];
+            if (!i || alphas[i] !== alphas[i - 1]) g.globalAlpha = alphas[i];
+            const k = i * 8;
+            fill(values[k], values[k + 1], values[k + 2], values[k + 3]);
+          }
+        } finally {
+          restore();
+        }
+        count = 0;
+        return;
+      }
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.bufferData(gl.ARRAY_BUFFER, values, gl.STREAM_DRAW, 0, count * 8);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
@@ -93,8 +112,16 @@ function recorder(gl, source) {
         flush();
         return fill(x, y, w, h);
       }
-      const rgb = parseInt(col.slice(1), 16),
-        k = count * 8;
+      if (threshold > 1) {
+        styles[count] = col;
+        alphas[count] = g.globalAlpha;
+      }
+      let rgb = inks.get(col);
+      if (rgb === undefined) {
+        rgb = parseInt(col.slice(1), 16);
+        inks.set(col, rgb);
+      }
+      const k = count * 8;
       values[k] = x + m.e;
       values[k + 1] = y + m.f;
       values[k + 2] = w;
@@ -181,7 +208,10 @@ export function frameTrial(doc, now, gl, source, jobs) {
     check = make(true),
     layers = [make(), make(), make()],
     pair = layers.slice(1);
-  const plan = [...jobs.filter((j) => j.p.kind === 'pixel').map((j) => ({ ...j, batch: true })), ...jobs];
+  const plan = [
+    ...[1, 256].flatMap((batch) => jobs.filter((j) => j.p.kind === 'pixel').map((j) => ({ ...j, batch }))),
+    ...jobs,
+  ];
   let composite,
     plain,
     other,
@@ -216,7 +246,7 @@ export function frameTrial(doc, now, gl, source, jobs) {
     if (!plain) {
       plain = renderer.fork();
       other = renderer.fork();
-      if (batch) observer = recorder(gl, source);
+      if (batch) observer = recorder(gl, source, batch);
       else composite ??= compositor(gl, source);
       base = [];
       candidate = [];
@@ -273,10 +303,12 @@ export function frameTrial(doc, now, gl, source, jobs) {
       if (mismatch) changed++;
     }
     if (++tick === samples) {
-      if (batch && !observer.boxes) throw Error('empty batch');
+      if (batch === 1 && !observer.boxes) throw Error('empty batch');
       rows.push({
         name: p.name,
-        mode: batch ? 'prostokąty' : 'tekstury',
+        mode: batch === 256 ? 'serie ≥256' : batch ? 'prostokąty' : 'tekstury',
+        transfers: observer?.batches,
+        boxes: observer?.boxes,
         plain: stats(base),
         hybrid: stats(candidate),
         changed,

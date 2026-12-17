@@ -171,7 +171,7 @@ test('pooling the same total walking reserve eliminates rebuilds for Mix 200 wit
 });
 
 test('the walking reserve grows for recurring misses and releases extra poses after stopping', () => {
-  for (const c of cases.filter((c) => c.count === 200 && c.styles)) {
+  for (const c of cases.filter((c) => c.count === 200 && c.styles && !c.stagger)) {
     const make = (width, height) => ({
       canvas: { width, height },
       save() {},
@@ -289,4 +289,27 @@ test('the first atlas and layers use separate idle slots, disabled sky does no w
   q.add(p, false);
   q.step(1, { timeRemaining: () => 10 });
   assert.deepEqual(order, ['sky', 'art', 'art']);
+});
+
+test('staggered walks spread the burst while keeping three cells and every actor', () => {
+  const sync = actors(doc, 200, 8),
+    spread = actors(doc, 200, 8, true);
+  const last = [[], []],
+    peak = [0, 0],
+    total = [0, 0];
+  for (let i = 0; i <= 36; i++) {
+    for (const [k, rig] of [sync, spread].entries()) {
+      let changes = 0;
+      for (const a of rig.place(i, 1280, 720)) {
+        if (i && last[k][a.slot] !== a.cell) changes++;
+        last[k][a.slot] = a.cell;
+      }
+      peak[k] = Math.max(peak[k], changes);
+      total[k] += changes;
+    }
+  }
+  assert.deepEqual(peak, [200, 34]);
+  assert.deepEqual(total, [1200, 1200]);
+  sync.dispose();
+  spread.dispose();
 });

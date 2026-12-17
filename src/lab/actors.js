@@ -1,7 +1,7 @@
 import { walkingSheet } from './encounters.js';
 
 // One or more independent sheets with three cells each. These objects never enter the game's player registry.
-export function actors(doc, count, styles = 1) {
+export function actors(doc, count, styles = 1, stagger = false) {
   const sheets = Array.from({ length: styles }, (_, i) => walkingSheet(doc, i));
   const list = Array.from({ length: count }, (_, slot) => ({
     slot,
@@ -38,8 +38,9 @@ export function actors(doc, count, styles = 1) {
       );
       a.rx = a.x / 32;
       a.ry = a.y / 32;
-      a.cell = move ? (Math.floor(tick / 6) + i) % 3 : 0;
-      a.dir = a.d.dir = move ? (Math.floor(tick / 15) + i) % 4 : 0;
+      const step = stagger ? tick + (i % 6) : tick;
+      a.cell = move ? (Math.floor(step / 6) + i) % 3 : 0;
+      a.dir = a.d.dir = move ? (Math.floor((tick + (stagger ? i % 15 : 0)) / 15) + i) % 4 : 0;
     }
     return list;
   }

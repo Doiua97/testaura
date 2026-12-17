@@ -178,7 +178,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   const help = el(
     'div',
     'note',
-    'Pełny test trwa ok. 7 min przy 57 FPS plus ładowanie. Symuluje ruch, tłum, atmosferę i pamięć bez innych graczy. Pozostaw kartę i panel otwarte.',
+    'Pełny test trwa ok. 8 min przy 57 FPS plus ładowanie. Symuluje ruch, tłum, atmosferę i pamięć bez innych graczy. Pozostaw kartę i panel otwarte.',
   );
   const suite = button(
     'action primary',
@@ -318,6 +318,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
     if (lastStartup) {
       for (const r of lastStartup.rows) row(r.title, r.error ?? ms(r.first));
       for (const r of lastStartup.rotation) if (r.turn) row('Skręty postaci · ' + r.title, ms(r.avg));
+      row('Porównanie z 0.21.0', lastStartup.paired?.rows?.length ?? 'niedostępne');
       const h = lastStartup.hybrid;
       if (h.message) output.append(el('div', 'note', h.message));
       else {
@@ -330,7 +331,19 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
           const changed = h.frames.reduce((s, r) => s + r.changed, 0);
           row('Zgodne pełne klatki', total - changed + ' / ' + total);
         }
-        if (h.rows.some((r) => r.mismatch) || h.frames?.some((r) => r.changed))
+        if (h.retained?.length) {
+          const same = h.retained.filter((r) => !r.changed);
+          row('Atlas · zgodne sceny', same.length + ' / ' + h.retained.length);
+          row(
+            'Zgodne i szybsze śr. oraz P95',
+            same.filter((r) => r.hybrid.avg < r.plain.avg && r.hybrid.p95 < r.plain.p95).length,
+          );
+        }
+        if (
+          h.rows.some((r) => r.mismatch) ||
+          h.frames?.some((r) => r.changed) ||
+          h.retained?.some((r) => r.changed)
+        )
           output.append(el('div', 'note', 'WebGL 2 dał inny obraz. Szczegóły w raporcie.'));
       }
     }

@@ -102,7 +102,7 @@ export function createAtmosphere({ build, definitions, width, height, originX, o
     for (const emit of theme.tracks) emit(atlas, add, t);
     tick = next;
   }
-  function paint(ctx, p, time, w, h) {
+  function paint(ctx, p, time, w, h, submit) {
     if (!(w > 0 && h > 0 && Number.isFinite(w + h))) return;
     const def = definitions[p.id];
     if (!def) return;
@@ -110,6 +110,7 @@ export function createAtmosphere({ build, definitions, width, height, originX, o
     if (theme !== def) select(def);
     const next = Math.floor(time * 30);
     if (next !== tick) update(next);
+    if (submit) return submit(atlas, veil, dynamic?.canvas, batch, count, theme, width, height, next);
     ctx.globalAlpha = theme.opacity;
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(veil, 0, 0, w, h);

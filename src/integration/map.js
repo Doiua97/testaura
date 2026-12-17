@@ -150,6 +150,7 @@ export function createMapAdapter({
     // The map already isolates every draw with save/restore, including errors.
     const f = { hero: null, isolated: true };
     const layer = (kind) => ({
+      foreground: kind === 'front',
       getOrder() {
         return this.order;
       },

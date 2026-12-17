@@ -1,3 +1,4 @@
+import { breakdown, breakdownReport } from './breakdown.js';
 import { createPreparation } from '../engine/preparation.js';
 import { createRig } from './rig.js';
 import { createGpu } from './gpu.js';
@@ -55,6 +56,10 @@ export function scenarios(catalog, w, h) {
     add('Stroje ' + styles + ' ×' + count, count, mix);
     cases.at(-1).styles = styles;
   }
+  for (const styles of [8, 200]) {
+    add('Różne fazy ' + styles + ' ×200', 200, mix);
+    Object.assign(cases.at(-1), { styles, stagger: true });
+  }
   for (const [x, y] of [
     [1920, 1080],
     [2560, 1440],
@@ -71,7 +76,11 @@ export function scenarios(catalog, w, h) {
     add('Widok klienta', 1, [hero], {}, true, w, h);
   for (const c of cases)
     c.rounds =
-      ([20, 200].includes(c.count) && !c.styles && c.patterns.length > 1) || c.width === 1920 ? 3 : 1;
+      (c.count === 200 && c.patterns.length > 1) ||
+      (c.count === 20 && c.patterns.length > 1) ||
+      c.width === 1920
+        ? 3
+        : 1;
   return cases;
 }
 
@@ -99,7 +108,8 @@ export function createReplay(doc, now, catalog, runtime, preview) {
     stats,
     round,
     completed = 0,
-    primer;
+    primer,
+    parts;
   function finish() {
     rows.push({ ...stats, on: on.summary(), off: off.summary() });
     rig.dispose();
@@ -113,6 +123,14 @@ export function createReplay(doc, now, catalog, runtime, preview) {
       return;
     }
     if (rows.length === tests.length) {
+      if (!result.breakdown) {
+        parts ??= breakdown(doc, runtime, now, tests);
+        result.breakdown = parts.next(state);
+        if (!result.breakdown) return;
+        parts.dispose();
+        parts = null;
+        return;
+      }
       state.label = 'GPU • składanie warstw WebGL 2';
       gpu ??= createGpu(doc, now, runtime, catalog.get('c12'));
       result.gpu = gpu.next();
@@ -172,7 +190,26 @@ export function createReplay(doc, now, catalog, runtime, preview) {
     // Attribute the next real callback gap to the draw that preceded it.
     if (previous) {
       if (previous.cold) stats.entryGap = t - last;
-      else (previous.enabled ? on : off).add(t - last, previous.cost);
+      else {
+        const gap = t - last;
+        (previous.enabled ? on : off).add(gap, previous.cost);
+        if (previous.enabled) {
+          const js = previous.cost.pixel + previous.cost.sky + previous.cost.scene;
+          if (!stats.worstGap || gap > stats.worstGap.gap || js > stats.worstJS.js) {
+            const event = {
+              js,
+              gap,
+              round: round + 1,
+              frame: (phase - 1) * length + tick,
+              generated: rig.metrics.generated,
+              misses: rig.metrics.outlines.misses,
+              grown: rig.metrics.outlines.grown,
+            };
+            if (!stats.worstGap || gap > stats.worstGap.gap) stats.worstGap = event;
+            if (!stats.worstJS || js > stats.worstJS.js) stats.worstJS = event;
+          }
+        }
+      }
       previous = null;
     }
     if (tick === length) {
@@ -268,15 +305,16 @@ export function createReplay(doc, now, catalog, runtime, preview) {
     next,
     dispose() {
       rig?.dispose();
+      parts?.dispose();
       gpu?.dispose();
     },
   };
 }
-export function replayReport(lines, { rows, w, h, dpr, gpu }) {
+export function replayReport(lines, { rows, w, h, dpr, gpu, breakdown: parts }) {
   lines.push(
     '',
     'Symulacja A/B • ' + rows.length + ' scen • Canvas klienta ' + w + '×' + h + ' • DPR ' + dpr,
-    'A/B/B/A • 8 klatek rozgrzewki + 60 próbek na etap. Ten sam ruch i postacie 32×48. Mix 20, Mix 200 i 1080p po 3 serie. Stroje korzystają z niezależnych arkuszy. Animacja 60 Hz. Pełna aura = Książę nocy.',
+    'A/B/B/A • 8 klatek rozgrzewki + 60 próbek na etap. Ten sam ruch i postacie 32×48. Mix 20, mieszane grupy 200 i 1080p po 3 serie. Różne fazy przesuwają krok i zwrot w czasie. Stroje korzystają z niezależnych arkuszy. Animacja 60 Hz. Pełna aura = Książę nocy.',
     'Odstępy wywołań klienta z podglądem symulacji obejmują całą grę. JS obejmuje obsługę sceny i warstw. Bez kosztu sortowania, postaci i transferu GPU.',
     'Cel JS • pierwszy próg / dopuszczalny w ms. Ostrzeżenie przy spadku >1 FPS lub wzroście P95 >0,5 ms. Powtórz próbę przed oceną.',
   );
@@ -368,6 +406,21 @@ export function replayReport(lines, { rows, w, h, dpr, gpu }) {
           ' • rozszerzenia ' +
           r.grown,
       );
+    if (r.worstJS && (r.count >= 50 || a.slow)) {
+      const describe = (e) =>
+        'seria ' +
+        e.round +
+        ' kl. ' +
+        e.frame +
+        ' • JS ' +
+        ms(e.js) +
+        ' • kolejny odstęp ' +
+        ms(e.gap) +
+        ' • warstwy/obrysy/rozszerzenia ' +
+        [e.generated, e.misses, e.grown].join('/');
+      lines.push('Najdroższa klatka JS • ' + describe(r.worstJS));
+      if (r.worstGap !== r.worstJS) lines.push('Najdłuższy odstęp • ' + describe(r.worstGap));
+    }
     if (r.prepared != null)
       lines.push(
         'Wejście po przygotowaniu ' +
@@ -378,6 +431,7 @@ export function replayReport(lines, { rows, w, h, dpr, gpu }) {
           ms(r.prepMax),
       );
   }
+  if (parts) breakdownReport(lines, parts);
   lines.push(
     '',
     'GPU • WebGL 2 • próba kontrolna składania gotowych tekstur, poza Canvas 2D gry. Możliwy renderer programowy. Bez generowania i przesyłania tekstur.',

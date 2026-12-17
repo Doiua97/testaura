@@ -17,6 +17,12 @@ def prepare(browser, errors, old=None, initial="p01", settings=None):
     page.on("console", lambda e: errors.append(e.text) if e.type == "error" else None)
 
     def reply(route):
+        if route.request.url.startswith('https://raw.githubusercontent.com/Doiua97/testaura/'):
+            headers={'Access-Control-Allow-Origin':'*'}
+            ref=os.getenv('REFERENCE21')
+            if ref and route.request.url.endswith('/dffab2adcb971a57086da56148f573fbf518d551/dist/pixel.js'):
+                return route.fulfill(path=Path(ref)/'dist/pixel.js',headers=headers)
+            return route.fulfill(body="invalid reference",headers=headers)
         path = route.request.url.removeprefix("https://lab.invalid/")
         if not path:
             return route.fulfill(path=p / "client.html")

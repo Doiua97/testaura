@@ -5,7 +5,7 @@ export function createRig(
   doc,
   runtime,
   now,
-  { count, width, height, resolve, settings = {}, preview, styles },
+  { count, width, height, resolve, settings = {}, preview, styles, stagger, detail = false },
 ) {
   const canvas = doc.createElement('canvas');
   canvas.width = width;
@@ -14,7 +14,7 @@ export function createRig(
   const g = canvas.getContext('2d', { alpha: false });
   if (!g) throw Error('Brak Canvas 2D.');
   preview?.append(canvas);
-  const sprites = actors(doc, count, styles),
+  const sprites = actors(doc, count, styles, stagger),
     list = sprites.list,
     queue = [];
   const e = {
@@ -22,7 +22,7 @@ export function createRig(
     map: { getDrawable: () => true, getOrder: () => 0 },
     others: { getById: (id) => list[id - 1] },
     renderer: {
-      getList: () => list,
+      getList: () => queue,
       add(...layers) {
         queue.push(...layers);
       },
@@ -40,31 +40,45 @@ export function createRig(
       throw error;
     },
   });
-  function render(tick, move, on, clock = ((tick + 0.001) * 1000) / 60) {
+  // Extra clocks only in the separate breakdown, never in the main A/B timing.
+  const timer = detail ? { now, ms: 0 } : null;
+  if (timer) scene.metrics.outlines.timer = timer;
+  function render(tick, move, on, clock = ((tick + 0.001) * 1000) / 60, visible = count) {
+    if (timer) timer.ms = 0;
     time = clock;
     sprites.place(tick, width, height, move);
     g.fillStyle = '#566070';
     g.fillRect(0, 0, width, height);
     queue.length = 0;
-    for (const a of list) queue.push(a);
+    for (let i = 0; i < visible; i++) queue.push(list[i]);
     const start = now();
     if (on) scene.draw(e);
     const sceneMs = now() - start;
     queue.sort((a, b) => a.getOrder() - b.getOrder());
-    let pixel = 0,
+    let rear = 0,
+      front = 0,
+      pixel = 0,
       sky = 0;
     for (const layer of queue) {
       if (layer.slot !== undefined) {
         layer.draw(g);
         continue;
       }
+      const outlineStart = timer?.ms;
       const t = now();
       layer.draw(g);
       const dt = now() - t;
       if (layer.getAlwaysDraw?.()) sky += dt;
-      else pixel += dt;
+      else {
+        pixel += dt;
+        if (timer) {
+          const net = dt - (timer.ms - outlineStart);
+          if (layer.foreground) front += net;
+          else rear += net;
+        }
+      }
     }
-    return { scene: sceneMs, pixel, sky };
+    return { scene: sceneMs, pixel, sky, rear, front, outline: timer?.ms ?? 0 };
   }
   return {
     render,
@@ -72,7 +86,7 @@ export function createRig(
     dispose() {
       scene.reset();
       sprites.dispose();
-      canvas.remove();
+      if (preview) canvas.remove();
       canvas.width = canvas.height = 0;
     },
   };

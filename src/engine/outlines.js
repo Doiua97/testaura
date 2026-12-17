@@ -88,6 +88,8 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
   }
   function get(hero, p, stats, standalone = false) {
     if (!hero?.drawIcon) return null;
+    const timer = stats?.timer;
+    const begin = timer?.now();
     probe.globalAlpha = 1;
     let group;
     try {
@@ -186,6 +188,7 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
       if (group) drop(group);
       return null;
     } finally {
+      if (timer) timer.ms += timer.now() - begin;
       sprite.image = null;
       sprite.h = 0;
     }

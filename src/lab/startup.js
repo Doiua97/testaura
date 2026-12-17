@@ -1,6 +1,7 @@
+import { pairedTrial, pairedReport } from './reference.js';
 import { createTurns, turnsReport } from './turns.js';
 import { createHybrid } from './hybrid.js';
-import { ms } from './results.js';
+import { ms, number } from './results.js';
 
 // Use the normal loader, including its integrity checks and any browser cache.
 export function createStartup(doc, now, catalog, runtime, monitor) {
@@ -9,7 +10,7 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
   const canvas = doc.createElement('canvas');
   canvas.width = canvas.height = 256;
   const g = canvas.getContext('2d');
-  let sample, start, last, done, hybrid, turns, rotation, awaiting;
+  let compare, paired, sample, start, last, done, hybrid, turns, rotation, awaiting;
   runtime.setTrial(true);
   function next(state, suite) {
     const limit = suite ? 0.02 : 1;
@@ -29,6 +30,14 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
         }
         if (now() < awaiting && maps.some((p) => !runtime.ready(p) && !runtime.failed(p.id))) return;
       }
+      if (!paired) {
+        compare ??= pairedTrial(doc, now, catalog, runtime);
+        paired = compare.next(state);
+        state.progress = limit * 0.62;
+        if (!paired) return;
+        compare.dispose();
+        compare = null;
+      }
       state.label = 'Canvas 2D i WebGL 2 · warstwy i atmosfera';
       state.progress = limit * 0.8;
       hybrid ??= createHybrid(
@@ -41,7 +50,7 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
         maps.filter((p) => runtime.ready(p)).map((p) => ({ p, renderer: runtime.renderer(p) })),
       );
       const result = hybrid.next();
-      if (result) return { rows, rotation, hybrid: result };
+      if (result) return { rows, rotation, paired, hybrid: result };
       return;
     }
     const p = deck[rows.length];
@@ -93,13 +102,14 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
     next,
     dispose() {
       monitor?.(null);
+      compare?.dispose();
       hybrid?.dispose();
       canvas.width = canvas.height = 0;
       runtime.setTrial(false);
     },
   };
 }
-export function startupReport(lines, { rows, rotation, hybrid }) {
+export function startupReport(lines, { rows, rotation, paired, hybrid }) {
   lines.push(
     '',
     'Pierwsze spotkanie • wzór na osobnym Canvas 2D',
@@ -120,6 +130,7 @@ export function startupReport(lines, { rows, rotation, hybrid }) {
     );
   }
   turnsReport(lines, rotation);
+  pairedReport(lines, paired);
   lines.push('', 'Canvas 2D i WebGL 2 • próba poza grą');
   if (hybrid.message) {
     lines.push(hybrid.message);
@@ -142,7 +153,7 @@ export function startupReport(lines, { rows, rotation, hybrid }) {
     lines.push(
       '',
       'Pełne klatki 384×256 • obie warstwy, kontury z atmosferą • bez postaci. JS śr. / P95 razem z generowaniem, transferem i powrotem. Kontrola RGBA każdej próbki poza czasem. Bez oczekiwania na GPU.',
-      'Wzór | tryb GL | Canvas 2D | hybryda | zmienione klatki | różne piksele łącznie',
+      'Wzór | tryb GL | Canvas 2D | hybryda | zmienione klatki | różne piksele łącznie | powroty GL / prostokąty GL z rozgrzewką',
     );
     for (const row of hybrid.frames)
       lines.push(
@@ -153,6 +164,7 @@ export function startupReport(lines, { rows, rotation, hybrid }) {
           pair(row.hybrid),
           row.changed + '/' + row.painted,
           row.differences,
+          row.transfers == null ? '–' : row.transfers + '/' + row.boxes,
         ].join(' | '),
       );
     lines.push(
@@ -160,5 +172,26 @@ export function startupReport(lines, { rows, rotation, hybrid }) {
         ? 'Różnice RGBA • pozostaje Canvas 2D.'
         : 'Próbki zgodne • test nie zmienia trybu gry.',
     );
+  }
+
+  if (hybrid.retained?.length) {
+    lines.push(
+      '',
+      'Atlas WebGL 2 • 768×432 • 16 par na scenę • jeden powrót na klatkę. Obie warstwy i atmosfera bez postaci.',
+      'Nazwy aur oznaczają atmosferę w GL. W tłumie GL składa tylko podłoże. Dane obejmują wysłane tekstury i polecenia po rozgrzewce, bez kopii powrotnej i pamięci sterownika.',
+      'Scena | Canvas JS śr. / P95 | atlas JS śr. / P95 | KiB/kl. | różne klatki | piksele łącznie | maks. Δ kanału',
+    );
+    for (const r of hybrid.retained)
+      lines.push(
+        [
+          r.name,
+          pair(r.plain),
+          pair(r.hybrid),
+          number(r.bytes / 1024, 2),
+          r.changed + '/' + r.painted,
+          r.differences,
+          r.peak,
+        ].join(' | '),
+      );
   }
 }

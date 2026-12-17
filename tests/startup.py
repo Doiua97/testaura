@@ -36,7 +36,7 @@ def check(pw, webgl):
     start = lab.locator("#startup-test")
     for abort in ([True, False] if webgl else [False]):
         start.click()
-        for _ in range(200):
+        for _ in range(580):
             stop = page.evaluate("""abort=>{
               for(let i=0;i<5&&running();i++){frame();if(abort&&contexts.length)break;}
               return !running()||(abort&&contexts.length>0);
@@ -60,7 +60,13 @@ def check(pw, webgl):
     assert "HD" not in report
     assert report.count("| obroty |") == report.count("| przodem |") == 2
     assert "Błąd" not in report and "Limit czasu" not in report
+    if os.getenv('REFERENCE21'):
+        assert "Klasyczne • 20 wzorów" in report and "Konturowe • 6 wzorów" in report
+    else:
+        assert "Porównanie niedostępne" in report
     if webgl:
+        assert "Atlas WebGL 2" in report and "Podłoże ×200" in report
+        assert report.count(" | serie ≥256 | ") == 2
         assert "Pełne klatki 384×256" in report
         assert report.count(" | tekstury | ") == 8 and report.count(" | prostokąty | ") == 2
         assert "256 | " in report and "2048 | " in report
