@@ -4,7 +4,7 @@ import { createAssignedScene } from '../src/integration/assigned.js';
 import { createMapAdapter } from '../src/integration/map.js';
 import { presets } from '../src/catalog.js';
 
-const hd = presets.find((p) => p.kind === 'hd');
+const other = presets[1];
 const pixel = presets.find((p) => p.kind === 'pixel');
 
 function fixture() {
@@ -61,18 +61,18 @@ function fixture() {
 test('the panel supplies one current preset per account, with no character fallback or offscreen requests', () => {
   const { options, hero, others, render, requested } = fixture();
   const assignments = new Map([
-    ['111', hd],
+    ['111', other],
     ['222', pixel],
-    ['4', hd],
+    ['4', other],
     ['333', pixel],
   ]);
-  const scene = createAssignedScene({ ...options, assignments, mapNick: false });
+  const scene = createAssignedScene({ ...options, assignments });
   assert.deepEqual(render(scene), [
-    [1, hd.id, 0.7],
+    [1, other.id, 1],
     [2, pixel.id, 1],
-    [3, hd.id, 0.7],
+    [3, other.id, 1],
   ]);
-  assert.deepEqual(requested.at(-1), [hd.id, pixel.id]);
+  assert.deepEqual(requested.at(-1), [other.id, pixel.id]);
   assert.equal(scene.metrics.paintedGroups, 2);
   hero.d.id = 27;
   assignments.set('111', pixel);
@@ -84,24 +84,24 @@ test('the panel supplies one current preset per account, with no character fallb
   assert.deepEqual(requested.at(-1), [pixel.id]);
   others[0].d.account = '0';
   assignments.delete('111');
-  assignments.set('0', hd);
+  assignments.set('0', other);
   assert.deepEqual(render(scene), []);
   assert.deepEqual(requested.at(-1), []);
 });
 
-test('the lab scales each family separately for the hero and other players at any saved slider position', () => {
+test('the lab scales the effect for the hero and other players at any saved slider position', () => {
   const { options, render, hero, others } = fixture();
   const settings = { scale: 145, nick: false };
-  const scene = createMapAdapter({ ...options, settings, resolve: (h, self) => (self ? pixel : hd) });
+  const scene = createMapAdapter({ ...options, settings, resolve: (h, self) => (self ? pixel : other) });
   assert.deepEqual(
     render(scene).map((a) => a[2]),
-    [1.45, 0.7, 0.7, 0.7],
+    [1.45, 1.45, 1.45, 1.45],
   );
   settings.scale = 65;
   hero.fh = 60;
   others[0].fh = 60;
   assert.deepEqual(
     render(scene).map((a) => a[2]),
-    [0.8125, 0.875, 0.7, 0.7],
+    [0.8125, 0.8125, 0.65, 0.65],
   );
 });

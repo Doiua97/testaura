@@ -1,4 +1,3 @@
-import { HD_SCALE } from '../engine/layout.js';
 import panelCss from './panel.css';
 import tabsCss from './tabs.css';
 import { tabs } from './tabs.js';
@@ -20,19 +19,17 @@ export function createPanel({
   readStatus,
 }) {
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-  const nickEnabled = () => state.nick && catalog.has(state.id);
   let ui,
     panel,
     toggle,
     status,
-    mapCheck,
+    outlineCheck,
     sizeRow,
     scaleReset,
     scaleInput,
     sizeText,
     select,
     nickCheck,
-    belowOption,
     retry,
     refreshStats;
   function setStatus() {
@@ -149,14 +146,8 @@ export function createPanel({
     };
   }
   function setScale(v, persist = false) {
-    const hd = catalog.get(state.id)?.kind === 'hd';
-    sizeRow.hidden = !catalog.has(state.id);
-    scaleInput.hidden = scaleInput.disabled = scaleReset.hidden = scaleReset.disabled = hd || sizeRow.hidden;
-    if (hd) {
-      sizeText.textContent = 'Stała wielkość HD · ' + HD_SCALE + '%';
-      scaleInput.value = String(HD_SCALE);
-      return;
-    }
+    sizeRow.hidden = !catalog.has(state.id) || state.outlineOnly;
+    scaleInput.hidden = scaleInput.disabled = sizeRow.hidden;
     if (sizeRow.hidden) return;
     state.scale = clamp(Number(v) || 100, 65, 145);
     sizeText.textContent = 'Wielkość: ' + state.scale + '%';
@@ -167,10 +158,8 @@ export function createPanel({
     select.value = state.id;
     setScale(state.scale);
     nickCheck.checked = state.nick;
-    mapCheck.checked = state.mapNick;
-    mapCheck.disabled = !nickEnabled();
-    belowOption.label.hidden = !nickEnabled() || !state.mapNick;
-    belowOption.input.checked = state.below;
+    outlineCheck.disabled = !catalog.has(state.id);
+    outlineCheck.checked = state.outlineOnly;
     change();
     ui.style.setProperty('--al-accent', catalog.get(state.id)?.c || '#a68a56');
     setStatus();
@@ -227,22 +216,17 @@ export function createPanel({
     scaleInput.min = '65';
     scaleInput.max = '145';
     scaleInput.step = '5';
-    const check = (text, sub = false) => {
-      const label = el('label', 'check' + (sub ? ' sub' : ''));
+    const check = (text) => {
+      const label = el('label', 'check');
       const input = el('input');
       input.type = 'checkbox';
       label.append(input, doc.createTextNode(text));
       return { label, input };
     };
-    const nick = check('Animowany nick'),
-      map = check('Nick na mapie', true);
+    const nick = check('Animowany nick, poziom i profesja'),
+      outline = check('Sam obrys postaci');
     nickCheck = nick.input;
-    mapCheck = map.input;
-    belowOption = check('Ramka pod aurą', true);
-    belowOption.input.addEventListener('change', () => {
-      state.below = belowOption.input.checked;
-      save();
-    });
+    outlineCheck = outline.input;
     status = el('div', 'status');
     status.setAttribute('role', 'status');
     const note = el('div', 'note', 'Podgląd lokalny • bez zmian na serwerze');
@@ -259,6 +243,7 @@ export function createPanel({
     scaleReset.addEventListener('click', () => setScale(100, true));
     select.addEventListener('change', () => {
       state.id = catalog.has(select.value) ? select.value : 'none';
+      if (state.id === 'none') state.outlineOnly = false;
       resetError();
       save();
       controls();
@@ -274,9 +259,8 @@ export function createPanel({
       layout();
       refreshNick();
     });
-    mapCheck.addEventListener('change', () => {
-      state.mapNick = mapCheck.checked;
-      save();
+    outlineCheck.addEventListener('change', () => {
+      state.outlineOnly = outlineCheck.checked;
       controls();
       layout();
     });
@@ -297,6 +281,7 @@ export function createPanel({
       shadow.addEventListener(ev, (e) => e.stopPropagation());
     retry = button('action', 'Spróbuj ponownie', 'Ponów wczytywanie efektu');
     retry.addEventListener('click', () => {
+      if (state.id === 'none') state.outlineOnly = false;
       resetError();
       change();
       setStatus();
@@ -306,7 +291,7 @@ export function createPanel({
       el,
       button,
       head,
-      fields: [label, select, sizeRow, scaleInput, nick.label, map.label, belowOption.label],
+      fields: [label, select, sizeRow, scaleInput, outline.label, nick.label],
       foot: [status, retry, note, reset],
       state,
       layout,

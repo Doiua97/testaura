@@ -1,7 +1,6 @@
 import { createFacing } from '../engine/facing.js';
-import { scaleFor, HD_SCALE } from '../engine/layout.js';
+import { spriteCell } from '../engine/layout.js';
 import { samples } from '../engine/timing.js';
-import { createLabels } from '../engine/labels.js';
 import { createCadence } from '../engine/cadence.js';
 
 function visible(e, h) {
@@ -45,6 +44,8 @@ function position(h, f) {
       true,
     );
   }
+  w ??= spriteCell.width;
+  height ??= spriteCell.height;
   if (!(w > 0 && height > 0)) return false;
   f.x = Math.round(x + w / 2);
   f.y = Math.round(y + height - 2);
@@ -89,13 +90,11 @@ export function createMapAdapter({
     broken = new Set(),
     anchor = {};
   const facing = createFacing();
-  const cadence = createCadence(),
-    labels = createLabels();
+  const cadence = createCadence();
   const sample = samples(),
-    cost = { scene: 0, hd: 0, pixel: 0 };
+    cost = { scene: 0, pixel: 0 };
   let slotPeak = 0,
     pruneAt = 0,
-    cacheNames = false,
     trial = null;
   let detailed = false,
     measuring = false,
@@ -109,13 +108,9 @@ export function createMapAdapter({
     paintedGroups: 0,
     paintedSignature: 0,
     own: 0,
-    paintedHD: 0,
     selfDrawn: false,
-    names: 0,
-    hd: 0,
     pixel: 0,
     signature: 0,
-    labelBytes: 0,
     visible: 0,
     drawn: 0,
     groups: 0,
@@ -134,36 +129,31 @@ export function createMapAdapter({
         const before = measuring ? now() : 0;
         g.save();
         try {
-          if (kind === 'name') {
-            f.renderer.drawName(g, f, settings.below);
-            if (f.labels) metrics.labelBytes = labels.size();
-          } else {
-            if (f.scale === 1) g.translate(f.x, f.y);
-            else if (g.transform) g.transform(f.scale, 0, 0, f.scale, f.x, f.y);
-            else {
-              g.translate(f.x, f.y);
-              g.scale(f.scale, f.scale);
+          if (f.scale === 1) g.translate(f.x, f.y);
+          else if (g.transform) g.transform(f.scale, 0, 0, f.scale, f.x, f.y);
+          else {
+            g.translate(f.x, f.y);
+            g.scale(f.scale, f.scale);
+          }
+          if (f.opacity < 1) g.globalAlpha *= f.opacity;
+          const fresh = f.renderer.paint(g, f.p, f.t, kind === 'front', f);
+          if (fresh === null) return;
+          if (detailed) {
+            if (fresh) metrics.generated++;
+            metrics.layerDraws++;
+          }
+          // Count an actor once after a successful aura layer.
+          if (!f.painted) {
+            f.painted = true;
+            metrics.painted++;
+            if (!f.group.painted) {
+              f.group.painted = true;
+              metrics.paintedGroups++;
+              if (detailed)
+                metrics.paintedSignature =
+                  (metrics.paintedSignature + Math.imul(f.group.phase + 1, f.group.phase + 1)) | 0;
             }
-            if (f.opacity < 1) g.globalAlpha *= f.opacity;
-            const fresh = f.renderer.paint(g, f.p, f.t, kind === 'front', f);
-            if (detailed) {
-              if (fresh) metrics.generated++;
-              metrics.layerDraws++;
-            }
-            // Count an actor once after a successful aura layer. A label alone is not an aura.
-            if (!f.painted) {
-              f.painted = true;
-              metrics.painted++;
-              if (!f.group.painted) {
-                f.group.painted = true;
-                metrics.paintedGroups++;
-                if (detailed)
-                  metrics.paintedSignature =
-                    (metrics.paintedSignature + Math.imul(f.group.phase + 1, f.group.phase + 1)) | 0;
-              }
-              if (f.self) metrics.own = 1;
-              if (f.p.kind === 'hd') metrics.paintedHD++;
-            }
+            if (f.self) metrics.own = 1;
           }
         } catch (error) {
           broken.add(f.p.id);
@@ -172,28 +162,24 @@ export function createMapAdapter({
           g.restore();
           if (measuring) {
             const dt = now() - before;
-            if (f.p.kind === 'hd') cost.hd += dt;
-            else cost.pixel += dt;
+            cost.pixel += dt;
           }
         }
       },
     });
-    return { f, back: layer('back'), front: layer('front'), name: layer('name') };
+    return { f, back: layer('back'), front: layer('front') };
   }
   function clear() {
     slotPeak = Math.max(slotPeak, metrics.drawn);
     for (let i = 0; i < metrics.drawn; i++) {
       const f = slots[i].f;
       f.hero = f.group = f.renderer = null;
-      f.nick = '';
     }
-    metrics.paintedGroups = metrics.paintedSignature = metrics.painted = metrics.paintedHD = metrics.own = 0;
+    metrics.paintedGroups = metrics.paintedSignature = metrics.painted = metrics.own = 0;
     metrics.layerDraws = metrics.generated = 0;
     if (detailed) metrics.outlines.hits = metrics.outlines.misses = 0;
-    metrics.names = 0;
     metrics.selfDrawn = false;
-    metrics.hd =
-      metrics.pixel =
+    metrics.pixel =
       metrics.signature =
       metrics.visible =
       metrics.drawn =
@@ -209,13 +195,10 @@ export function createMapAdapter({
     since = previous = null;
     Object.assign(metrics, sample.summary());
     metrics.level = 0;
-    cost.scene = cost.hd = cost.pixel = 0;
+    cost.scene = cost.pixel = 0;
     facing.clear();
     cadence.reset();
-    labels.clear();
-    metrics.labelBytes = 0;
     slotPeak = pruneAt = 0;
-    cacheNames = false;
   }
   function reset(keep) {
     comparison?.cancel('Zmieniono mapę lub postać. Powtórz test.');
@@ -237,7 +220,6 @@ export function createMapAdapter({
   }
 
   function prune(tm) {
-    labels.prune();
     runtime.prune?.(tm);
     // Let the largest recent crowd keep its slots for a sweep, release an idle tail.
     const retain = Math.max(slotPeak, metrics.drawn) + 4;
@@ -249,8 +231,8 @@ export function createMapAdapter({
     const temporary = testView?.();
     detailed = Boolean(
       temporary ||
-        comparison?.state.running ||
-        (typeof diagnosticsEnabled === 'function' ? diagnosticsEnabled() : diagnosticsEnabled),
+      comparison?.state.running ||
+      (typeof diagnosticsEnabled === 'function' ? diagnosticsEnabled() : diagnosticsEnabled),
     );
     const selected = temporary?.resolve ?? resolve;
     if (mapKey !== null && key !== mapKey) reset(selected(e.hero, true));
@@ -298,7 +280,7 @@ export function createMapAdapter({
         since = tm;
       }
     }
-    cost.scene = cost.hd = cost.pixel = 0;
+    cost.scene = cost.pixel = 0;
     clear();
     const nextTrial = comparison?.profile ?? null;
     if (nextTrial !== trial) {
@@ -315,8 +297,6 @@ export function createMapAdapter({
     const limit = experiment ? (experiment.crowd ? Infinity : 0) : maxOthers();
     if (!current && !limit) {
       runtime.request(wanted);
-      labels.clear();
-      metrics.labelBytes = 0;
       return;
     }
     const list = e.renderer.getList(),
@@ -324,16 +304,15 @@ export function createMapAdapter({
     const hasHero = e.hero && list.includes(e.hero) && position(e.hero, anchor);
     const width = canvas?.width / zoom || Infinity,
       height = canvas?.height / zoom || Infinity;
-    const withNames = view.nick && view.mapNick;
     const consider = (h, self) => {
       if (!visible(e, h)) return false;
       const item = slots[metrics.drawn] ?? (slots[metrics.drawn] = slot()),
         f = item.f;
       if (self) Object.assign(f, anchor);
       else if (!position(h, f)) return false;
-      const factor = Math.max(0.8, Math.min(1.5, f.height / 48));
-      // Retain partially visible rings, ornaments and wide nameplates at the edges.
-      const pad = Math.max(136, Math.ceil((126 * factor * Math.max(HD_SCALE, view.scale ?? 100)) / 100) + 20);
+      const factor = Math.max(0.8, Math.min(1.5, f.height / spriteCell.height));
+      // Retain partially visible rings and ornaments at the edges.
+      const pad = Math.max(136, Math.ceil((126 * factor * (view.scale ?? 100)) / 100) + 20);
       if (
         f.x + pad < 0 ||
         f.x - pad > width ||
@@ -345,10 +324,11 @@ export function createMapAdapter({
       }
       const p = self ? current : choose(h, false);
       if (!p || broken.has(p.id)) return false;
-      f.scale = (factor * scaleFor(p, view.scale)) / 100;
+      f.outlineOnly = !!(p.outlineOnly || view.outlineOnly);
+      f.scale = f.outlineOnly ? 1 : (factor * (view.scale ?? 100)) / 100;
       const distance = hasHero && !self ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
       f.self = self;
-      f.facing = p.kind === 'pixel' && settings.directional !== false ? facing.get(h, f.rx, f.ry) : 0;
+      f.facing = !f.outlineOnly && settings.directional !== false ? facing.get(h, f.rx, f.ry) : 0;
       f.group = cadence.add(p, distance, self, f);
       metrics.visible++;
       if (!runtime.ready(p)) return true;
@@ -358,11 +338,8 @@ export function createMapAdapter({
       f.renderer = runtime.renderer(p);
       f.hero = h;
       f.opacity = !self && selfDrawn && distance < 1.25 ? 0.48 + (0.52 * distance) / 1.25 : 1;
-      f.nick = withNames && runtime.nameReady?.(p) !== false ? String(h.getNick?.() || h.d?.nick || '') : '';
-      if (f.nick) metrics.names++;
       metrics.drawn++;
-      if (p.kind === 'hd') metrics.hd++;
-      else metrics.pixel++;
+      metrics.pixel++;
       return true;
     };
     let selfDrawn = false;
@@ -392,29 +369,17 @@ export function createMapAdapter({
       // Order-independent fingerprint of the active preset mix, local to this scene.
       if (detailed) metrics.signature = (metrics.signature + Math.imul(group.phase + 1, group.phase + 1)) | 0;
     }
-    runtime.request(wanted, withNames);
-    cacheNames = withNames && metrics.drawn >= (cacheNames ? 6 : 8);
-    if (!cacheNames && labels.size()) labels.clear();
-    metrics.labelBytes = labels.size();
-    const order = withNames
-      ? e.nightController?.getNightOpacity?.() === 1
-        ? (e.renderer.getFullBlackNightDataDrawerWithoutSort?.() ?? 20001)
-        : (e.renderer.getHighestOrderWithoutSort?.() ?? 20007)
-      : 0;
+    runtime.request(wanted);
     for (let i = 0; i < metrics.drawn; i++) {
-      const { f, back, front, name } = slots[i];
+      const { f, back, front } = slots[i];
       f.t = f.group.time;
-      f.labels = cacheNames && f.hero !== e.hero ? labels : null;
-      f.labelFrame = Math.floor(tm * 0.06);
-      back.rx = front.rx = name.rx = f.rx;
-      back.ry = front.ry = name.ry = f.ry;
+      back.rx = front.rx = f.rx;
+      back.ry = front.ry = f.ry;
       back.order = f.order - 0.01;
       front.order = f.order + 0.01;
-      name.order = order;
-      e.renderer.add(back, front);
-      if (f.nick && f.hero !== e.hero) e.renderer.add(name);
+      if (f.outlineOnly) e.renderer.add(back);
+      else e.renderer.add(back, front);
     }
-    if (selfDrawn && slots[0].f.nick) e.renderer.add(slots[0].name);
   }
   return {
     draw(e) {

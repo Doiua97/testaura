@@ -1,54 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createCadence } from '../src/engine/cadence.js';
-import { createLabels } from '../src/engine/labels.js';
-import { referenceFrame } from '../src/engine/raster.js';
 import { createMapAdapter } from '../src/integration/map.js';
-const p = { id: 'abyss', kind: 'hd' };
-test('short names keep their whole plate and changing zoom stops canvas churn', (t) => {
-  let measurements = 0;
-  const ctx = {
-    setTransform() {},
-    clearRect() {},
-    save() {},
-    restore() {},
-    drawImage() {},
-    measureText() {
-      measurements++;
-      return { width: 4 };
-    },
-  };
-  const allocated = [];
-  globalThis.document = {
-    createElement() {
-      const surface = { getContext: () => ctx };
-      allocated.push(surface);
-      return surface;
-    },
-  };
-  t.after(() => delete globalThis.document);
-  const labels = createLabels();
-  const frame = { nick: 'i', p, hero: { d: { id: 1 } }, x: 80 };
-  function show(labelFrame, scale) {
-    frame.labelFrame = labelFrame;
-    return labels.paint(ctx, frame, 80, { a: scale, d: scale, e: 0, f: 0 }, (g, f, x, y, width) =>
-      assert.equal(width, 4),
-    );
-  }
-  assert.equal(show(100, 1), true);
-  assert.ok(allocated[0].width >= 78);
-  assert.equal(show(101, 1.2), false);
-  assert.equal(show(108, 1.3), false);
-  assert.equal(show(116, 1.3), false);
-  assert.equal(allocated.length, 1);
-  assert.equal(show(117, 1.3), true);
-  assert.equal(allocated.length, 2);
-  assert.equal(show(125, 1.3), true);
-  assert.equal(measurements, 2);
-  labels.prune();
-  labels.prune();
-  assert.equal(labels.size(), 0);
-});
+const p = { id: 'p01', kind: 'pixel' };
 test('the hero and all copies share the original clock even at the lowest rate', () => {
   const clock = createCadence();
   clock.feedback(26, 12);
@@ -64,8 +18,6 @@ test('the hero and all copies share the original clock even at the lowest rate',
   assert.equal(a.period, 2);
   assert.equal(a.time, 4.678);
   assert.equal(a.reference, self);
-  assert.equal(referenceFrame({ ...other, group: a }), self);
-  assert.equal(referenceFrame(self), self);
   assert.equal(clock.active.length, 1);
 });
 test('closest actor sets the band, jitter is suppressed and departed players no longer affect others', () => {
@@ -155,9 +107,6 @@ test('map adapter preserves draw order, overlap priority and unlimited visible a
       paint(g, p, t, front, f) {
         calls.push([f.hero.d.id, t, f.opacity]);
       },
-      drawName(g, f) {
-        calls.push(f.hero.d.id);
-      },
     }),
   };
   const scene = createMapAdapter({
@@ -174,31 +123,30 @@ test('map adapter preserves draw order, overlap priority and unlimited visible a
   assert.equal(scene.metrics.drawn, 221);
   assert.equal(scene.metrics.groups, 1);
   const layers = list.filter((l) => !l.d);
-  assert.equal(layers.length, 663);
+  assert.equal(layers.length, 442);
   assert.equal(scene.metrics.painted, 0);
   assert.equal(scene.metrics.paintedGroups, 0);
   for (const l of layers) l.draw({ globalAlpha: 1, translate() {}, scale() {}, save() {}, restore() {} });
   assert.deepEqual(calls[0], [1, 1.4, 1]);
   assert.deepEqual(calls[2], [2, 1.4, 0.48]);
-  assert.equal(calls.at(-1), 1);
+  assert.ok(calls.every(Array.isArray));
   assert.equal(scene.metrics.painted, 221);
   assert.equal(scene.metrics.paintedGroups, 1);
   assert.equal(scene.metrics.own, 1);
-  assert.equal(scene.metrics.paintedHD, 221);
+  assert.equal(scene.metrics.pixel, 221);
   assert.equal(scene.metrics.groups, 1);
   scene.clear();
   layers[0].draw({});
-  assert.equal(calls.length, 663);
+  assert.equal(calls.length, 442);
   assert.equal(scene.metrics.painted, 0);
   assert.equal(scene.metrics.paintedGroups, 0);
   list.splice(list.indexOf(layers[0]));
   scene.draw(e);
   const sceneLayers = list.filter((l) => !l.d);
   const ctx = { globalAlpha: 1, translate() {}, scale() {}, save() {}, restore() {} };
-  sceneLayers.at(-1).draw(ctx);
   assert.equal(scene.metrics.painted, 0);
   assert.equal(scene.metrics.paintedGroups, 0);
-  for (const idx of [0, 0, 1, 3, 4]) sceneLayers[idx].draw(ctx);
+  for (const idx of [0, 0, 1, 2, 3]) sceneLayers[idx].draw(ctx);
   assert.equal(scene.metrics.painted, 2);
   assert.equal(scene.metrics.paintedGroups, 1);
   assert.equal(scene.metrics.own, 1);

@@ -8,7 +8,7 @@ from browser import prepare
 def check(browser, real):
     errors = []
     page = prepare(
-        browser, errors, initial="nocturne", settings={"scale": 135, "mapNick": False}
+        browser, errors, initial="p01", settings={"scale": 135}
     )
     page.set_viewport_size(dict(width=920, height=555))
     lab = page.locator("#doiua-aura-lab")
@@ -61,11 +61,10 @@ def check(browser, real):
             page.wait_for_timeout(12)
         result = page.evaluate("report()")
         assert (
-            "37/37" in result
-            and result.count("(HD)") == 17
+            "20/20" in result
             and result.count("(pikselowa)") == 20
         ), (result, errors)
-        print("PASS 37/37 profiles with warm-up and both layers")
+        print("PASS 20/20 profiles with warm-up and both layers")
         begin("memory-test")
         for i in range(460):
             if i == 47:
@@ -79,7 +78,7 @@ def check(browser, real):
         result = page.evaluate("report()")
         print(result.split("Pamięć •")[-1], flush=True)
         assert (
-            "37/37" in result
+            "20/20" in result
             and "zmiany mapy 1" in result
             and result.count("stabilna scena tak") == 3
         )
@@ -109,7 +108,14 @@ def check(browser, real):
         k not in result for k in ["Doiua", "Tester", "undefined", "NaN", "Infinity"]
     )
     page.wait_for_function("()=>{step();return list.length===extras.length+3}")
-    assert page.evaluate("JSON.stringify(saved)===before")
+    assert page.evaluate("""()=>{
+      const initial=JSON.parse(before);
+      const current={...saved};
+      for(const obj of [initial,current]){
+        delete obj.mapNick;delete obj.below;delete obj.benchmark;
+      }
+      return JSON.stringify(initial)===JSON.stringify(current);
+    }""")
     assert not errors, errors
     page.close()
     print("PASS restored configuration, no actor data or errors")

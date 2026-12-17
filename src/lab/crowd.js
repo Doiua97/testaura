@@ -4,27 +4,22 @@ import { regression } from './operations.js';
 import { number, mib } from './results.js';
 
 // Freeze the workload across catalogue additions. Bump the protocol if the work changes.
-const protocol = 1,
+const protocol = 2,
   warm = 24,
   frames = 48,
   runs = 3;
-const hdIds =
-  'whisper elements wraith guardian dunes nocturne abyss astral blood dragon ice time phoenix storm reaper grove rider'.split(
-    ' ',
-  );
 const pixelIds = Array.from({ length: 20 }, (_, i) => 'p' + String(i + 1).padStart(2, '0'));
-const family = ['Wspólna HD', 'HD', 'Pikselowe', 'Mieszane', 'Różny wzrost'];
+const family = ['Wspólna aura', '20 wzorów', 'Obroty', 'Obroty i obrysy', 'Różny wzrost'];
 export function scenarios(catalog) {
-  const hd = hdIds.map((id) => catalog.get(id)),
-    pixel = pixelIds.map((id) => catalog.get(id));
-  const mix = pixel.flatMap((p, i) => (i < hd.length ? [hd[i], p] : [p]));
-  const sets = [[catalog.get('nocturne')], hd, pixel, mix, mix];
+  const pixel = pixelIds.map((id) => catalog.get(id));
+  const sets = [[pixel[0]], pixel, pixel, pixel, pixel];
   return [50, 100, 200].flatMap((count) =>
     sets.map((patterns, mode) => ({
       key: count + '-' + mode,
       count,
       patterns,
       mode,
+      turn: mode === 2 || mode === 3,
       label: count + ' · ' + family[mode],
     })),
   );
@@ -32,7 +27,8 @@ export function scenarios(catalog) {
 export function layersFor(test, canvas, runtime, sheet) {
   let time = 0;
   const { count, patterns, mode, encounter = false } = test;
-  const pixelWearers = encounter ? patterns.filter((p) => p.kind === 'pixel').length : 0;
+  const walking = encounter || mode === 3;
+  const pixelWearers = walking ? count : 0;
   let probes = 0,
     pose = 0;
   function drawIcon(g) {
@@ -48,7 +44,7 @@ export function layersFor(test, canvas, runtime, sheet) {
       y = encounter ? 425 : 144 + (Math.floor(slot / columns) * 630) / (rows - 1);
     return {
       d: { id: i + 1, nick: encounter ? 'Gracz ' + (i + 1) : '' },
-      ...(encounter ? { drawIcon } : {}),
+      ...(walking ? { drawIcon } : {}),
       pattern: patterns[(i * 13) % patterns.length],
       imgLoaded: true,
       fw: 32,
@@ -87,8 +83,7 @@ export function layersFor(test, canvas, runtime, sheet) {
     runtime,
     now: () => time,
     getCanvas: () => canvas,
-    // Protocol 1 and walk1 always face the camera for cross-version comparisons.
-    settings: { directional: !!test.turn, scale: 100, nick: encounter, mapNick: encounter, below: true },
+    settings: { directional: !!test.turn, scale: 100 },
     resolve: (actor) => actor.pattern,
     onError: () => {
       fault = true;
@@ -98,7 +93,7 @@ export function layersFor(test, canvas, runtime, sheet) {
     move(tick) {
       time = (600 + tick) / 0.06 + 0.001;
       queue.length = 0;
-      if (encounter) {
+      if (walking) {
         probes = 0;
         pose = Math.floor(Math.max(tick, 0) / 6) % 3;
         if (count === 2) people[1].imgLoaded = tick >= 0;
@@ -125,7 +120,9 @@ export function layersFor(test, canvas, runtime, sheet) {
         m.paintedGroups !== patterns.length ||
         m.layerDraws !== 2 * count ||
         m.skipped ||
-        (encounter && (m.names !== count || probes !== pixelWearers || queue.length !== 3 * count)) ||
+        probes !== pixelWearers ||
+        queue.length !== 2 * count ||
+        (walking && m.outlines.hits + m.outlines.misses !== count) ||
         m.level !== (encounter || test.compass ? 0 : 1)
       )
         throw Error('Niepełna scena tłumu');
@@ -136,7 +133,7 @@ export function layersFor(test, canvas, runtime, sheet) {
 const median = (values) => [...values].sort((a, b) => a - b)[1];
 const mean = (values) => values.reduce((a, b) => a + b, 0) / values.length;
 const p95 = (values) => [...values].sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1];
-function result(test, passes, generated, peak, geo, lights) {
+function result(test, passes, generated, peak, geo) {
   const means = passes.map(mean),
     times = passes.flat();
   return {
@@ -155,7 +152,6 @@ function result(test, passes, generated, peak, geo, lights) {
     burst: p95(generated),
     peak,
     geo,
-    lights,
   };
 }
 export function createCrowd(doc, now, catalog, runtime) {
@@ -163,12 +159,7 @@ export function createCrowd(doc, now, catalog, runtime) {
   const crowdCount = cases.length;
   const walk = encounters(catalog);
   cases.push(...walk);
-  const first = walk[0].patterns[0];
-  let sheet,
-    waiting = null,
-    hits,
-    misses,
-    entry;
+  let sheet, hits, misses, entry;
   const all = cases.find((s) => s.mode === 3).patterns;
   if (all.some((p) => !p)) throw Error('Brak wzoru w scenariuszu');
   const canvas = doc.createElement('canvas');
@@ -184,14 +175,13 @@ export function createCrowd(doc, now, catalog, runtime) {
     step = 0,
     peak = 0,
     geo = 0,
-    lights = 0,
     passes,
     generated;
   const rows = [];
   const started = now();
   try {
     runtime.setTrial(true);
-    runtime.request(all, false);
+    runtime.request(all);
   } catch (error) {
     canvas.width = 0;
     throw error;
@@ -209,25 +199,15 @@ export function createCrowd(doc, now, catalog, runtime) {
       const test = cases[rows.length],
         tick = step % (warm + frames),
         run = Math.floor(step / (warm + frames));
-      if (test.encounter && !sheet) {
-        if (waiting === null) {
-          waiting = now();
-          runtime.request([first], true);
-        }
-        state.label = 'Spotkania · ładowanie ramki';
-        if (runtime.hasErrors() || now() - waiting > 30000) throw Error('Brak ramki do testu spotkań');
-        if (!runtime.nameReady(first) || runtime.loading()) return;
-        sheet = walkingSheet(doc);
-      }
+      if (test.encounter || test.mode === 3) sheet ??= walkingSheet(doc);
       if (!tick) {
         if (!step) {
           passes = [[], [], []];
           generated = [];
           entry = [];
           hits = misses = 0;
-          peak = geo = lights = 0;
+          peak = geo = 0;
         }
-        // Keep loaded textures, rebuild all layers and the cadence for each identical pass.
         runtime.setTrial(true);
         scene = layersFor(test, canvas, runtime, sheet);
         // Warm only the hero before measuring the arrival of another wearer.
@@ -254,8 +234,7 @@ export function createCrowd(doc, now, catalog, runtime) {
       const count = scene.verify();
       if (test.encounter) {
         const o = scene.outlines;
-        const expected = scene.pixelWearers;
-        if (o.hits + o.misses !== expected) throw Error('Niepełny obrys postaci');
+
         if (tick >= warm) {
           hits += o.hits;
           misses += o.misses;
@@ -265,15 +244,14 @@ export function createCrowd(doc, now, catalog, runtime) {
         passes[run].push(dt);
         generated.push(count);
         const s = runtime.stats();
-        peak = Math.max(peak, s.activeDecoded + s.hdBytes + s.pixelBytes);
+        peak = Math.max(peak, s.pixelBytes);
         geo = Math.max(geo, s.geometryBytes);
-        lights = Math.max(lights, s.lightBytes);
       }
       step++;
       const part = (rows.length + step / length) / cases.length;
       state.progress = suite ? 0.38 + part * 0.24 : part;
       if (step === length) {
-        const row = result(test, passes, generated, peak, geo, lights);
+        const row = result(test, passes, generated, peak, geo);
         if (test.encounter) {
           row.encounter = true;
           row.entry = median(entry);
@@ -345,9 +323,9 @@ export function crowdReport(lines, rows, previous) {
       ' rozgrzewki + ' +
       frames +
       ' klatek)',
-    '1080 × 850 • zegar 60 Hz • HD 70% • pikselowe 100% • tempo zrównoważone • same aury, bez postaci, obrysów i ramek',
-    'Czas JS sceny i warstw w ms. Mediany średnich i P95, maksimum ze 144 klatek. Poświaty zawarte w buforach. Płótno testowe wyłączone z pamięci.',
-    'Postacie i tryb | wzory | średnia (zakres) / P95 / maks. | >16,67 ms | nowe / rysowane / P95 nowych | szczyt MiB / geometria KiB / poświaty KiB',
+    '1080 × 850 • zegar 60 Hz • pikselowe 100% • tempo zrównoważone • obrysy na klatkach 32 × 48 w próbie z obrotami i obrysami',
+    'Czas JS sceny i warstw w ms. Mediany średnich i P95, maksimum ze 144 klatek. Płótno testowe wyłączone z pamięci.',
+    'Postacie i tryb | wzory | średnia (zakres) / P95 / maks. | >16,67 ms | nowe / rysowane / P95 nowych | szczyt MiB / geometria KiB',
   );
   for (const r of main)
     lines.push(
@@ -357,7 +335,7 @@ export function crowdReport(lines, rows, previous) {
         f(r.ms) + ' (' + f(r.low) + '–' + f(r.high) + ') / ' + f(r.p95) + ' / ' + f(r.max),
         r.over,
         r.generated + ' / ' + r.draws + ' / ' + r.burst,
-        number(r.peak / 1048576, 3) + ' / ' + number(r.geo / 1024) + ' / ' + number(r.lights / 1024),
+        number(r.peak / 1048576, 3) + ' / ' + number(r.geo / 1024),
       ].join(' | '),
     );
   if (walk.length) {
@@ -365,9 +343,9 @@ export function crowdReport(lines, rows, previous) {
       '',
       'Ruch i spotkania • ' +
         walk.length +
-        '/4 • ramki nicków i obrysy pikselowe • pełne tempo • ' +
+        '/4 • obrysy pikselowe • pełne tempo • ' +
         (walk[0].bitmap ? 'ImageBitmap' : 'Canvas'),
-      'Wejście to mediana pierwszej klatki z 3 prób po załadowaniu grafik. Przy dwóch graczach własna aura jest już widoczna.',
+      'Wejście to mediana pierwszej klatki z 3 prób po załadowaniu modułu. Przy dwóch graczach własna aura jest już widoczna.',
       'Scena | wejście ms | średnia / P95 / maks. w ruchu ms | >16,67 ms w ruchu | szczyt MiB | obrysy po rozgrzewce nowe / ponowne',
     );
     for (const r of walk)

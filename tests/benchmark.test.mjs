@@ -10,13 +10,13 @@ import { differences, regression } from '../src/lab/operations.js';
 
 test('a later catalogue cannot silently change the original crowd protocol', () => {
   const catalog = new Map(presets.map((p) => [p.id, p]));
-  catalog.set('future', { id: 'future', kind: 'hd' });
+  catalog.set('future', { id: 'future', kind: 'pixel' });
   const cases = scenarios(catalog);
   assert.equal(cases.length, 15);
   for (const [i, s] of cases.entries()) {
     assert.equal(s.count, [50, 100, 200][Math.floor(i / 5)]);
     assert.ok(!s.patterns.some((p) => !p || p.id === 'future'));
-    assert.equal(new Set(s.patterns).size, [1, 17, 20, 37, 37][i % 5]);
+    assert.equal(new Set(s.patterns).size, [1, 20, 20, 20, 20][i % 5]);
   }
 });
 test('crowd comparisons require a compatible complete sample and a measurable clock', () => {
@@ -165,7 +165,7 @@ test('sampling changes only clock reads and optional counters, never layer submi
     map: { getDrawable: () => true },
     renderer: { getList: () => list, add: (...args) => queue.push(...args) },
   };
-  const hd = presets.find((p) => p.kind === 'hd');
+  const pattern = presets.find((p) => p.kind === 'pixel');
   const ctx = { save() {}, restore() {}, translate() {}, scale() {}, globalAlpha: 1 };
   const renderer = {
     paint() {
@@ -181,7 +181,7 @@ test('sampling changes only clock reads and optional counters, never layer submi
     runtime: { ready: () => true, request() {}, renderer: () => renderer },
     settings: { scale: 100, nick: false },
     diagnosticsEnabled: () => detailed,
-    resolve: () => hd,
+    resolve: () => pattern,
     onError: (e) => {
       throw e;
     },
@@ -209,7 +209,7 @@ test('sampling changes only clock reads and optional counters, never layer submi
 });
 test('unsampled frames contribute to frame intervals but never dilute sampled costs', () => {
   const s = samples();
-  for (let i = 0; i < 10; i++) s.add(20, i % 5 ? null : { hd: 2, pixel: 5, scene: 3 });
+  for (let i = 0; i < 10; i++) s.add(20, i % 5 ? null : { pixel: 7, scene: 3 });
   assert.equal(s.summary().ms, 10);
   assert.equal(s.summary().fps, 50);
   s.reset();

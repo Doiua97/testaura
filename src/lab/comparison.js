@@ -42,7 +42,6 @@ export function createComparison(now, readMemory) {
     const groupsNow = metrics.paintedGroups ?? metrics.groups;
     const signatureNow = metrics.paintedSignature ?? metrics.signature;
     const applied = metrics.painted ?? metrics.drawn;
-    const hdApplied = metrics.paintedHD ?? metrics.hd;
     if (!first) {
       if (!applied || (!state.context.crowd && metrics.drawn !== metrics.visible)) {
         cancel('Poczekaj na wczytanie efektów.');
@@ -60,7 +59,6 @@ export function createComparison(now, readMemory) {
         total: 0,
         memoryTotal: 0,
         memoryPeak: 0,
-        cachedPeak: 0,
         outlines: { hits: 0, misses: 0, missing: 0 },
         draws: 0,
         generated: 0,
@@ -69,8 +67,7 @@ export function createComparison(now, readMemory) {
         groupMin: Infinity,
         groupMax: 0,
         groupTotal: 0,
-        hd: hdApplied,
-        pixel: applied - hdApplied,
+        pixel: applied,
         level: metrics.level,
         signature: signatureNow,
         changed: applied !== metrics.visible,
@@ -99,8 +96,7 @@ export function createComparison(now, readMemory) {
       if (
         applied !== metrics.visible ||
         a.groups !== groupsNow ||
-        a.hd !== hdApplied ||
-        a.pixel !== applied - hdApplied ||
+        a.pixel !== applied ||
         a.signature !== signatureNow ||
         a.level !== metrics.level
       )
@@ -124,10 +120,9 @@ export function createComparison(now, readMemory) {
         a.generated += metrics.generated ?? 0;
         a.bursts.push(metrics.generated ?? 0);
         if (readMemory) {
-          const { total, cached } = readMemory(metrics);
+          const { total } = readMemory(metrics);
           a.memoryTotal += total;
           a.memoryPeak = Math.max(a.memoryPeak, total);
-          a.cachedPeak = Math.max(a.cachedPeak, cached);
         }
       }
       (moved ? moving : still)[Number(state.on)].add(t - previous, state.on ? cost : null);
@@ -143,7 +138,7 @@ export function createComparison(now, readMemory) {
       since = t;
       count = 0;
       if (++index === phases.length) {
-        const { min, max, groups, hd, pixel, level, changed } = a;
+        const { min, max, groups, pixel, level, changed } = a;
         const on = enabled.summary();
         a.bursts.sort((x, y) => x - y);
         state.result = {
@@ -156,16 +151,13 @@ export function createComparison(now, readMemory) {
           bursts: { p95: a.bursts[Math.ceil(a.bursts.length * 0.95) - 1] ?? 0, max: a.bursts.at(-1) ?? 0 },
           outlines: a.outlines,
           layers: { draws: a.draws, generated: a.generated, reused: a.draws - a.generated },
-          memory: readMemory
-            ? { average: a.memoryTotal / on.frames, peak: a.memoryPeak, cachedPeak: a.cachedPeak }
-            : null,
+          memory: readMemory ? { average: a.memoryTotal / on.frames, peak: a.memoryPeak } : null,
           patterns: { min: a.groupMin, max: a.groupMax, average: a.groupTotal / on.frames },
           moving: { off: moving[0].summary(), on: moving[1].summary() },
           still: { off: still[0].summary(), on: still[1].summary() },
           min,
           max,
           groups,
-          hd,
           pixel,
           level,
           changed,
@@ -185,11 +177,7 @@ export function createComparison(now, readMemory) {
     const r = state.result;
     if (
       r &&
-      (r.hd !== m.hd ||
-        r.pixel !== m.pixel ||
-        r.groups !== m.groups ||
-        r.signature !== m.signature ||
-        m.drawn !== m.visible)
+      (r.pixel !== m.pixel || r.groups !== m.groups || r.signature !== m.signature || m.drawn !== m.visible)
     )
       r.changed = true;
   }

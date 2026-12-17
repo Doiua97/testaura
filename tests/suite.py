@@ -9,7 +9,7 @@ def check(browser, real):
     errors = []
     saved = {}
     for run in range(2):
-        page = prepare(browser, errors, initial="nocturne", settings=saved)
+        page = prepare(browser, errors, initial="p01", settings=saved)
         page.set_viewport_size(dict(width=920, height=555))
         page.evaluate("""()=>{
          showOthers(14);
@@ -78,13 +78,13 @@ def check(browser, real):
         )
         report = page.evaluate("ui.querySelector('.bench-report').value")
         assert (
-            report.count("Profil aur • 37/37") == 1
+            report.count("Profil aur • 20/20") == 1
             and "Operacje poza pomiarem" in report
         )
         assert (
             "undefined" not in report and "NaN" not in report and "Doiua" not in report
         )
-        assert ("37 wspólnych wzorów" in report) == bool(run)
+        assert ("20 wspólnych wzorów" in report) == bool(run)
         assert ("Pierwsze spotkanie •" in report) == (not run)
         assert report.count("| obroty |") == (0 if run else 2)
         assert ("Tłum syntetyczny • 15/15" in report) == (not run)
@@ -94,23 +94,23 @@ def check(browser, real):
             )
         assert report.count("stabilna scena tak") == (0 if run else 3)
         rows = (
-            report.split("tablice KiB / poświaty KiB\n")[-1]
+            report.split("tablice KiB\n")[-1]
             .split("\n\n")[0]
             .splitlines()
         )
-        assert len(rows) == 37 and all(len(line.split(" | ")) == 9 for line in rows)
+        assert len(rows) == 20 and all(len(line.split(" | ")) == 9 for line in rows)
         assert all(int(line.split(" | ")[-2].split("/")[0]) >= 2 for line in rows)
         assert any("Szept głębin" in line and "/4,0/" in line for line in rows)
         saved = page.evaluate("saved")
-        assert len(saved["benchmark"]["rows"]) == 37
+        assert len(saved["benchmark"]["rows"]) == 20
         assert all(
             isinstance(row[0], str)
             and len(row) == 5
             and all(isinstance(x, (int, float)) for x in row[1:])
             for row in saved["benchmark"]["rows"]
         )
-        assert {k: v for k, v in before.items() if k != "benchmark"} == {
-            k: v for k, v in saved.items() if k != "benchmark"
+        assert {k: v for k, v in before.items() if k not in ("benchmark","below","mapNick")} == {
+            k: v for k, v in saved.items() if k not in ("benchmark","below","mapNick")
         }
         assert not errors, errors
         print("PASS", "repeat with saved reference" if run else "full suite")
@@ -124,7 +124,6 @@ def check(browser, real):
                         "Tablice geometrii",
                         "Porównanie z ",
                         "Pikselowe •",
-                        "HD •",
                     )
                 )
             )

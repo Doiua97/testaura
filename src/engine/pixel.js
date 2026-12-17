@@ -2,12 +2,12 @@ import { configurePose, poseRoles } from './poses.js';
 import { orient } from './facing.js';
 import { observe, surface } from './surface.js';
 import { createGeometry } from '../effects/geometry.js';
-import { pixelFrame } from './layout.js';
+import { pixelFrame, spriteCell } from './layout.js';
 import { updateLayer } from './frame.js';
 import { createBrush } from '../effects/pixel.js';
 import { bounds } from '../auras/pixel-bounds.js';
 import { effects } from '../auras/pixel.js';
-import { TAU, round, max, min, pulse, white } from '../effects/math.js';
+import { TAU, round, max, min, pulse } from '../effects/math.js';
 import { createPool } from './pool.js';
 import { createOutlines } from './outlines.js';
 export function createRenderer() {
@@ -37,7 +37,7 @@ export function createRenderer() {
       x: sizes[i],
       y: sizes[i + 1],
       // Only these small, command-heavy side/back layers use the software
-      // preference. Keep the map, the default view and HD on their original path.
+      // preference. Keep the map and the default view on their original path.
       g: surface(sizes[i + 2], sizes[i + 3]).getContext('2d', { willReadFrequently: true }),
     };
   }
@@ -97,7 +97,7 @@ export function createRenderer() {
         const sky = (poses[1] ??= createPose(p, 1));
         sky.idle = null;
         fresh = updateLayer(active, sky, t, false, frame, render) || fresh;
-        ctx.drawImage(sky.g.canvas, -sky.x, 48 - sky.y - frame.height / frame.scale);
+        ctx.drawImage(sky.g.canvas, -sky.x, spriteCell.height - sky.y - frame.height / frame.scale);
         if (!side) return fresh;
       }
     }
@@ -133,7 +133,25 @@ export function createRenderer() {
     }
     return fresh;
   }
+  function outline(ctx, p, t, frame, hollow) {
+    const sprite = outlines.get(frame.hero, p, frame.outlines, hollow);
+    if (!sprite) return null;
+    ctx.scale(1 / frame.scale, 1 / frame.scale);
+    ctx.globalAlpha *= 0.6 + 0.32 * pulse(t * 3);
+    ctx.drawImage(sprite.g.canvas, -round(sprite.w / 2) - 2, -sprite.h);
+    return sprite.generated;
+  }
   function paint(ctx, p, t, front, frame) {
+    if (frame.outlineOnly || p.outlineOnly) {
+      if (front) return null;
+      if (!frame.isolated) ctx.save();
+      try {
+        ctx.imageSmoothingEnabled = false;
+        return outline(ctx, p, t, frame, true);
+      } finally {
+        if (!frame.isolated) ctx.restore();
+      }
+    }
     const group = frame.group;
     let active = group?.surface;
     if (!active) {
@@ -141,7 +159,7 @@ export function createRenderer() {
       if (group?.surface === null) group.surface = active;
     }
 
-    const head = front ? frame.height / (48 * frame.scale) : 0;
+    const head = front ? frame.height / (spriteCell.height * frame.scale) : 0;
     // Very tall or short actors may need different cutouts in the same frame.
     // Keep an unmasked front for them instead of rebuilding it per actor.
     const clip =
@@ -158,7 +176,6 @@ export function createRenderer() {
     if (!frame.isolated) ctx.save();
     try {
       ctx.imageSmoothingEnabled = false;
-      const scale = frame.scale;
       // Only the shared particles need a head cutout over a full foreground attachment.
       const deferClip = clip && frame.facing === 3 && p.mount?.back?.nearOnly;
       if (clip) {
@@ -185,62 +202,15 @@ export function createRenderer() {
         } else ctx.drawImage(layer.g.canvas, -X, -Y);
       }
       if (!front) {
-        const sprite = outlines.get(frame.hero, p, frame.outlines);
-        if (sprite) {
-          ctx.scale(1 / scale, 1 / scale);
-          ctx.globalAlpha *= 0.6 + 0.32 * pulse(t * 3);
-          ctx.drawImage(sprite.g.canvas, -round(sprite.w / 2) - 2, -sprite.h);
-        }
+        outline(ctx, p, t, frame, false);
       }
     } finally {
       if (!frame.isolated) ctx.restore();
     }
     return generated;
   }
-  function drawName(g, frame, below) {
-    const { x, y, height, p, scale } = frame;
-    const m = g.getTransform();
-    const top = y - max(height, p.above * scale) - 15,
-      bottom = y + p.below * scale + 16;
-    const fits = (cy) => (cy - 12) * m.d + m.f >= 0 && (cy + 12) * m.d + m.f <= g.canvas.height;
-    const preferred = below ? bottom : top;
-    const alternate = below ? top : bottom;
-    const cy = round(fits(preferred) || !fits(alternate) ? preferred : alternate);
-    if (frame.labels?.paint(g, frame, cy, m, paintLabel)) return;
-    paintLabel(g, frame, x, cy);
-  }
-  function paintLabel(g, frame, x, cy, measured) {
-    const { p, nick, t } = frame;
-    g.font = 'bold 12px Arimo, Arial, sans-serif';
-    g.textBaseline = 'middle';
-    g.textAlign = 'center';
-    g.globalCompositeOperation = 'source-over';
-    g.globalAlpha = 1;
-    const half = max(34, Math.ceil((measured ?? min(180, g.measureText(nick).width)) / 2) + 15);
-    g.fillStyle = '#100f1cef';
-    g.fillRect(x - half, cy - 9, half * 2, 19);
-    g.fillStyle = p.c;
-    for (const s of [-1, 1]) {
-      g.fillRect(x - half + 3, cy + s * 9, 2 * half - 6, 1);
-      g.fillRect(x + s * half, cy - 6, 1, 13);
-      g.fillRect(x + s * (half - 2) - 1, cy - 7, 3, 1);
-      g.fillRect(x + s * (half - 2) - 1, cy + 7, 3, 1);
-      g.fillRect(x + s * (half - 4) - 2, cy - 2, 5, 5);
-    }
-    g.fillStyle = p.light;
-    for (const s of [-1, 1]) g.fillRect(x + s * (half - 4) - 1, cy - 1, 3, 3);
-    const gradient = g.createLinearGradient(x - half, cy, x + half, cy);
-    gradient.addColorStop(0, p.c);
-    gradient.addColorStop(0.2, p.light);
-    gradient.addColorStop(0.26 + 0.48 * pulse(t * 2), white);
-    gradient.addColorStop(0.8, p.light);
-    gradient.addColorStop(1, p.c);
-    g.fillStyle = gradient;
-    g.fillText(nick, x, cy, 180);
-  }
   return {
     paint,
-    drawName,
     reset() {
       pool.clear();
       geometry.clear();

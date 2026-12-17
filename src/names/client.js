@@ -30,12 +30,56 @@ export function clientNames({ win, doc, getEngine, state, catalog }) {
     }
     return false;
   }
+  // The client may split the suffix across several inline elements.
+  // Never mark the clan, equipment, or another row of the card.
+  function markTip(root, nick) {
+    if (!root || !nick || root.querySelector('.' + MARK)) return false;
+    const nodes = [];
+    let line = '';
+    function collect(node) {
+      if (node.nodeType === 3) {
+        nodes.push(node);
+        line += node.data;
+      } else if (node.nodeType === 1) {
+        if (!node.matches('span,b,strong,small,i,em,font,sup,sub')) return false;
+        for (const child of node.childNodes) if (!collect(child)) return false;
+      }
+      return line.length < 160;
+    }
+    let more = true;
+    for (const child of root.childNodes)
+      if (!collect(child)) {
+        more = false;
+        break;
+      }
+    if (!line.trimStart().startsWith(nick)) return false;
+    for (let n = root.nextSibling; more && n; n = n.nextSibling) more = collect(n);
+    const start = line.length - line.trimStart().length;
+    const suffix = line.slice(start + nick.length);
+    if (suffix && !/^[\s(]/.test(suffix)) return false;
+    const details = suffix.match(/^\s*\(\s*\d+\s*[\p{L}]*\s*\)/u)?.[0] ?? '';
+    const end = start + nick.length + details.length;
+    let offset = 0;
+    for (const text of nodes) {
+      const a = Math.max(0, start - offset),
+        b = Math.min(text.length, end - offset);
+      offset += text.length;
+      if (a >= b || !text.data.slice(a, b).trim()) continue;
+      const span = doc.createElement('span');
+      span.className = MARK;
+      const part = a ? text.splitText(a) : text;
+      if (b - a < part.length) part.splitText(b - a);
+      part.replaceWith(span);
+      span.append(part);
+    }
+    return true;
+  }
   function onTip(data) {
     if (!nickEnabled() || !data || data.object !== getEngine()?.hero || typeof data.text !== 'string') return;
     try {
       const tpl = doc.createElement('template');
       tpl.innerHTML = data.text;
-      if (mark(tpl.content.querySelector('.info-wrapper .nick'), heroNick())) data.text = tpl.innerHTML;
+      if (markTip(tpl.content.querySelector('.info-wrapper .nick'), heroNick())) data.text = tpl.innerHTML;
     } catch (error) {
       console.warn('[Aura Lab] Dymek:', error);
     }

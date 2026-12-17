@@ -1,7 +1,7 @@
 """NI sprite directions, occlusion and shared surfaces in a real browser."""
 import os
 from pathlib import Path
-from browser import READY, new_ids, old_ids, prepare
+from browser import prepare
 from playwright.sync_api import sync_playwright
 
 
@@ -15,14 +15,5 @@ if __name__ == "__main__":
         result = page.evaluate("verifyDirections()")
         print(result)
         assert not errors, errors
-        assert result["count"] == 37 and result["poses"] == result["wingPoses"] == 120 * 3 * 3 * 3
-        page.close()
-        page = prepare(browser, errors, initial="p19", settings={"nick": False})
-        page.add_script_tag(path=str(Path(__file__).with_suffix(".js")))
-        for aura in old_ids + new_ids:
-            page.locator("#doiua-aura-lab #aura-select").select_option(aura)
-            page.wait_for_function(READY)
-            assert page.evaluate("verifyHdWalk()"), aura
-        assert not errors, errors
-        print("PASS HD movement, turns and animation", len(old_ids + new_ids))
+        assert result["count"] == 20 and result["poses"] == result["wingPoses"] == 120 * 3 * 3 * 3
         browser.close()

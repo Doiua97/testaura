@@ -8,9 +8,6 @@ export function createAssignedScene({
   onError,
   assignments,
   accountOf = (actor) => actor?.d?.account,
-  nick = true,
-  mapNick = true,
-  below = true,
 }) {
   const resolve = (actor) => {
     const id = accountOf(actor);
@@ -18,7 +15,7 @@ export function createAssignedScene({
     if (typeof id === 'number' && (!Number.isSafeInteger(id) || id < 1)) return;
     if (typeof id === 'string' && !/^[1-9][0-9]*$/.test(id)) return;
     const preset = assignments.get(String(id));
-    if (preset?.id && (preset.kind === 'hd' || preset.kind === 'pixel')) return preset;
+    if (preset?.id && preset.kind === 'pixel') return preset;
   };
   return createMapAdapter({
     runtime,
@@ -26,6 +23,6 @@ export function createAssignedScene({
     getCanvas,
     onError,
     resolve,
-    settings: { scale: 100, nick, mapNick, below },
+    settings: { scale: 100 },
   });
 }

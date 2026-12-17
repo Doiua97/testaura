@@ -4,27 +4,13 @@ import json
 import os
 
 p = Path(__file__).parent
-old_ids = ["whisper", "elements", "wraith", "guardian", "dunes", "nocturne"]
-new_ids = [
-    "abyss",
-    "astral",
-    "blood",
-    "dragon",
-    "ice",
-    "time",
-    "phoenix",
-    "storm",
-    "reaper",
-    "grove",
-    "rider",
-]
 pixel_ids = [f"p{i:02}" for i in range(1, 21)]
 
 ROOT = p.parent
 READY = "document.querySelector('#doiua-aura-lab')?.shadowRoot.querySelector('.status').textContent==='Podgląd aktywny.'"
 
 
-def prepare(browser, errors, old=None, initial="abyss", settings=None):
+def prepare(browser, errors, old=None, initial="p01", settings=None):
     page = browser.new_page(viewport={"width": 1000, "height": 650})
     page.set_default_timeout(5000)
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -46,16 +32,7 @@ def prepare(browser, errors, old=None, initial="abyss", settings=None):
     page.evaluate(
         "data=>Object.assign(saved,data)", {**(settings or {}), "id": initial}
     )
-    if old and (old / "aura.hd.js").exists():
-        page.evaluate(
-            "window.GM_getResourceURL=n=>n==='auraAtlas'?'/art/auras.webp':'/art/names.webp'"
-        )
-        page.add_script_tag(path=str(old / "aura.hd.js"))
-    else:
-        page.evaluate(
-            "s=>window.revision=s",
-            json.loads(((old or ROOT) / "manifest.json").read_text())["revision"],
-        )
+    page.evaluate("s=>window.revision=s",json.loads(((old or ROOT) / "manifest.json").read_text())["revision"])
     page.add_script_tag(path=str((old or ROOT) / "aura.user.js"))
     try:
         page.wait_for_function(READY)
@@ -63,76 +40,6 @@ def prepare(browser, errors, old=None, initial="abyss", settings=None):
         print(errors, page.evaluate("requestLog"))
         raise
     return page
-
-
-def compare(browser, errors, old):
-    # Compare decoded RGBA on the same Chromium backend with identical animation clocks.
-    for page_index, root in enumerate([old, None]):
-        page = prepare(browser, errors, root)
-        page.evaluate("()=>{window.clock=1000;performance.now=()=>window.clock}")
-        hashes = {}
-        for aura in old_ids + new_ids + pixel_ids:
-            page.locator("#doiua-aura-lab #aura-select").select_option(aura)
-            page.wait_for_function(READY)
-            hashes[aura] = page.evaluate(
-                """async (hd)=>{
-    const slider=document.querySelector('#doiua-aura-lab').shadowRoot.querySelector('#aura-size');
-    const data=[];
-    for(const [t,size,z] of [[1050,65,0.8],[2630,100,1],[4180,145,1.3],[5970,100,1]]){
-     window.clock=t;slider.value=hd?70:size;slider.dispatchEvent(new Event('input'));
-     render(z);
-     const rgba=document.querySelector('canvas').getContext('2d').getImageData(0,0,500,500).data;
-     data.push(hd ? document.querySelector("canvas").toDataURL() : Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',rgba))).join('.'));
-    }
-    return data;
-   }""",
-                aura not in pixel_ids,
-            )
-        page.close()
-        if page_index == 0:
-            baseline = hashes
-    changes = {
-        k: [i for i in range(len(hashes[k])) if hashes[k][i] != baseline[k][i]]
-        for k in pixel_ids
-        if hashes[k] != baseline[k]
-    }
-    assert not changes, (changes, errors)
-    print("PASS 80 pixel RGBA hashes with", old.name)
-    # Compare against 0.10.0 set to exactly 70% at the same map zoom and clock.
-    import base64
-    import io
-    import numpy as np
-    from PIL import Image
-
-    def channels(url):
-        with Image.open(io.BytesIO(base64.b64decode(url.split(",")[1]))) as img:
-            rgba = np.asarray(img.convert("RGBA"), dtype=np.float32)
-        rgba[:, :, :3] *= rgba[:, :, 3:] / 255
-        return rgba
-
-    diffs = []
-    for aura in old_ids + new_ids:
-        for i, (before, after) in enumerate(zip(baseline[aura], hashes[aura])):
-            a, b = channels(before), channels(after)
-            visible = (a[:, :, 3] + b[:, :, 3]) > 0
-            error = np.abs(a[visible] - b[visible]).mean()
-            alpha = abs(b[:, :, 3].sum() / a[:, :, 3].sum() - 1)
-            diffs.append((float(error), float(alpha), aura, i))
-    print(
-        "HD error (premultiplied RGBA over visible pixels)",
-        max(diffs),
-        "max opacity deviation",
-        max(d[1] for d in diffs),
-    )
-    # At native zoom the asset is already at its intended resolution. Non-native zoom
-    # requires a second resampling. Check that separately and keep the opacity guard.
-    native = [d[0] for d in diffs if d[3] in (1, 3)]
-    print("Native HD mean / maximum error", sum(native) / len(native), max(native))
-    assert len(diffs) == 68 and max(d[1] for d in diffs) < 0.02
-    assert max(native) < 5
-    assert max(d[0] for d in diffs if d[3] == 0) < 6
-    assert max(d[0] for d in diffs if d[3] == 2) < 8
-    print("PASS 68 HD comparisons with", old.name)
 
 
 if __name__ == "__main__":
@@ -143,68 +50,76 @@ if __name__ == "__main__":
             args=["--disable-gpu", "--disable-dev-shm-usage"],
         )
         errors = []
-        page = prepare(browser, errors)
+        page = prepare(browser, errors, initial="abyss")
         assert sorted(page.evaluate("requestLog")) == sorted(
             [
                 "manifest.json",
                 "dist/lab.js",
-                "dist/hd.js",
-                "assets/abyss/aura.webp",
-                "assets/abyss/name.webp",
+                "dist/pixel.js",
             ]
         )
         select = page.locator("#doiua-aura-lab").locator("#aura-select")
-        assert select.locator("option").count() == 38
+        assert select.locator("option").count() == 21
         groups = select.locator("optgroup").evaluate_all(
             "groups=>groups.map(g=>[g.label,Array.from(g.children,o=>o.value)])"
         )
         assert groups == [
-            ["Aury HD", old_ids + new_ids],
             ["Aury pikselowe", pixel_ids],
         ], groups
-        assert select.input_value() == "abyss"
+        assert select.input_value() == "p01"
         assert (
             json.loads((ROOT / "manifest.json").read_text())["version"]
             in page.locator("#doiua-aura-lab").locator(".head strong").inner_text()
         )
         scale = page.locator("#doiua-aura-lab").locator("#aura-size")
         stats = []
-        for id in new_ids + pixel_ids + old_ids:
+        for id in pixel_ids:
             select.select_option(id)
             page.wait_for_function(READY)
-            hd = id not in pixel_ids
-            assert scale.is_disabled() == hd and scale.is_hidden() == hd
-            if hd:
-                assert "70%" in page.locator("#doiua-aura-lab .size").inner_text()
+            assert scale.is_enabled() and scale.is_visible()
             for s in [65, 100, 145]:
                 scale.evaluate(
                     '(e,s)=>{e.value=s;e.dispatchEvent(new Event("input"));e.dispatchEvent(new Event("change"))}',
                     s,
                 )
-                assert int(scale.input_value()) == (70 if hd else s)
+                assert int(scale.input_value()) == s
                 for z in [0.8, 1, 1.3]:
                     info = page.evaluate("(z)=>render(z)", z)
-                    assert info["layers"] == 3, (id, s, z, info, errors)
+                    assert info["layers"] == 2, (id, s, z, info, errors)
                     assert info["count"] > 900, (id, s, z, info)
                     stats.append(info)
             assert page.evaluate("saved.id") == id
         assert page.evaluate("saved.scale") == 145
-        checkbox = page.get_by_label("Nick na mapie", exact=True)
-        checkbox.uncheck()
-        page.evaluate("requestLog.length=0")
-        select.select_option("abyss")
-        page.wait_for_function(READY)
-        assert page.evaluate("render().layers") == 2
-        assert page.evaluate("requestLog") == ["assets/abyss/aura.webp"]
+        assert page.get_by_label("Nick na mapie", exact=True).count()==0
+        checkbox = page.get_by_label("Sam obrys postaci", exact=True)
         checkbox.check()
-        page.wait_for_function("render().layers===3")
-        assert page.evaluate("requestLog") == [
-            "assets/abyss/aura.webp",
-            "assets/abyss/name.webp",
-        ]
+        assert scale.is_hidden()
+        assert page.evaluate("render().layers") == 1
+        assert page.evaluate("""()=>{
+          const original=hero.drawIcon, draw=hero.draw;
+          const sheet=document.createElement('canvas');sheet.width=64;sheet.height=48;
+          const g=sheet.getContext('2d');
+          g.fillRect(6,2,20,44);g.fillRect(32+10,1,16,47);
+          hero.draw=()=>{};
+          const ctx=document.querySelector('#GAME_CANVAS').getContext('2d');
+          try{
+            for(const step of [0,1,0]){
+              const x=step?10:6,y=step?1:2,w=step?16:20,h=step?47:44;
+              hero.drawIcon=(c)=>c.drawImage(sheet,step*32,0,32,48,144,116,32,48);
+              const result=render();
+              const a=(dx,dy)=>ctx.getImageData(144+dx,116+dy,1,1).data[3];
+              if(result.count!==2*(w+h)||!a(x-1,y)||!a(x,y-1)||!a(x+w,y)||!a(x,y+h)||a(x,y)||a(16,24)||a(0,0))return false;
+            }
+            delete hero.drawIcon;
+            return render().count===0;
+          }finally{hero.drawIcon=original;hero.draw=draw;}
+        }""")
+        checkbox.uncheck()
+        assert scale.input_value()=="145"
+        assert not page.evaluate("requestLog.some(p=>p.endsWith('.webp'))")
         select.select_option("p20")
         assert page.evaluate("saved.id") == "p20"
-        assert page.evaluate("render(1).layers") == 3
+        assert page.evaluate("render(1).layers") == 2
         page.evaluate("setBattle(true)")
         assert page.evaluate("render(1).layers") == 0
         page.evaluate("setBattle(false)")
@@ -212,8 +127,8 @@ if __name__ == "__main__":
         assert page.evaluate("render(1).layers") == 0
         page.evaluate("setHidden(false)")
         assert page.evaluate("render(1,false).layers") == 0
-        assert page.evaluate("render(1).layers") == 3
-        select.select_option("rider")
+        assert page.evaluate("render(1).layers") == 2
+        select.select_option("p20")
         page.wait_for_function(
             "document.querySelector('#doiua-aura-lab').shadowRoot.querySelector('.status').textContent==='Podgląd aktywny.'"
         )
@@ -224,17 +139,28 @@ if __name__ == "__main__":
         assert page.evaluate("render(1).layers") == 0
         page.evaluate("setHidden(false)")
         assert page.evaluate("render(1,false).layers") == 0
-        assert page.evaluate("render(1).layers") == 3
-        page.evaluate("move(29)")
-        assert page.evaluate("render(1).layers") == 3
-        page.evaluate("move(0)")
-        checks = page.locator("#doiua-aura-lab").locator("input[type=checkbox]")
-        checks.nth(1).uncheck()
         assert page.evaluate("render(1).layers") == 2
-        checks.nth(1).check()
-        checks.nth(2).uncheck()
-        assert page.evaluate("render(1).layers") == 3
-        assert "doiua-aura-nick" in page.evaluate("tip")
+        page.evaluate("move(29)")
+        assert page.evaluate("render(1).layers") == 2
+        page.evaluate("move(0)")
+        checks = page.get_by_label("Animowany nick, poziom i profesja")
+        checks.uncheck()
+        assert page.evaluate("render(1).layers") == 2
+        checks.check()
+        assert page.evaluate("render(1).layers") == 2
+        assert 'class="doiua-aura-nick">Doiua (353p)</span>' in page.evaluate("tip")
+        assert page.evaluate("""()=>{
+          const get=hero.getNick;hero.getNick=()=>'Damar';
+          try{
+            for(const title of ['<div class="nick">Damar (83w)</div>', '<span class="nick">Damar <b>(83w)</b></span>', '<span class="nick">Damar</span> <span>(83<b>w</b>)</span>']){
+              const d={object:hero,text:'<div class="info-wrapper">'+title+'<div class="clan">Rebellii</div><div>Loot 57–120</div></div>'};
+              for(const f of callbacks.get('tip')){f(d);f(d)}
+              const t=document.createElement('template');t.innerHTML=d.text;
+              if([...t.content.querySelectorAll('.doiua-aura-nick')].map(e=>e.textContent).join('').replaceAll(' ','')!=='Damar(83w)'||t.content.querySelector('.clan').innerHTML!=='Rebellii')return false;
+            }
+            return true;
+          }finally{hero.getNick=get;}
+        }""")
         assert page.locator(".heroname .doiua-aura-nick").inner_text() == "Doiua (353p)"
         assert page.locator(".heroname").inner_text() == "Doiua (353p)"
         assert (
@@ -284,7 +210,7 @@ if __name__ == "__main__":
                     for m in expected
                 ]
 
-        verify_chat("rgb(55, 225, 217)")
+        verify_chat("rgb(255, 116, 140)")
         assert page.locator(".message-section").evaluate_all(
             "es=>es.every(e=>e.textContent==='Doiua: test wiadomości'&&getComputedStyle(e).color==='rgb(180, 170, 160)')"
         )
@@ -294,16 +220,16 @@ if __name__ == "__main__":
             "es=>es.every(e=>getComputedStyle(e).color==='rgb(180, 170, 160)')"
         )
         page.evaluate("rebuildChat()")
-        verify_chat("rgb(55, 225, 217)")
+        verify_chat("rgb(255, 116, 140)")
         select.select_option("p01")
         verify_chat("rgb(255, 114, 48)")
         assert page.locator("html").get_attribute("data-doiua-aura-nick") == "p01"
         select.select_option("p20")
         verify_chat("rgb(255, 116, 140)")
         assert page.locator(".heroname .doiua-aura-nick").inner_text() == "Doiua (354p)"
-        select.select_option("phoenix")
-        verify_chat("rgb(255, 107, 34)")
-        checks.nth(0).uncheck()
+        select.select_option("p01")
+        verify_chat("rgb(255, 114, 48)")
+        checks.uncheck()
         verify_chat("rgb(180, 170, 160)")
         assert (
             page.locator(".heroname .doiua-aura-nick").evaluate(
@@ -311,8 +237,8 @@ if __name__ == "__main__":
             )
             == "none"
         )
-        checks.nth(0).check()
-        verify_chat("rgb(255, 107, 34)")
+        checks.check()
+        verify_chat("rgb(255, 114, 48)")
         page.evaluate("Engine.hero.d.account=10")
         page.wait_for_function(
             "getComputedStyle(document.querySelector('#chat-main .author-section')).color==='rgb(180, 170, 160)'"
@@ -320,15 +246,15 @@ if __name__ == "__main__":
         verify_chat("rgb(180, 170, 160)")
         page.evaluate("Engine.hero.d.account=9")
         page.wait_for_function(
-            "getComputedStyle(document.querySelector('#chat-main .author-section')).color==='rgb(255, 107, 34)'"
+            "getComputedStyle(document.querySelector('#chat-main .author-section')).color==='rgb(255, 114, 48)'"
         )
-        select.select_option("rider")
-        verify_chat("rgb(55, 225, 217)")
+        select.select_option("p20")
+        verify_chat("rgb(255, 116, 140)")
         page.wait_for_function(READY)
         close = page.locator("#doiua-aura-lab").locator(".close")
         close.click()
         assert page.evaluate("saved.open") == False
-        assert page.evaluate("render(1).layers") == 3
+        assert page.evaluate("render(1).layers") == 2
         toggle = page.locator("#doiua-aura-lab").locator(".toggle")
         b = toggle.bounding_box()
         page.mouse.move(b["x"] + 8, b["y"] + 8)
@@ -361,15 +287,15 @@ if __name__ == "__main__":
             "dist/pixel.js",
         ]
         assert select.input_value() == "p20"
-        assert page.evaluate("render(1).layers") == 3
+        assert page.evaluate("render(1).layers") == 2
 
         lab = page.locator("#doiua-aura-lab")
         page.evaluate("showOthers(4)")
-        assert page.evaluate("render().layers") == 3
+        assert page.evaluate("render().layers") == 2
         lab.get_by_text("Symulacja", exact=True).click()
         lab.locator("#simulate").check()
         lab.locator("#sim-mode").select_option("pixel")
-        assert page.evaluate("render().layers") == 15
+        assert page.evaluate("render().layers") == 10
         assert (
             page.evaluate(
                 """()=>{const before=allocations;for(let i=0;i<30;i++)render();return allocations-before}"""
@@ -377,11 +303,11 @@ if __name__ == "__main__":
             == 0
         )
         page.evaluate("showOthers(215)")
-        assert page.evaluate("render().layers") == 648
+        assert page.evaluate("render().layers") == 432
         page.evaluate(
             "extras[0].getCharacterLeft=()=>-400;extras[1].getCharacterTop=()=>-400"
         )
-        assert page.evaluate("render().layers") == 642
+        assert page.evaluate("render().layers") == 428
         page.evaluate(
             "Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))"
         )
@@ -389,12 +315,12 @@ if __name__ == "__main__":
         page.evaluate(
             "delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))"
         )
-        assert page.evaluate("render().layers") == 642
+        assert page.evaluate("render().layers") == 428
         page.evaluate("showOthers(35)")
         lab.locator("#limit").evaluate(
             "e=>{e.value=32;e.dispatchEvent(new Event('input'))}"
         )
-        assert page.evaluate("render().layers") == 99
+        assert page.evaluate("render().layers") == 66
         # Force 30 distinct animation ticks. Outlines and animation layers must reuse their surfaces.
         extra = page.evaluate("""()=>{
      const start=allocations;let clock=performance.now();
@@ -409,14 +335,14 @@ if __name__ == "__main__":
         lab.locator("#limit").evaluate(
             "e=>{e.value=2;e.dispatchEvent(new Event('input'))}"
         )
-        assert page.evaluate("render().layers") == 9
+        assert page.evaluate("render().layers") == 6
         page.evaluate(
             "extras[0].isHide=()=>true;extras[1].imgLoaded=false;extras[2].isHide=()=>true"
         )
-        assert page.evaluate("render().layers") == 6
+        assert page.evaluate("render().layers") == 4
         page.evaluate("showOthers(4)")
-        lab.locator("#sim-mode").select_option("hd")
-        page.wait_for_function("render().layers===9")
+        lab.locator("#sim-mode").select_option("same")
+        page.wait_for_function("render().layers===6")
         lab.get_by_text("Diagnostyka", exact=True).click()
         assert lab.locator(".metric b").nth(2).inner_text() == "3 / 3"
         page.evaluate("setBattle(true)")
@@ -424,23 +350,21 @@ if __name__ == "__main__":
         page.evaluate("setBattle(false)")
         lab.get_by_text("Symulacja", exact=True).click()
         lab.locator("#simulate").uncheck()
-        assert page.evaluate("render().layers") == 3
+        assert page.evaluate("render().layers") == 2
         lab.locator(".tab").first.click()
         assert page.evaluate("!('others' in saved)&&!('mode' in saved)")
-        page.evaluate(
-            "window.corrupt='assets/rider/aura.webp';Engine.map.d={id:100};render()"
-        )
-        select.select_option("rider")
+        page.evaluate("dispatchEvent(new Event('pagehide'));window.corrupt='dist/pixel.js';Engine.map.d={id:100}")
+        page.add_script_tag(path=str(ROOT / "aura.user.js"))
         retry = lab.get_by_text("Spróbuj ponownie", exact=True)
         retry.wait_for(state="visible")
         assert page.evaluate("render().layers") == 0
         page.evaluate("window.corrupt=null")
         retry.click()
         page.wait_for_function(READY)
-        assert page.evaluate("render().layers") == 3
+        assert page.evaluate("render().layers") == 2
         requests_before = page.evaluate("requestLog.length")
         page.evaluate("Engine.map.d.id=101")
-        assert page.evaluate("render().layers") == 3
+        assert page.evaluate("render().layers") == 2
         assert requests_before == page.evaluate("requestLog.length")
         # A second installation must never add another draw callback.
         page.add_script_tag(path=str(ROOT / "aura.user.js"))
@@ -454,7 +378,5 @@ if __name__ == "__main__":
             "combinations, network, HUD, own chat, settings, visibility, simulation, buffers, diagnostics, integrity, retry, cleanup",
         )
         page.close()
-        if os.getenv("BASELINE"):
-            compare(browser, errors, Path(os.environ["BASELINE"]).resolve())
         assert not errors, errors
         browser.close()

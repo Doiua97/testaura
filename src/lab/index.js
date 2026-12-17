@@ -4,7 +4,6 @@ import { createEngine } from '../engine/index.js';
 import { createMapAdapter } from '../integration/map.js';
 import { clientNames } from '../names/client.js';
 import { createPanel } from './panel.js';
-import { githubTextures } from './github.js';
 import { createSeries } from './series.js';
 import { simulation } from './simulation.js';
 
@@ -14,18 +13,13 @@ export function start(host) {
     doc = win.document;
   if (win.__doiuaAuraLab) return;
   const catalog = new Map(presets.map((p) => [p.id, p]));
-  const groups = [
-    ['Aury HD', presets.filter((p) => p.kind === 'hd')],
-    ['Aury pikselowe', presets.filter((p) => p.kind === 'pixel')],
-  ];
+  const groups = [['Aury pikselowe', presets]];
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   const saved = host.load() || {};
   const state = {
-    id: saved.id === 'none' || catalog.has(saved.id) ? saved.id : 'whisper',
+    id: saved.id === 'none' || catalog.has(saved.id) ? saved.id : 'p01',
     scale: clamp(Number(saved.scale) || 100, 65, 145),
     nick: saved.nick !== false,
-    mapNick: saved.mapNick !== false,
-    below: saved.below !== false,
     open: saved.open === true,
     hidden: saved.hidden === true,
     pos:
@@ -36,15 +30,16 @@ export function start(host) {
   let benchmark = saved.benchmark;
   const save = () => {
     try {
-      const { id, scale, nick, mapNick, below, open, hidden, pos } = state;
-      host.save({ id, scale, nick, mapNick, below, open, hidden, pos, ...(benchmark ? { benchmark } : {}) });
+      const { id, scale, nick, open, hidden, pos } = state;
+      host.save({ id, scale, nick, open, hidden, pos, ...(benchmark ? { benchmark } : {}) });
     } catch (error) {
       console.warn('[Aura Lab] Zapis:', error);
     }
   };
 
   state.others = 0;
-  state.mode = 'mixed';
+  state.mode = 'pixel';
+  state.outlineOnly = false;
   let gameCanvas = null,
     engine = null,
     api = null,
@@ -69,7 +64,6 @@ export function start(host) {
         return mod;
       });
     },
-    loadPair: host.loadPair ?? githubTextures(host.read, () => startupSample, clock),
     notify: () => panel?.setStatus(),
   });
   const comparison = createSeries({ now: () => win.performance.now(), catalog, settings: state, runtime });
@@ -79,9 +73,12 @@ export function start(host) {
     persist(next) {
       benchmark = next;
       try {
-        host.save({ ...host.load(), benchmark });
+        const values = { ...host.load(), id: state.id, benchmark };
+        delete values.mapNick;
+        delete values.below;
+        host.save(values);
       } catch (error) {
-        console.warn('[Aura Lab]', error);
+        console.warn('[Aura Lab] Zapis:', error);
       }
     },
     doc,
@@ -98,8 +95,7 @@ export function start(host) {
     },
     restore() {
       scene.reset();
-      if (!stopped && !doc.hidden && engine)
-        runtime.request([catalog.get(state.id)], state.nick && state.mapNick);
+      if (!stopped && !doc.hidden && engine) runtime.request([catalog.get(state.id)]);
       panel?.setStatus();
     },
   });
@@ -140,15 +136,14 @@ export function start(host) {
     if (!engine) return { text: 'Oczekiwanie na klienta NI…' };
     if (runtime.hasErrors()) return { error: true, text: 'Nie udało się wczytać części efektów.' };
     if (!p) return { text: state.others ? 'Symulacja aktywna.' : 'Aura wyłączona.' };
-    if (!runtime.ready(p) || (state.nick && state.mapNick && !runtime.nameReady(p)))
-      return { text: 'Wczytywanie aury…' };
+    if (!runtime.ready(p)) return { text: 'Wczytywanie aury…' };
     return { text: state.others ? 'Podgląd i symulacja aktywne.' : 'Podgląd aktywny.' };
   }
   function change() {
     bench.cancel();
     comparison.cancel('Zmieniono ustawienia. Uruchom test ponownie.');
     scene.clear();
-    if (!doc.hidden && engine) runtime.request([catalog.get(state.id)], state.nick && state.mapNick);
+    if (!doc.hidden && engine) runtime.request([catalog.get(state.id)]);
     panel?.setStatus();
   }
   panel = createPanel({

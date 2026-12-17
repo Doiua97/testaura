@@ -1,22 +1,17 @@
-import { HD_SCALE, scaleFor } from '../engine/layout.js';
 import { createComparison } from './comparison.js';
 
 export const scenarios = [
-  ['HD ' + HD_SCALE + '%', 'hd', HD_SCALE],
-  ['HD z ramką', 'hd', HD_SCALE, false, true],
+  ['Pikselowa 65%', 'pixel', 65],
   ['Pikselowa 100%', 'pixel', 100],
-  ['Grupa HD', 'hd', HD_SCALE, true],
+  ['Pikselowa 145%', 'pixel', 145],
+  ['Sam obrys postaci', 'outline', 100],
   ['Grupa pikselowa', 'pixel', 100, true],
-  ['Mieszane', 'mixed', 100, true],
-  ['Ta sama HD', 'same', HD_SCALE, true],
-  ['Mix z ramkami', 'mixed', 100, true, true],
+  ['Wspólna aura', 'same', 100, true],
 ];
 
 // A separate assignment table keeps the live simulation and its seed untouched.
 export function makeProfiles(catalog, id) {
-  const selected = catalog.get(id);
-  const hd = selected?.kind === 'hd' ? selected : catalog.get('abyss');
-  const pixel = selected?.kind === 'pixel' ? selected : catalog.get('p01');
+  const hero = catalog.get(id) ?? catalog.get('p01');
   // Shuffle each family once, without replacement. Slot zero is always the hero.
   function deck(hero) {
     const cards = [...catalog.values()].filter((p) => p.kind === hero.kind && p !== hero);
@@ -26,9 +21,7 @@ export function makeProfiles(catalog, id) {
     }
     return [hero, ...cards];
   }
-  const hdDeck = deck(hd),
-    pixelDeck = deck(pixel);
-  const width = Math.min(hdDeck.length, pixelDeck.length);
+  const cards = deck(hero);
   function ranks() {
     const slots = new Map();
     return (actor) => {
@@ -37,18 +30,8 @@ export function makeProfiles(catalog, id) {
       return slots.get(key);
     };
   }
-  // Match exactly which actors share work in tests 4 and 5, even after reordering.
-  const paired = ranks(),
-    mixed = ranks();
-  const pickHD = (actor) => hdDeck[paired(actor) % width];
-  const pickPixel = (actor) => pixelDeck[paired(actor) % width];
-  function mix(actor) {
-    const n = mixed(actor);
-    return n % 2 ? pixelDeck[((n - 1) / 2) % pixelDeck.length] : hdDeck[(n / 2) % hdDeck.length];
-  }
-  return scenarios.map(([title, mode, scale, crowd = false, frames = false], i) => {
-    const hero = mode === 'pixel' ? pixel : hd;
-    const pick = mode === 'mixed' ? mix : mode === 'hd' ? pickHD : pickPixel;
+  const rank = ranks();
+  return scenarios.map(([title, mode, scale, crowd = false], i) => {
     return {
       number: i + 1,
       title,
@@ -56,11 +39,10 @@ export function makeProfiles(catalog, id) {
       mode,
       scale,
       crowd,
-      nick: frames,
-      mapNick: frames,
+      outlineOnly: mode === 'outline',
       resolve(actor, self) {
         if (self || mode === 'same') return hero;
-        return crowd ? pick(actor, false) : undefined;
+        return crowd ? cards[rank(actor) % cards.length] : undefined;
       },
     };
   });
@@ -71,18 +53,15 @@ function snapshot(e, canvas, zoom) {
 function unavailable(p, m) {
   if (!m.selfDrawn) return 'Brak widocznej własnej postaci.';
   if (p.crowd && m.drawn < 2) return 'Brak innych widocznych graczy.';
-  if (p.mode === 'mixed' && (!m.hd || !m.pixel)) return 'W grupie brakuje jednego rodzaju aury.';
-  if (p.mapNick && !m.names) return 'Brak ramek nicków.';
   return '';
 }
 
 export function createSeries({ now, catalog, settings, runtime }) {
-  function memory(m) {
+  function memory() {
     const stats = runtime.stats();
-    const surfaces = stats.pixelBytes + stats.hdBytes + m.labelBytes;
+    const surfaces = stats.pixelBytes;
     return {
-      total: stats.activeDecoded + surfaces,
-      cached: (stats.decoded ?? stats.activeDecoded) + surfaces,
+      total: surfaces,
       buffers: stats.buffers,
     };
   }
@@ -160,7 +139,7 @@ export function createSeries({ now, catalog, settings, runtime }) {
       state.patterns = m.paintedGroups ?? m.groups;
       state.own = own;
     }
-    if (runtime.hasErrors()) return skip('Nie udało się wczytać grafik.');
+    if (runtime.hasErrors()) return skip('Nie udało się wczytać modułu.');
     if (!state.measuring) {
       if (t - started > 30000) return skip('Przekroczono czas przygotowania.');
       const missing = !own
@@ -168,14 +147,14 @@ export function createSeries({ now, catalog, settings, runtime }) {
         : profile.crowd && painted < 2
           ? 'Brak innych widocznych graczy.'
           : unavailable(profile, m);
-      // A stable scene always waits for its textures. With continuous churn, measure
+      // A stable scene waits for its module. With continuous churn, measure
       // what was actually painted as soon as the minimum for this scenario is met.
       if (roster && (m.signature !== roster.signature || m.visible !== roster.visible)) lastChange = t;
       roster = { signature: m.signature, visible: m.visible };
       const churn =
         profile.crowd && !missing && t - started >= 4500 && lastChange !== null && t - lastChange < 2000;
       if ((m.drawn !== m.visible || runtime.loading()) && !churn) {
-        state.phase = 'Wczytywanie grafik';
+        state.phase = 'Wczytywanie modułu';
         readySince = missingSince = null;
         return true;
       }
@@ -190,18 +169,14 @@ export function createSeries({ now, catalog, settings, runtime }) {
       readySince ??= t;
       state.phase = 'Rozgrzewanie buforów';
       if (t - readySince < 1200) return true;
-      const stats = memory(m);
+      const stats = memory();
       pair.begin(
         {
           crowd: profile.crowd,
-          scale: scaleFor(profile.hero, profile.scale),
-          mixed: profile.mode === 'mixed',
-          mapLabels: profile.mapNick,
-          frames: m.names,
+          scale: profile.scale,
           hero: profile.hero.name,
           buffers: stats.buffers,
           total: stats.total,
-          labelBytes: m.labelBytes,
         },
         t,
       );

@@ -6,8 +6,6 @@ export const preset = {
   metal: '#ffef96',
   alt: '#ff7230',
   dark: '#a4233c',
-  above: 78,
-  below: 11,
   kind: 'pixel',
   mount: { ground: 24, profile: true, back: { pivot: 14, height: 0.125, side: 0.1, nearOnly: true } },
   order: 0,

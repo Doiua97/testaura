@@ -16,15 +16,6 @@ window.timeEncounters = async (trials) => {
     versions.map(async (prefix) => {
       const runtime = createEngine({
         loadModule: (k) => import(prefix + '/dist/' + k + '.js'),
-        loadPair: async (p) => {
-          const load = async (file) => {
-            const img = new Image();
-            img.src = '/assets/' + p.id + '/' + file + '.webp';
-            await img.decode();
-            return img;
-          };
-          return { art: await load('aura'), name: await load('name') };
-        },
       });
       runtime.setTrial(true);
       runtime.request([...new Set(cases.flatMap((test) => test.patterns))], true);
@@ -61,7 +52,7 @@ window.timeEncounters = async (trials) => {
           key: test.label,
           mean: times.reduce((a, b) => a + b) / times.length,
           p95: times.sort((a, b) => a - b)[136],
-          bytes: stats.activeDecoded + stats.pixelBytes + stats.hdBytes,
+          bytes: stats.pixelBytes,
           generated,
         });
         await new Promise((r) => setTimeout(r, 0));

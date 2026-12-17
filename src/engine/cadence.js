@@ -1,3 +1,4 @@
+import { spriteCell } from './layout.js';
 // Periods in 1/60 s. A reused effect follows its closest wearer.
 const periods = [
   [2, 3, 4], // 30, 20, 15
@@ -56,13 +57,11 @@ export function createCadence() {
       active.push(group);
     }
     if (frame) {
-      // A shared HD surface must clear the tallest head after scaling. Prefer
-      // the hero at equal clearance. The hero always keeps its own native size.
-      const head = frame.height / (48 * frame.scale);
+      const head = frame.height / (spriteCell.height * frame.scale);
       const ref = group.reference;
       if (
         !ref ||
-        (p.kind === 'pixel' ? self : head > group.head + 1e-8) ||
+        self ||
         (Math.abs(head - group.head) < 1e-8 && (self || (!ref.self && frame.scale > ref.scale)))
       ) {
         group.reference = frame;

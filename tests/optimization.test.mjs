@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { createGeometry } from '../src/effects/geometry.js';
 import { createBrush } from '../src/effects/pixel.js';
 import { createCadence } from '../src/engine/cadence.js';
-import { createLightPool } from '../src/engine/pool.js';
 import { surface, observe } from '../src/engine/surface.js';
 import { consolidate, reference, differences } from '../src/lab/operations.js';
 
@@ -91,20 +90,6 @@ test('overlapping periods share the budget without dropping any animation ticks'
   cadence.schedule(3020, 200);
   for (const group of cadence.active) assert.equal(group.slot, slots[group.p.id]);
 });
-test('HD colours in use survive pressure and obsolete backing surfaces are reclaimed', () => {
-  const pool = createLightPool(() => ({ width: 96, height: 96 }), 38000);
-  const a = pool.get('a'),
-    b = pool.get('b');
-  assert.equal(a, pool.get('a'));
-  pool.prune(0);
-  pool.get('a');
-  pool.prune(800);
-  assert.equal(b.width, 0);
-  assert.equal(a.width, 96);
-  assert.equal(pool.bytes(), 96 * 96 * 4);
-  pool.clear();
-  assert.equal(a.width, 0);
-});
 test('a failed trace cannot instrument a later ordinary surface', (t) => {
   globalThis.document = { createElement: () => ({}) };
   t.after(() => delete globalThis.document);
@@ -129,12 +114,9 @@ test('a failed trace cannot instrument a later ordinary surface', (t) => {
 });
 test('median and numeric reference reject partial runs and compare reordered IDs', () => {
   const sets = [6, 1, 2].map((n) => [{ total: n, generate: n / 2, ready: 0.1 }]);
-  const row = consolidate({ id: 'aa', name: 'A', kind: 'hd' }, sets, {
-    activeDecoded: 10,
-    hdBytes: 20,
-    pixelBytes: 0,
+  const row = consolidate({ id: 'aa', name: 'A', kind: 'pixel' }, sets, {
+    pixelBytes: 30,
     geometryBytes: 8,
-    lightBytes: 4,
   });
   row.ops = { fillRect: 36 };
   assert.deepEqual([row.low, row.total, row.high, row.generate, row.max], [1, 2, 6, 1, 3]);

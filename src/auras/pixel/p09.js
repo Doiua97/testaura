@@ -6,8 +6,6 @@ export const preset = {
   metal: '#fff7ac',
   alt: '#81e4b7',
   dark: '#287577',
-  above: 67,
-  below: 15,
   kind: 'pixel',
   mount: { profile: true },
   order: 8,

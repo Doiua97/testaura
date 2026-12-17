@@ -2,16 +2,11 @@
 window.compareLayers = async (ticks) => {
   const { presets } = await import('/src/catalog.js');
   const versions = ['/previous', ''];
-  const labels = await Promise.all(
-    versions.map(async (prefix) => (await import(prefix + '/src/engine/labels.js')).createLabels),
-  );
   const result = {
     count: 0,
     layers: 0,
-    native: 0,
     maps: 0,
     turned: 0,
-    labels: 0,
     mismatches: 0,
     examples: [],
   };
@@ -36,42 +31,17 @@ window.compareLayers = async (ticks) => {
       return new Uint32Array(g.getImageData(0, 0, w, h).data.buffer);
     };
   }
-  const aura = target(384, 384),
-    plate = target(650, 320);
-  const images = new Map();
-  for (const kind of ['hd', 'pixel']) {
+  const aura = target(384, 384);
+  {
+    const kind = 'pixel';
     const renderers = await Promise.all(
-      versions.map(async (prefix) => (await import(prefix + '/dist/' + kind + '.js')).createRenderer(images)),
+      versions.map(async (prefix) => (await import(prefix + '/dist/' + kind + '.js')).createRenderer()),
     );
     for (const p of presets.filter((p) => p.kind === kind)) {
-      if (kind === 'hd') {
-        const pair = {};
-        for (const key of ['art', 'name']) {
-          const img = new Image();
-          img.src = '/assets/' + p.id + '/' + (key === 'art' ? 'aura' : 'name') + '.webp';
-          await img.decode();
-          pair[key] = img;
-        }
-        images.set(p.id, pair);
-      }
-      // Exercise the warm native backdrop before mixed sizes select the general path.
-      if (p.style === 'pieces') {
-        for (let j = 0; j < ticks; j++) {
-          const [a, b] = renderers.map((r) =>
-            aura((g) => {
-              g.setTransform(0.7, 0, 0, 0.7, 192, 238);
-              r.paint(g, p, (j + 0.001) / 30, false, { self: true, scale: 0.7, height: 48 });
-            }),
-          );
-          same(a, b, p.id, j, 'native');
-          result.native++;
-        }
-        renderers.forEach((r) => r.reset());
-      }
       for (let j = 0; j < ticks; j++) {
         const z = [1, 0.8, 1.3, 1, 1, 1.1, 1, 1][j % 8];
         const height = [48, 48, 48, 40, 64, 60, 48, 48][j % 8];
-        const scale = (height / 48) * (kind === 'hd' ? 0.7 : [1, 0.65, 1.45, 1, 1, 1, 1, 1][j % 8]);
+        const scale = (height / 48) * [1, 0.65, 1.45, 1, 1, 1, 1, 1][j % 8];
         const ratio = scale * z;
         const t = (j + 0.001) / 30;
         for (const front of [false, true]) {
@@ -85,14 +55,12 @@ window.compareLayers = async (ticks) => {
           result.layers++;
         }
       }
-      // Only the rear fan changes in 0.17.3. Test that view in directions.js.
       for (const facing of [1, 2, 3]) {
         for (let j = 0; j < 12; j++) {
           const height = [40, 48, 64][j % 3];
-          const scale = (height / 48) * (kind === 'hd' ? 0.7 : [0.65, 1, 1.45, 1][j % 4]);
+          const scale = (height / 48) * [0.65, 1, 1.45, 1][j % 4];
           const ratio = scale * [1, 0.8, 1.2][j % 3];
           for (const front of [false, true]) {
-            if (p.id === 'p01' && facing === 3) continue;
             const [a, b] = renderers.map((r, i) =>
               aura((g) => {
                 g.setTransform(ratio, 0, 0, ratio, 192, 238);
@@ -100,7 +68,7 @@ window.compareLayers = async (ticks) => {
                   height,
                   scale,
                   self: true,
-                  facing: i === 0 && kind === 'hd' ? 0 : facing,
+                  facing,
                 });
               }),
             );
@@ -112,13 +80,13 @@ window.compareLayers = async (ticks) => {
       for (const size of [40, 48, 64])
         for (const zoom of [0.75, 1, 1.3, 1.5])
           for (const skew of [0, 0.12]) {
-            const scale = (size / 48) * (kind === 'hd' ? 0.7 : 1),
+            const scale = (size / 48) * 1,
               ratio = scale * zoom;
             const frame = {
               height: size,
               scale,
               self: false,
-              group: { surface: null, head: 1, reference: { scale: kind === 'hd' ? 0.7 : 1, height: 48 } },
+              group: { surface: null, head: 1, reference: { scale: 1, height: 48 } },
               isolated: true,
             };
             const [a, b] = renderers.map((r) =>
@@ -136,35 +104,8 @@ window.compareLayers = async (ticks) => {
             same(a, b, p.id, zoom, 'map ' + size + ' ' + skew);
             result.maps++;
           }
-      for (const zoom of [1, 0.8, 1.3, 1.5, 2])
-        for (const nick of ['i', 'Doiua', 'Fioletowa Żmija', 'Bardzo bardzo długi nick z testu']) {
-          const [a, b] = renderers.map((r, i) =>
-            plate((g) => {
-              g.setTransform(zoom, 0, 0, zoom, 0, 0);
-              r.drawName(
-                g,
-                {
-                  x: 325 / zoom,
-                  y: 120 / zoom,
-                  nick,
-                  p,
-                  height: 48,
-                  scale: kind === 'hd' ? 0.7 : 1,
-                  t: 10,
-                  hero: { d: { id: 123 } },
-                  labelFrame: 600,
-                  labels: labels[i](),
-                },
-                true,
-              );
-            }),
-          );
-          same(a, b, p.id, zoom, nick);
-          result.labels++;
-        }
       result.count++;
       renderers.forEach((r) => r.reset());
-      images.clear();
     }
   }
   // Repeat a three-pose walk for two wearers of one effect. Only observe private canvases.

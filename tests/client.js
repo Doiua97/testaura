@@ -1,5 +1,5 @@
 window.unsafeWindow = window;
-window.saved = { id: 'abyss', scale: 100, nick: true, mapNick: true, below: true, open: true };
+window.saved = { id: 'p01', scale: 100, nick: true, mapNick: true, below: true, open: true };
 window.GM_getValue = (k, v) => window.saved || v;
 window.GM_setValue = (k, v) => (window.saved = JSON.parse(JSON.stringify(v)));
 window.menus = new Map();

@@ -8,7 +8,8 @@ const { version } = JSON.parse(read('package.json'));
 const bounds = {};
 const list = [],
   seen = new Set();
-for (const kind of ['hd', 'pixel']) {
+{
+  const kind = 'pixel';
   const registry = [];
   const dir = 'src/auras/' + kind;
   for (const file of readdirSync(dir)
@@ -25,11 +26,7 @@ for (const kind of ['hd', 'pixel']) {
       !Number.isInteger(p.order)
     )
       throw Error(file);
-    if (
-      !p.name ||
-      registry.some((x) => x.order === p.order) ||
-      (kind === 'hd' && !['layers', 'pieces'].includes(p.style))
-    )
+    if (!p.name || registry.some((x) => x.order === p.order))
       throw Error('Invalid metadata or duplicate order: ' + file);
     const back = p.mount?.back;
     if (
@@ -44,7 +41,7 @@ for (const kind of ['hd', 'pixel']) {
         (back.side !== undefined && (!Number.isFinite(back.side) || back.side < 0 || back.side > 1)))
     )
       throw Error('Invalid mount anchor: ' + file);
-    if (kind === 'pixel') bounds[p.id] = dimensions(p, draw);
+    bounds[p.id] = dimensions(p, draw);
     seen.add(p.id);
     registry.push(p);
   }
@@ -87,16 +84,9 @@ const files = {};
 function hash(path) {
   const bytes = read(path);
   if (bytes.length > 2097152 || !bytes.length) throw Error('Size outside loader limits: ' + path);
-  if (
-    path.endsWith('.webp') &&
-    (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP')
-  )
-    throw Error('Bad WebP: ' + path);
   files[path] = createHash('sha256').update(bytes).digest('hex');
 }
-for (const p of list.filter((x) => x.kind === 'hd'))
-  for (const part of ['aura', 'name']) hash('assets/' + p.id + '/' + part + '.webp');
-for (const [name, entry] of Object.entries({ lab: 'lab/index', pixel: 'engine/pixel', hd: 'engine/hd' })) {
+for (const [name, entry] of Object.entries({ lab: 'lab/index', pixel: 'engine/pixel' })) {
   const outfile = 'dist/' + name + '.js';
   const output = await build({
     entryPoints: ['src/' + entry + '.js'],

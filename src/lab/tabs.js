@@ -42,9 +42,7 @@ export function tabs({
   const which = el('label', '', 'Dobór aur');
   which.htmlFor = mode.id;
   for (const [key, text] of [
-    ['mixed', 'Losowe • wszystkie'],
     ['pixel', 'Losowe • pikselowe'],
-    ['hd', 'Losowe • HD'],
     ['same', 'Taka jak moja'],
   ]) {
     const opt = el('option', '', text);

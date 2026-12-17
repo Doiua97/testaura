@@ -24,7 +24,6 @@ export function diagnostics({ root, el, button, layout, stats, comparison, bench
     people: 'Z aurą · Ty + inni',
     level: 'Tempo innych aur',
     groups: 'Różne aury',
-    hdMs: 'HD',
     pixelMs: 'Pikselowe',
     sceneMs: 'Obsługa sceny',
     p95: 'Czas klatki P95',
@@ -40,15 +39,10 @@ export function diagnostics({ root, el, button, layout, stats, comparison, bench
     ),
   );
   rows(memory, {
-    total: 'Grafiki i Canvas',
+    total: 'Canvas i geometria',
     geometryBytes: 'Tablice geometrii',
 
-    decoded: 'Grafiki HD',
-    hdBytes: 'Bufory HD',
-    lightBytes: 'W tym poświaty HD',
     pixelBytes: 'Pikselowe i obrysy',
-    labelBytes: 'Ramki nicków',
-    textures: 'Wzory HD w pamięci',
     buffers: 'Zestawy buforów',
     loading: 'Wczytywane',
     errors: 'Błędy zasobów',
@@ -57,13 +51,13 @@ export function diagnostics({ root, el, button, layout, stats, comparison, bench
     el(
       'div',
       'note',
-      'Poświaty są częścią buforów HD. Tablice geometrii liczymy osobno. Bez pozostałych obiektów JS, kopii przeglądarki i GPU.',
+      'Tablice geometrii liczymy osobno. Bez pozostałych obiektów JS, kopii przeglądarki i GPU.',
     ),
   );
   const refreshTest = results({ el, button, layout, comparison, version, win, setStatus, test });
   const refreshBench = benchView({ el, button, layout, bench, version, win, setStatus, engine });
   function totalBytes(d) {
-    return d.decoded + d.hdBytes + d.pixelBytes + d.labelBytes;
+    return d.pixelBytes + d.geometryBytes;
   }
   let section = 0;
   function refresh() {
@@ -84,7 +78,6 @@ export function diagnostics({ root, el, button, layout, stats, comparison, bench
             groups: d.paintedGroups,
             level: levels[d.level],
             skipped: d.skipped,
-            hdMs: ms(d.hdMs),
             pixelMs: ms(d.pixelMs),
             sceneMs: ms(d.sceneMs),
             p95: ms(d.p95),
@@ -94,19 +87,13 @@ export function diagnostics({ root, el, button, layout, stats, comparison, bench
         : {
             total: mib(totalBytes(d)),
             geometryBytes: number(d.geometryBytes / 1024, 1) + ' KiB',
-            lightBytes: mib(d.lightBytes),
-            decoded: mib(d.decoded),
-            hdBytes: mib(d.hdBytes),
             pixelBytes: mib(d.pixelBytes),
-            labelBytes: mib(d.labelBytes),
-            textures: d.textures,
             buffers: d.buffers,
             loading: d.loading,
             errors: d.errors,
           };
     if (section === 0) {
-      fields.hdMs.previousElementSibling.textContent = 'HD (' + d.paintedHD + ')';
-      fields.pixelMs.previousElementSibling.textContent = 'Pikselowe (' + (d.painted - d.paintedHD) + ')';
+      fields.pixelMs.previousElementSibling.textContent = 'Pikselowe (' + d.painted + ')';
       fields.level.classList.toggle('warning', d.level === 2);
       fields.stalls.classList.toggle('warning', d.stalls > 0);
     }

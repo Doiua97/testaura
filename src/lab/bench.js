@@ -24,13 +24,7 @@ export function createBench({
   monitor,
 }) {
   const all = [...catalog.values()];
-  const hd = all.filter((p) => p.kind === 'hd'),
-    pixel = all.filter((p) => p.kind === 'pixel');
-  const deck = [];
-  for (let i = 0; i < Math.max(hd.length, pixel.length); i++) {
-    if (hd[i]) deck.push(hd[i]);
-    if (pixel[i]) deck.push(pixel[i]);
-  }
+  const deck = all;
   const state = { running: false, progress: 0, count: all.length, reason: '', reports: {} };
   let suite,
     startup,
@@ -52,8 +46,6 @@ export function createBench({
     previousMap;
   const memory = {
     scale: 100,
-    nick: true,
-    mapNick: true,
     crowd: true,
     resolve(actor, self) {
       if (!memory.crowd) return self ? anchor : undefined;
@@ -120,7 +112,6 @@ export function createBench({
     if (state.kind === 'startup' && suite) {
       startup.dispose();
       startup = null;
-      // The profile clears its own surfaces and can reuse the decoded HD files.
       state.running = false;
       begin('profile', true);
       state.progress = 0.02;
@@ -166,7 +157,7 @@ export function createBench({
     const p = all[rows.length];
     if (waiting === null) {
       runtime.setTrial(true);
-      runtime.request([p], false);
+      runtime.request([p]);
       waiting = t;
       samples = [[], [], []];
       index = -warm;
@@ -225,12 +216,11 @@ export function createBench({
     previousMap = map;
     if (time >= cycle || t - (round.sampled ?? -Infinity) >= 200) {
       const s = runtime.stats();
-      const bytes = s.decoded + s.hdBytes + s.pixelBytes + m.labelBytes;
+      const bytes = s.pixelBytes;
       round.sampled = t;
       round.samples++;
       round.peak = Math.max(round.peak, bytes);
       round.geometryPeak = Math.max(round.geometryPeak ?? 0, s.geometryBytes ?? 0);
-      round.lightPeak = Math.max(round.lightPeak ?? 0, s.lightBytes ?? 0);
       round.players = Math.max(round.players, m.painted);
       round.patterns = Math.max(round.patterns, m.paintedGroups);
       round.errors = Math.max(round.errors, s.errors);
@@ -239,22 +229,10 @@ export function createBench({
           ...round,
           bytes,
           geometry: s.geometryBytes ?? 0,
-          lights: s.lightBytes ?? 0,
-          decoded: s.decoded,
-          surfaces: s.hdBytes + s.pixelBytes,
-          labels: m.labelBytes,
+          surfaces: s.pixelBytes,
           buffers: s.buffers,
-          textures: s.textures,
           loading: s.loading,
-          stable:
-            m.own === 1 &&
-            m.painted === 1 &&
-            !s.loading &&
-            !s.errors &&
-            s.buffers === 1 &&
-            s.textures === Number(anchor.kind === 'hd') &&
-            m.labelBytes === 0 &&
-            (anchor.kind === 'hd' || !(s.lightBytes ?? 0)),
+          stable: m.own === 1 && m.painted === 1 && !s.loading && !s.errors && s.buffers === 1,
         });
         if (rows.length === cycles) return complete();
         round = newRound();

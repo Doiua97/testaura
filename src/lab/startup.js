@@ -1,11 +1,10 @@
 import { createTurns, turnsReport } from './turns.js';
 import { createHybrid } from './hybrid.js';
-import { scaleFor } from '../engine/layout.js';
-import { ms, number } from './results.js';
+import { ms } from './results.js';
 
 // Use the normal loader, including its integrity checks and any browser cache.
 export function createStartup(doc, now, catalog, runtime, monitor) {
-  const deck = ['nocturne', 'abyss', 'p01', 'nocturne'].map((id) => catalog.get(id)).filter(Boolean);
+  const deck = ['p01', 'p15', 'p19', 'p01'].map((id) => catalog.get(id)).filter(Boolean);
   const rows = [];
   const canvas = doc.createElement('canvas');
   canvas.width = canvas.height = 256;
@@ -34,10 +33,10 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
     state.label = 'Spotkanie · ' + p.name;
     const t = now();
     if (!sample) {
-      sample = { title: p.name, warm: runtime.ready(p) && runtime.nameReady(p), longest: 0 };
+      sample = { title: p.name, warm: runtime.ready(p), longest: 0 };
       monitor?.(sample);
       start = last = t;
-      runtime.request([p], true);
+      runtime.request([p]);
     }
     sample.longest = Math.max(sample.longest, t - last);
     last = t;
@@ -46,7 +45,7 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
       sample = done = null;
       return;
     }
-    if (!runtime.ready(p) || !runtime.nameReady(p)) {
+    if (!runtime.ready(p)) {
       if (!runtime.failed(p.id) && t - start < 10000) return;
       sample.error = runtime.failed(p.id) ? 'Błąd zasobu' : 'Limit czasu';
     } else {
@@ -54,12 +53,11 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
       const f = {
         x: 128,
         y: 160,
-        scale: scaleFor(p) / 100,
+        scale: 1,
         height: 48,
         self: false,
         p,
         t: 1,
-        nick: 'Aura Lab',
       };
       g.resetTransform();
       g.clearRect(0, 0, 256, 256);
@@ -68,7 +66,6 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
       r.paint(g, p, f.t, false, f);
       r.paint(g, p, f.t, true, f);
       g.resetTransform();
-      r.drawName(g, f, true);
       const end = now();
       sample.first = end - start;
       sample.paint = end - first;
@@ -89,11 +86,10 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
 export function startupReport(lines, { rows, rotation, hybrid }) {
   lines.push(
     '',
-    'Pierwsze spotkanie • wzór i ramka na osobnym Canvas 2D',
-    'Do narysowania obejmuje oczekiwanie na klatkę. Odczyt obejmuje SHA-256 i może korzystać z pamięci przeglądarki. Moduł i grafiki ładują się równolegle.',
-    'Wzór | do narysowania | JS rysowania | najdłuższy odstęp klatek | moduł z importem | aura i ramka (KiB / odczyt / dekodowanie)',
+    'Pierwsze spotkanie • wzór na osobnym Canvas 2D',
+    'Czas do narysowania obejmuje oczekiwanie na klatkę.',
+    'Wzór | do narysowania | JS rysowania | najdłuższy odstęp klatek | moduł z importem',
   );
-  const asset = (a) => (a ? [number(a.bytes / 1024, 2), ms(a.read), ms(a.decode)].join(' / ') : '–');
   for (const r of rows) {
     lines.push(
       r.error
@@ -104,8 +100,6 @@ export function startupReport(lines, { rows, rotation, hybrid }) {
             ms(r.paint),
             ms(r.longest),
             r.module == null ? 'bez nowego importu' : ms(r.module),
-            asset(r.aura),
-            asset(r.name),
           ].join(' | '),
     );
   }

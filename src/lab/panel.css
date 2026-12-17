@@ -98,9 +98,6 @@ input[type='range'] {
   cursor: pointer;
   margin: 0;
 }
-.check.sub {
-  margin-left: 17px;
-}
 .size {
   display: flex;
   justify-content: space-between;

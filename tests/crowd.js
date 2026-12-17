@@ -1,27 +1,6 @@
 window.setupCrowd = ([mode, N, run]) => {
-  const ids = [
-    'whisper',
-    'elements',
-    'wraith',
-    'guardian',
-    'dunes',
-    'nocturne',
-    'abyss',
-    'astral',
-    'blood',
-    'dragon',
-    'ice',
-    'time',
-    'phoenix',
-    'storm',
-    'reaper',
-    'grove',
-    'rider',
-    ...Array.from({ length: 20 }, (_, i) => 'p' + String(i + 1).padStart(2, '0')),
-  ];
-  const onlyPix = mode === 'pixel',
-    onlyHD = mode === 'hd',
-    same = mode === 'same';
+  const ids = [...Array.from({ length: 20 }, (_, i) => 'p' + String(i + 1).padStart(2, '0'))];
+  const same = mode === 'same';
 
   window.c = document.querySelector('#GAME_CANVAS');
   c.width = 1080;
@@ -32,18 +11,16 @@ window.setupCrowd = ([mode, N, run]) => {
   performance.now = () => clock;
   showOthers(N - 1);
   window.actors = [hero, ...extras];
-  const byPreset = Array.from({ length: 37 }, () => []);
+  const byPreset = Array.from({ length: 20 }, () => []);
   for (let j = 20; j < 2000; j++) {
     let hash = 1;
     for (const char of String(j)) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-    byPreset[(hash >>> 0) % 37].push(j);
+    byPreset[(hash >>> 0) % 20].push(j);
   }
   const heroIndex = ids.indexOf(saved.id);
-  let others = onlyPix
-    ? Array.from({ length: 16 }, (_, i) => 18 + ((i + run * 6) % 19))
-    : Array.from({ length: onlyHD ? 17 : 37 }, (_, i) => i).filter((i) => i !== heroIndex);
+  const others = ids.map((_, i) => i).filter((i) => i !== heroIndex);
   const all = [heroIndex, ...others];
-  // Permute the catalogue without repetitions in each group of 37.
+  // Permute the catalogue without repetitions in each group of 20.
   const order = (i) => (i === 0 ? heroIndex : all[(i * [13, 11, 7][run % 3]) % all.length]);
   const cols = Math.ceil(Math.sqrt(N * 1.25)),
     rows = Math.ceil(N / cols);
@@ -59,7 +36,7 @@ window.setupCrowd = ([mode, N, run]) => {
     h.getCharacterLeft = () => Math.round(x) - 16;
     h.getCharacterTop = () => Math.round(y);
     h.getOrder = () => y / 32 + 0.5;
-    const k = same ? 6 : order(i);
+    const k = same ? heroIndex : order(i);
     if (mode === 'extreme' && i > 0) h.fh = [32, 48, 64, 80, 96][i % 5];
     if (mode === 'sizes' && i > 0) h.fh = [40, 48, 56][i % 3];
     if (i > 0 && !same) h.d.id = byPreset[k].pop();
@@ -101,12 +78,6 @@ window.setupCrowd = ([mode, N, run]) => {
     };
   };
   const ui = document.querySelector('#doiua-aura-lab').shadowRoot;
-  // Compare HD runs at the same physical size even if the baseline still has an HD slider.
-  const scale = ui.querySelector('#aura-size');
-  if ((same || onlyHD) && scale && !scale.disabled) {
-    scale.value = 70;
-    scale.dispatchEvent(new Event('input'));
-  }
   ui.querySelector('#simulate').click();
   const range = ui.querySelector('#limit');
   // The old release has a 32-person UI limit. Only extend that slider on the test page.
@@ -116,7 +87,7 @@ window.setupCrowd = ([mode, N, run]) => {
     range.dispatchEvent(new Event('input'));
   }
   const sel = ui.querySelector('#sim-mode');
-  sel.value = same ? 'same' : 'mixed';
+  sel.value = same ? 'same' : 'pixel';
   sel.dispatchEvent(new Event('change'));
   return dist.size;
 };

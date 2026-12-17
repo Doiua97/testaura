@@ -6,7 +6,7 @@ from browser import prepare
 
 
 def start(browser, errors, saved):
-    page = prepare(browser, errors, initial="nocturne", settings=saved)
+    page = prepare(browser, errors, initial="p01", settings=saved)
     page.set_viewport_size(dict(width=920, height=555))
     lab = page.locator("#doiua-aura-lab")
     lab.get_by_text("Diagnostyka", exact=True).click()
@@ -73,16 +73,17 @@ def check(browser):
         assert page.evaluate("![...plain].some(c=>c.width===1080 && c.height===850)")
         saved = page.evaluate("saved")
         assert saved["benchmark"]["rows"] == prior["benchmark"]["rows"]
-        assert {k: v for k, v in saved.items() if k != "benchmark"} == {
-            k: v for k, v in prior.items() if k != "benchmark"
+        assert {k: v for k, v in saved.items() if k not in ("benchmark","below","mapNick")} == {
+            k: v for k, v in prior.items() if k not in ("benchmark","below","mapNick")
         }
+        assert "below" not in saved and "mapNick" not in saved
         entries = saved["benchmark"]["crowd"]["rows"]
         walk = saved["benchmark"]["crowd"]["encounters"]
         assert "Ruch i spotkania • 4/4" in report and len(walk) == 4
         assert "ImageBitmap" in report and " | 0 / 288" in report
-        assert report.count("Spotkanie · dwie pikselowe") == run+1
+        assert report.count("Spotkanie · dwa wzory") == run+1
         for key, avg, low, high, p95, peak, new in walk:
-            assert key.startswith("walk1.") and 0 < avg <= high and low <= avg
+            assert key.startswith("walk2.") and 0 < avg <= high and low <= avg
             assert p95 > 0 and peak > 0 and new in (144, 288)
         assert len(entries) == 15
         for key, avg, low, high, p95, peak, new in entries:
@@ -94,9 +95,7 @@ def check(browser):
             assert [(r[0], r[5], r[6]) for r in entries] == expected
         else:
             expected = [(r[0], r[5], r[6]) for r in entries]
-        names = page.evaluate("requestLog.filter(s=>s.endsWith('name.webp'))")
-        # Initial preview, encounter, restored preview. Crowd requires no other nameplate.
-        assert 1 <= len(names) <= 3 and set(names) == {"assets/nocturne/name.webp"}, names
+        assert page.evaluate("requestLog.length===3")
         lab.locator("#crowd-test").click()
         page.evaluate("step()")
         lab.locator("#bench-stop").click()
@@ -111,8 +110,9 @@ def check(browser):
         page.close()
         assert not errors, errors
     page, lab = start(browser, errors, saved)
-    page.evaluate("window.corrupt='assets/dunes/aura.webp';showOthers(0)")
+    page.evaluate("showOthers(0)")
     lab.locator("#crowd-test").click()
+    page.evaluate("()=>{window.originalDraw=CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage=function(...args){if(this.canvas.width===1080)throw Error('test');return originalDraw.apply(this,args)}}")
     for _ in range(200):
         if page.evaluate("step();!running()"):
             break
@@ -125,7 +125,7 @@ def check(browser):
     page.close()
     assert not errors, errors
     print(
-        "PASS 15 scenes and 4 encounters, equal workloads solo and on changing maps, comparison, profile retention, stop, battle, invalid WebP, released canvas"
+        "PASS 15 scenes and 4 encounters, equal workloads solo and on changing maps, comparison, profile retention, stop, battle, render failure, released canvas"
     )
 
 

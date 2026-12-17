@@ -79,7 +79,7 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
     }
     return group;
   }
-  function get(hero, p, stats) {
+  function get(hero, p, stats, hollow = false) {
     if (!hero?.drawIcon) return null;
     probe.globalAlpha = 1;
     let group;
@@ -87,7 +87,7 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
       hero.drawIcon(probe, true);
       if (!sprite.image) return null;
       const { image, sx, sy, w, h } = sprite;
-      group = lookup(hero, image, p.c);
+      group = lookup(hero, image, hollow ? p.c + '-edge' : p.c);
       group.used = true;
       const frames = group.frames;
       if (frames.length && (frames[0].w !== w || frames[0].h !== h)) {
@@ -101,6 +101,7 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
             for (let j = i; j > 0; j--) frames[j] = frames[j - 1];
             frames[0] = f;
           }
+          f.generated = false;
           if (stats) stats.hits++;
           return f;
         }
@@ -130,10 +131,15 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
         g.globalCompositeOperation = 'source-in';
         g.fillStyle = p.c;
         g.fillRect(0, 0, w + 4, h + 4);
+        if (hollow) {
+          g.globalCompositeOperation = 'destination-out';
+          g.drawImage(image, sx, sy, w, h, 2, 2, w, h);
+        }
       } finally {
         g.restore();
       }
 
+      frame.generated = true;
       frame.sx = sx;
       frame.sy = sy;
       if (stats) stats.misses++;

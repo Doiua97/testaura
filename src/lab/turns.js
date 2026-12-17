@@ -6,7 +6,7 @@ import { ms, mib } from './results.js';
 export function createTurns(canvas, now, catalog, runtime) {
   const cases = [],
     rows = [];
-  for (const id of ['nocturne', 'p01']) {
+  for (const id of ['p19', 'p01']) {
     const p = catalog.get(id);
     if (!p || !runtime.ready(p)) continue;
     for (const turn of [false, true]) cases.push({ count: 4, patterns: [p], compass: true, turn });
@@ -47,7 +47,7 @@ export function createTurns(canvas, now, catalog, runtime) {
           avg: times.reduce((x, y) => x + y, 0) / times.length,
           p95: times.sort((a, b) => a - b)[91],
           frame95: intervals.sort((a, b) => a - b)[91],
-          bytes: s.hdBytes + s.pixelBytes,
+          bytes: s.pixelBytes,
         });
         scene = null;
       }
@@ -57,9 +57,8 @@ export function createTurns(canvas, now, catalog, runtime) {
 export function turnsReport(lines, rows) {
   lines.push(
     '',
-    'Cztery postacie z jednym wzorem • po 96 klatek przy tym samym ruchu, bez ramek i obrysów. Obrót postaci co 12 klatek, cztery różne kierunki naraz.',
-    'Aury HD zachowują stałą orientację. Obracają się tylko aury pikselowe.',
-    'Wzór | ustawienie | JS śr. / P95 | P95 odstępu klatek klienta | bufory i poświaty',
+    'Cztery postacie z jednym wzorem • po 96 klatek przy tym samym ruchu, bez obrysów. Obrót postaci co 12 klatek, cztery różne kierunki naraz.',
+    'Wzór | ustawienie | JS śr. / P95 | P95 odstępu klatek klienta | bufory',
   );
   for (const r of rows)
     lines.push(

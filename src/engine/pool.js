@@ -2,14 +2,9 @@ export function surfaceBytes(c) {
   return c ? c.width * c.height * 4 : 0;
 }
 function layerBytes(item) {
-  let total =
-    surfaceBytes(item.base) +
-    surfaceBytes(item.upper) +
-    surfaceBytes(item.sky) +
-    surfaceBytes(item.plain?.g.canvas);
+  let total = surfaceBytes(item.plain?.g.canvas);
   for (const layer of item.layers ?? []) total += surfaceBytes(layer.canvas ?? layer.g?.canvas);
   for (const layer of item.poses ?? []) total += surfaceBytes(layer?.g.canvas);
-  for (const part of item.parts ?? []) total += surfaceBytes(part.tile);
   return total;
 }
 // The reserve is soft. Never evict active layers just to meet a byte target.
@@ -64,12 +59,6 @@ export function createPool(limit, reserve = Infinity) {
     }
   }
   return {
-    geometryBytes() {
-      let total = 0;
-      for (const { item } of entries.values())
-        for (const layer of item.layers ?? []) total += layer.dust?.byteLength ?? 0;
-      return total;
-    },
     // Allow one reference per visible pattern, plus a native hero variant and short reuse.
     setActiveCount(count) {
       capacity = Math.max(limit, count + 4);
@@ -103,47 +92,6 @@ export function createPool(limit, reserve = Infinity) {
     },
     size() {
       return entries.size;
-    },
-  };
-}
-
-// A colour may be shared by unrelated effects. Track its use independently of individual layers.
-export function createLightPool(create, reserve = 512 * 1024) {
-  const entries = new Map();
-  let bytes = 0;
-  function drop(colour) {
-    const entry = entries.get(colour);
-    if (!entry) return;
-    bytes -= surfaceBytes(entry.canvas);
-    entry.canvas.width = 0;
-    entries.delete(colour);
-  }
-  return {
-    has: (colour) => entries.has(colour),
-    drop,
-    get(colour) {
-      let entry = entries.get(colour);
-      if (!entry) {
-        const canvas = create(colour);
-        bytes += surfaceBytes(canvas);
-        entries.set(colour, (entry = { canvas, used: null }));
-      }
-      entry.used = null;
-      return entry.canvas;
-    },
-    prune(t) {
-      // Never discard a live colour, even under pressure. Sweep obsolete colours sooner.
-      const ttl = bytes > reserve ? 800 : 1600;
-      for (const [colour, entry] of entries) {
-        entry.used ??= t;
-        if (t - entry.used >= ttl) drop(colour);
-      }
-    },
-    bytes: () => bytes,
-    clear() {
-      for (const entry of entries.values()) entry.canvas.width = 0;
-      entries.clear();
-      bytes = 0;
     },
   };
 }

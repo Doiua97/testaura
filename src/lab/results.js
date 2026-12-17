@@ -1,4 +1,3 @@
-import { HD_SCALE } from '../engine/layout.js';
 const levels = ['pełne', 'zrównoważone', 'oszczędne'];
 export const number = (v, places = 1) => v.toFixed(places).replace('.', ',');
 export const ms = (v) => number(v, 2) + ' ms';
@@ -50,21 +49,8 @@ export function formatReport(state, version) {
     const c = r.context,
       a = r.on;
     lines.push(
-      c.hero +
-        ' • skala ' +
-        (c.mixed ? 'HD ' + HD_SCALE + '% i pikselowe 100%' : c.scale + '%') +
-        ' • mapa ' +
-        Math.round(r.zoom * 100) +
-        '% • ramki ' +
-        (c.mapLabels ? 'wł. (' + c.frames + ')' : 'wył.'),
-      'Start  HD ' +
-        r.hd +
-        ' • pikselowe ' +
-        r.pixel +
-        ' • wzory ' +
-        r.groups +
-        ' • tempo ' +
-        levels[r.level],
+      c.hero + ' • skala ' + c.scale + '%' + ' • mapa ' + Math.round(r.zoom * 100) + '%',
+      'Start  pikselowe ' + r.pixel + ' • wzory ' + r.groups + ' • tempo ' + levels[r.level],
       'Gracze z aurą  ' + range(r) + ' • średnio ' + number(r.average) + ' • Ty 1 • pozostali ' + range(r, 1),
       'Różne wzory w pomiarze  ' + range(r.patterns) + ' • średnio ' + number(r.patterns.average, 2),
       values('Bez aur', r.off),
@@ -75,8 +61,6 @@ export function formatReport(state, version) {
         delta(r) +
         ' FPS • JS / klatkę ' +
         ms(a.ms) +
-        ' • HD ' +
-        ms(a.hdMs) +
         ' • pikselowe ' +
         ms(a.pixelMs) +
         ' • scena ' +
@@ -94,18 +78,8 @@ export function formatReport(state, version) {
         r.bursts.p95 +
         ' • maks. ' +
         r.bursts.max,
-      'Pamięć na starcie (szacunek)  ' +
-        mib(c.total) +
-        ' • zestawy ' +
-        c.buffers +
-        ' • ramki ' +
-        mib(c.labelBytes),
-      'Aktywne grafiki i bufory  średnio ' +
-        mib(r.memory.average) +
-        ' • maks. ' +
-        mib(r.memory.peak) +
-        ' • maks. z zapasem grafik ' +
-        mib(r.memory.cachedPeak),
+      'Pamięć na starcie (szacunek)  ' + mib(c.total) + ' • zestawy ' + c.buffers,
+      'Bufory Canvas  średnio ' + mib(r.memory.average) + ' • maks. ' + mib(r.memory.peak),
     );
     if (r.outlines && (r.outlines.hits || r.outlines.misses || r.outlines.missing))
       lines.push(
@@ -126,14 +100,14 @@ export function results({ el, button, layout, comparison, version, win, setStatu
   const state = comparison.state;
   const help = el('div', 'test-help');
   help.append(
-    el('strong', '', '8 automatycznych prób'),
-    el('div', '', '1–3   HD ' + HD_SCALE + '% bez ramki i z ramką, potem pikselowa 100%'),
-    el('div', '', '4–5   Wszyscy gracze z aurami HD, potem pikselowymi'),
-    el('div', '', '6–8   Aury mieszane, identyczne i mieszane z ramkami'),
+    el('strong', '', '6 automatycznych prób'),
+    el('div', '', '1–3   Własna aura w skali 65%, 100% i 145%'),
+    el('div', '', '4   Sam obrys sylwetki'),
+    el('div', '', '5–6   Grupa z różnymi aurami i z jednym wzorem'),
     el(
       'div',
       'note',
-      'Możesz chodzić po tej samej mapie. Zostaw panel otwarty na ok. 3 min 25 s. Symulacja włączy się sama.',
+      'Możesz chodzić po tej samej mapie. Zostaw panel otwarty na ok. 2 min 35 s. Symulacja włączy się sama.',
     ),
   );
   const info = el('div', 'test-info');

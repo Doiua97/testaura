@@ -1,12 +1,12 @@
 // Independent of the live map. Only the pixel renderer asks for a sprite crop.
 export function encounters(catalog) {
   return [
-    ['Ty · HD', 'nocturne'],
-    ['Ty · pikselowa', 'p01'],
-    ['Spotkanie · HD + pikselowa', 'nocturne', 'p01'],
-    ['Spotkanie · dwie pikselowe', 'p01', 'p15'],
+    ['Ty · ogony', 'p01'],
+    ['Ty · skrzydła', 'p19'],
+    ['Spotkanie · dwa wzory', 'p01', 'p15'],
+    ['Spotkanie · skrzydła i ogony', 'p19', 'p01'],
   ].map(([label, ...ids], i) => ({
-    key: 'walk1.' + i,
+    key: 'walk2.' + i,
     label,
     count: ids.length,
     patterns: ids.map((id) => catalog.get(id)),

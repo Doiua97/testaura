@@ -2,15 +2,10 @@ export function simulation(catalog, state) {
   let seed = 1;
   const assignments = new WeakMap();
   const all = [...catalog.values()];
-  const groups = {
-    mixed: all,
-    pixel: all.filter((p) => p.kind === 'pixel'),
-    hd: all.filter((p) => p.kind === 'hd'),
-  };
   function resolve(actor, self) {
     if (self || state.mode === 'same') return catalog.get(state.id);
     if (!state.others) return;
-    const choices = groups[state.mode] || all;
+    const choices = all;
     const key = actor.d?.id ?? actor.getId?.();
     const previous = assignments.get(actor);
     if (previous && previous.key === key && previous.seed === seed && previous.choices === choices)

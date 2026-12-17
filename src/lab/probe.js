@@ -1,5 +1,3 @@
-import { scaleFor } from '../engine/layout.js';
-
 // A single isolated, reusable canvas. No map, character, labels or readback.
 export function createProbe(doc, now) {
   const canvas = doc.createElement('canvas');
@@ -9,7 +7,7 @@ export function createProbe(doc, now) {
   const frame = { height: 48, self: true, scale: 1, probe };
   function sample(renderer, p, tick) {
     const t = (tick + 0.001) / 30;
-    frame.scale = scaleFor(p) / 100;
+    frame.scale = 1;
     g.resetTransform();
     g.clearRect(0, 0, 256, 256);
     g.setTransform(frame.scale, 0, 0, frame.scale, 128, 160);

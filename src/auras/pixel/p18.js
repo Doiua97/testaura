@@ -6,8 +6,6 @@ export const preset = {
   metal: '#fff4ad',
   alt: '#ff9033',
   dark: '#b54423',
-  above: 83,
-  below: 14,
   kind: 'pixel',
   order: 17,
 };

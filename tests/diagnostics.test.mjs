@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { samples } from '../src/engine/timing.js';
-import { createPool, createLightPool } from '../src/engine/pool.js';
+import { createPool } from '../src/engine/pool.js';
 import { createCadence } from '../src/engine/cadence.js';
 import { createComparison } from '../src/lab/comparison.js';
 
 test('time-weighted FPS, nearest-rank P95, maximum and cost split use complete frames', () => {
   const s = samples();
-  const costs = { hd: 0.75, pixel: 0.5, scene: 0.25 };
+  const costs = { pixel: 1.25, scene: 0.25 };
   for (let i = 0; i < 18; i++) s.add(16, costs);
   s.add(50, costs);
   s.add(100, costs);
@@ -19,7 +19,7 @@ test('time-weighted FPS, nearest-rank P95, maximum and cost split use complete f
   assert.equal(a.worst, 100);
   assert.equal(a.stalls, 2);
   assert.equal(a.ms, 1.5);
-  assert.equal(a.hdMs + a.pixelMs + a.sceneMs, a.ms);
+  assert.equal(a.pixelMs + a.sceneMs, a.ms);
   s.reset();
   assert.equal(s.summary().fps, 0);
   assert.equal(s.summary().worst, 0);
@@ -44,16 +44,13 @@ test('buffer accounting includes dynamic masks and cutouts and expires only unus
   const c = { width: 10, height: 20 };
   const pool = createPool(24, 6000);
   const item = pool.get('old', () => ({
-    base: c,
-    upper: c,
-    sky: c,
+    poses: Array.from({ length: 4 }, () => ({ g: { canvas: c } })),
     layers: [{ canvas: c }, { g: { canvas: c } }],
-    parts: [{ tile: c }],
   }));
   assert.equal(pool.bytes(), 4800);
   item.plain = { g: { canvas: c } };
   assert.equal(pool.bytes(), 5600);
-  const fresh = pool.get('fresh', () => ({ base: c }));
+  const fresh = pool.get('fresh', () => ({ layers: [{ g: { canvas: c } }] }));
   pool.prune(100000);
   assert.equal(pool.bytes(), 6400);
   pool.get('fresh');
@@ -68,9 +65,9 @@ test('buffer accounting includes dynamic masks and cutouts and expires only unus
 function trial() {
   const c = createComparison(() => 0);
   const e = { hero: { d: { id: 5 }, rx: 1, ry: 1 } };
-  const m = { hd: 1, pixel: 1, visible: 2, drawn: 2, signature: 7, groups: 2, level: 0 };
+  const m = { pixel: 2, visible: 2, drawn: 2, signature: 7, groups: 2, level: 0 };
   const next = (t, zoom = 1) =>
-    c.next(t, e, { width: 500, height: 500 }, m, { hd: 1, pixel: 0.25, scene: 0.25 }, zoom);
+    c.next(t, e, { width: 500, height: 500 }, m, { pixel: 1.25, scene: 0.25 }, zoom);
   c.begin();
   return { c, next, m, e };
 }
@@ -166,13 +163,12 @@ test('memory and reuse include only measured intervals with effects', () => {
     () => 0,
     () => {
       calls++;
-      return { total: calls % 2 ? 100 : 150, cached: calls % 2 ? 120 : 190 };
+      return { total: calls % 2 ? 100 : 150 };
     },
   );
   const e = { hero: { d: { id: 5 }, rx: 1, ry: 1 } };
   const m = {
-    hd: 1,
-    pixel: 0,
+    pixel: 1,
     visible: 1,
     drawn: 1,
     signature: 7,
@@ -182,22 +178,8 @@ test('memory and reuse include only measured intervals with effects', () => {
     generated: 1,
   };
   compare.begin();
-  for (let t = 0; t <= 24000; t += 20) compare.next(t, e, {}, m, { hd: 0, pixel: 0, scene: 0 }, 1);
+  for (let t = 0; t <= 24000; t += 20) compare.next(t, e, {}, m, { pixel: 0, scene: 0 }, 1);
   assert.equal(calls, 500);
-  assert.deepEqual(compare.state.result.memory, { average: 125, peak: 150, cachedPeak: 190 });
+  assert.deepEqual(compare.state.result.memory, { average: 125, peak: 150 });
   assert.deepEqual(compare.state.result.layers, { draws: 1000, generated: 500, reused: 500 });
-});
-
-test('light colours being drawn are retained while inactive colours expire', () => {
-  const lights = createLightPool(() => ({ width: 10, height: 20 }));
-  const active = lights.get('a');
-  lights.get('b');
-  lights.prune(100);
-  assert.equal(lights.bytes(), 1600);
-  lights.get('a');
-  lights.prune(3400);
-  assert.equal(lights.bytes(), 800);
-  assert.equal(lights.get('a'), active);
-  lights.clear();
-  assert.equal(lights.bytes(), 0);
 });

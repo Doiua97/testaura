@@ -3,7 +3,6 @@ export function samples() {
   const times = [];
   let timed = 0,
     total = 0,
-    hd = 0,
     pixel = 0,
     scene = 0,
     stalls = 0;
@@ -14,7 +13,6 @@ export function samples() {
     if (dt >= 50) stalls++;
     if (cost) {
       timed++;
-      hd += cost.hd;
       pixel += cost.pixel;
       scene += cost.scene;
     }
@@ -30,15 +28,14 @@ export function samples() {
       p95: times[Math.ceil(n * 0.95) - 1] || 0,
       worst: times[n - 1] || 0,
       stalls,
-      hdMs: hd / div,
       pixelMs: pixel / div,
       sceneMs: scene / div,
-      ms: (hd + pixel + scene) / div,
+      ms: (pixel + scene) / div,
     };
   }
   function reset() {
     times.length = 0;
-    timed = total = hd = pixel = scene = stalls = 0;
+    timed = total = pixel = scene = stalls = 0;
   }
   return { add, summary, reset };
 }

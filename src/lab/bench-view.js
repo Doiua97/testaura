@@ -2,17 +2,13 @@ import { startupReport } from './startup.js';
 import { crowdDelta, crowdReport } from './crowd.js';
 import { traceFrames, differences } from './operations.js';
 import { mib, number } from './results.js';
-import { HD_SCALE } from '../engine/layout.js';
 
 const ms = (v) => number(v, 3) + ' ms';
 const ranking = (rows) => rows.filter((r) => !r.error).sort((a, b) => b.total - a.total);
 const kb = (bytes) => number(bytes / 1024, 1) + ' KiB';
 function summary(rows) {
-  return ['pixel', 'hd'].flatMap((kind) => {
-    const group = rows.filter((r) => r.kind === kind);
-    const mean = (k) => group.reduce((sum, r) => sum + r[k], 0) / group.length;
-    return group.length ? [[kind === 'hd' ? 'HD' : 'Pikselowe', mean('total'), mean('generate')]] : [];
-  });
+  const mean = (k) => rows.reduce((sum, r) => sum + r[k], 0) / rows.length;
+  return rows.length ? [['Pikselowe', mean('total'), mean('generate')]] : [];
 }
 function operationReport(lines, ranked, previous) {
   if (!ranked.length) return;
@@ -33,7 +29,7 @@ function operationReport(lines, ranked, previous) {
       previous.ranges
         ? 'Sprawdź wzrost o min. 10% i 0,020 ms przy rozłącznych zakresach średnich.'
         : 'Starszy profil bez zakresów. Dostępne są różnice średnich.',
-      'Wzór | Δ nowa | Δ generowanie | Δ grafiki i bufory | Δ fillRect | Δ P95 generowania',
+      'Wzór | Δ nowa | Δ generowanie | Δ bufory | Δ fillRect | Δ P95 generowania',
     );
     for (const r of deltas.sort((a, b) => b.delta - a.delta))
       lines.push(
@@ -52,7 +48,7 @@ function operationReport(lines, ranked, previous) {
     'Operacje poza pomiarem czasu • średnie na parę z ' +
       traceFrames +
       ' chwil. Wywołania pędzla obejmują tylko bezpośrednie polecenia wzoru.',
-    'Wzór | fillRect / drawImage | save / restore | translate / rotate / scale / setTransform | beginPath / stroke / fill | poly / path / orb / orbs / ring | gradienty start / na parę | nowe Canvas start / animacja łącznie | tablice KiB / poświaty KiB',
+    'Wzór | fillRect / drawImage | save / restore | translate / rotate / scale / setTransform | beginPath / stroke / fill | poly / path / orb / orbs / ring | gradienty start / na parę | nowe Canvas start / animacja łącznie | tablice KiB',
   );
   for (const r of ranked) {
     const c = r.ops;
@@ -70,7 +66,7 @@ function operationReport(lines, ranked, previous) {
           '/' +
           number(((c.createRadialGradient ?? 0) + (c.createLinearGradient ?? 0)) / traceFrames),
         c.cold + '/' + (c.canvases ?? 0),
-        number(r.geometry / 1024) + '/' + number(r.lights / 1024),
+        number(r.geometry / 1024),
       ].join(' | '),
     );
   }
@@ -93,15 +89,15 @@ export function benchReport(reports, version) {
     const ranked = ranking(profile);
     lines.push(
       '',
-      'Profil aur • ' + ranked.length + '/' + profile.length + ' • HD ' + HD_SCALE + '% • pikselowe 100%',
-      '3 × 120 chwil po rozgrzewce. Mediany z trzech prób dla pary warstw, bez postaci i ramek. Maksimum z 360 próbek.',
-      'Wzór | nowa z rysowaniem | samo generowanie (śr. / P95 / maks.) | gotowa | grafiki i bufory | zakres średnich nowej pary',
+      'Profil aur • ' + ranked.length + '/' + profile.length + ' • pikselowe 100%',
+      '3 × 120 chwil po rozgrzewce. Mediany z trzech prób dla pary warstw, bez postaci. Maksimum z 360 próbek.',
+      'Wzór | nowa z rysowaniem | samo generowanie (śr. / P95 / maks.) | gotowa | bufory | zakres średnich nowej pary',
     );
     for (const r of ranked)
       lines.push(
         r.name +
           ' (' +
-          (r.kind === 'hd' ? 'HD' : 'pikselowa') +
+          'pikselowa' +
           ') | ' +
           ms(r.total) +
           ' | ' +
@@ -133,28 +129,18 @@ export function benchReport(reports, version) {
           mib(r.peak) +
           ' • po wyciszeniu ' +
           mib(r.bytes),
-        'Po cyklu • grafiki ' +
-          mib(r.decoded) +
-          ' (' +
-          r.textures +
-          ') • bufory ' +
+        'Po cyklu • bufory ' +
           mib(r.surfaces) +
           ' (' +
           r.buffers +
-          ') • ramki ' +
-          mib(r.labels) +
-          ' • wczytywane ' +
+          ') • wczytywane ' +
           r.loading +
           ' • stabilna scena ' +
           (r.stable ? 'tak' : 'nie'),
         'Tablice geometrii (osobno) • szczyt ' +
           kb(r.geometryPeak ?? 0) +
           ' • po cyklu ' +
-          kb(r.geometry ?? 0) +
-          ' • poświaty w buforach HD ' +
-          kb(r.lightPeak ?? 0) +
-          ' → ' +
-          kb(r.lights ?? 0),
+          kb(r.geometry ?? 0),
         'W cyklu • zmiany mapy ' + r.swaps + ' • maks. błędów ' + r.errors + ' • próbek ' + r.samples,
       );
     });
@@ -162,7 +148,7 @@ export function benchReport(reports, version) {
   }
   lines.push(
     '',
-    'Pamięć grafik i Canvas jest szacowana. Tablice geometrii są liczone osobno. Bez pozostałych obiektów JS i pracy GPU.',
+    'Pamięć buforów Canvas jest szacowana. Tablice geometrii są liczone osobno. Bez pozostałych obiektów JS i pracy GPU.',
   );
   return lines.join('\n');
 }
@@ -171,7 +157,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   const help = el(
     'div',
     'note',
-    'Pełny test trwa ok. 4 min przy 57 FPS plus ładowanie. Możesz chodzić. Profil i wyniki tłumu zostają lokalnie do porównań.',
+    'Pełny test trwa ok. 3 min 45 s przy 57 FPS plus ładowanie. Możesz chodzić. Profil i wyniki tłumu zostają lokalnie do porównań.',
   );
   const suite = button(
     'action primary',
@@ -188,7 +174,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   const profile = button(
     'action',
     'Profil wszystkich aur (' + state.count + ')',
-    '3 przebiegi i zliczanie operacji. Około 93 s przy 57 FPS plus ładowanie',
+    '3 przebiegi i zliczanie operacji. Około 50 s przy 57 FPS plus ładowanie',
   );
   const crowd = button(
     'action',
@@ -276,7 +262,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
     lastMemory = reports.memory;
     output.replaceChildren();
     if (lastStartup) {
-      for (const r of lastStartup.rows) row(r.warm ? 'Gotowy wzór' : r.title, r.error ?? ms(r.first));
+      for (const r of lastStartup.rows) row(r.title, r.error ?? ms(r.first));
       for (const r of lastStartup.rotation) if (r.turn) row('Skręty postaci · ' + r.title, ms(r.avg));
       const h = lastStartup.hybrid;
       if (h.message) output.append(el('div', 'note', h.message));

@@ -9,12 +9,16 @@ def check(pw, webgl):
              if webgl else ["--disable-webgl"])
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"), args=flags)
     errors = []
-    page = prepare(browser, errors, initial="nocturne")
+    page = prepare(browser, errors, initial="p01")
     page.set_viewport_size(dict(width=920, height=555))
     page.evaluate("""()=>{
+      // Drive the test clock explicitly. CPU shader compilation on CI can stall
+      // the browser beyond the live map watchdog. This test asserts no durations.
+      let time=performance.now();
+      performance.now=()=>time;
       window.ui=document.querySelector('#doiua-aura-lab').shadowRoot;
       window.running=()=>!ui.querySelector('#bench-stop').hidden;
-      window.frame=()=>{list=[hero];for(const callback of callbacks.get('draw')||[])callback();};
+      window.frame=()=>{time+=17;list=[hero];for(const callback of callbacks.get('draw')||[])callback();};
       const proto=HTMLCanvasElement.prototype,original=proto.getContext;
       window.contexts=[];
       proto.getContext=function(...args){
@@ -34,7 +38,7 @@ def check(pw, webgl):
         start.click()
         for _ in range(200):
             stop = page.evaluate("""abort=>{
-              for(let i=0;i<5&&running();i++)frame();
+              for(let i=0;i<5&&running();i++){frame();if(abort&&contexts.length)break;}
               return !running()||(abort&&contexts.length>0);
             }""", abort)
             if stop:
@@ -42,18 +46,18 @@ def check(pw, webgl):
             page.wait_for_timeout(5)
         assert stop, errors
         if abort:
-            assert page.evaluate("running()")
+            assert page.evaluate("running()"), (errors,page.evaluate("[contexts.length,ui.querySelector('.bench-status').textContent,ui.querySelector('.bench-report').value]"))
             lab.locator("#bench-stop").click()
         page.wait_for_function(READY)
         assert page.evaluate("contexts.length>0 && contexts.every(([c,gl])=>!c.width && c!==document.querySelector('#GAME_CANVAS')&&(!gl||gl.isContextLost()))")
         assert previous == page.evaluate("saved")
-        assert page.evaluate("render().layers===3")
+        assert page.evaluate("render().layers===2")
     report = page.evaluate("ui.querySelector('.bench-report').value")
     print(report)
     assert not errors, errors
-    assert "Nocny Władca (gotowy)" in report and "Dziewięć ogonów" in report
+    assert "Skarabeusz słońca (gotowy)" in report and "Dziewięć ogonów" in report
     assert "NaN" not in report and "undefined" not in report
-    assert "Aury HD zachowują stałą orientację" in report
+    assert "HD" not in report
     assert report.count("| obroty |") == report.count("| przodem |") == 2
     assert "Błąd" not in report and "Limit czasu" not in report
     if webgl:

@@ -8,25 +8,19 @@ from browser import prepare, ROOT
 SCRIPT = """async ({pass, repeats})=>{
 const {createProbe,summarize}=await import('/src/lab/probe.js');
 const {presets}=await import('/src/catalog.js');
-const {createRenderer:hd}=await import('/dist/hd.js');
 const {createRenderer:pixel}=await import('/dist/pixel.js');
-const images=new Map(), renderers={hd:hd(images),pixel:pixel(images)};
+const r=pixel();
 const out={};
 const {sample,dispose}=createProbe(document,()=>performance.now());
 for(const p of pass%2?[...presets].reverse():presets){
- let texture=0;
- if(p.kind==='hd'){
-   const art=new Image();art.src='/assets/'+p.id+'/aura.webp';await art.decode();
-   images.set(p.id,{art});texture=4*art.width*art.height;
- }
- const r=renderers[p.kind];
+ if(p.kind!=='pixel')continue;
  for(let j=120;j<130;j++)sample(r,p,j);
  let samples=[];
  for(let n=0;n<repeats;n++){
   for(let j=0;j<120;j++)samples.push(sample(r,p,j));
  }
- out[p.id]=summarize(p,samples,texture+r.bytes());
- r.reset();images.clear();
+ out[p.id]=summarize(p,samples,r.bytes());
+ r.reset();
  await new Promise(resolve=>setTimeout(resolve,0));
 }
 dispose();return out;

@@ -1,51 +1,15 @@
-// Hold animation time constant while translating the sprite and turning it.
-// A second instant checks that normal HD animation has not been frozen.
-window.verifyHdWalk = () => {
-  const g = document.querySelector('#GAME_CANVAS').getContext('2d');
-  const top = hero.getCharacterTop,
-    clock = performance.now;
-  const start = clock.call(performance);
-  function frame(dir, x, y, elapsed) {
-    hero.dir = dir;
-    move(x);
-    hero.getCharacterTop = () => top() + y;
-    performance.now = () => start + elapsed;
-    if (render().layers !== 2) throw Error('missing HD layers');
-    return new Uint32Array(g.getImageData(80 + x, 42 + y, 160, 165).data.buffer);
-  }
-  try {
-    const first = frame('S', 0, 0, 0);
-    for (const [dir, x, y] of [
-      ['E', 16, 0],
-      ['N', 16, -16],
-      ['W', 0, -16],
-      ['S', 0, 0],
-    ]) {
-      const step = frame(dir, x, y, 0);
-      if (!step.every((v, i) => v === first[i])) throw Error('HD shifted on turn ' + dir);
-    }
-    return frame('S', 0, 0, 730).some((v, i) => v !== first[i]);
-  } finally {
-    performance.now = clock;
-    hero.getCharacterTop = top;
-    move(0);
-  }
-};
-
 window.verifyDirections = async () => {
   function check(cond, label) {
     if (!cond) throw Error(label);
   }
   const { presets } = await import('/src/catalog.js');
-  const images = new Map();
   const pix = (await import('/dist/pixel.js')).createRenderer();
-  const hd = (await import('/dist/hd.js')).createRenderer(images);
   const c = document.createElement('canvas');
   c.width = c.height = 320;
   const g = c.getContext('2d', { willReadFrequently: true });
   const group = { surface: null, head: 1 };
   function paint(p, facing, scale = 1, front = false) {
-    const r = p.kind === 'hd' ? hd : pix;
+    const r = pix;
     const f = { facing, scale, height: 48, self: false, group };
     g.resetTransform();
     g.clearRect(0, 0, 320, 320);
@@ -61,15 +25,8 @@ window.verifyDirections = async () => {
   }
   for (const p of presets) {
     group.surface = null;
-    const h = p.kind === 'hd';
-    if (h) {
-      const art = new Image();
-      art.src = '/assets/' + p.id + '/aura.webp';
-      await art.decode();
-      images.set(p.id, { art });
-    }
     const results = new Set();
-    const scale = h ? 0.7 : 1;
+    const scale = 1;
     const order = [0, 1, 2, 3, 2, 1, 0];
     const hashes = [];
     for (const dir of order) {
@@ -94,13 +51,10 @@ window.verifyDirections = async () => {
       }
     }
     check(
-      results.size === (h ? 1 : 4) &&
-        hashes[0] === hashes[6] &&
-        hashes[1] === hashes[5] &&
-        hashes[2] === hashes[4],
-      p.id + (h ? ' HD changed on a turn' : ' stale or identical orientations'),
+      results.size === 4 && hashes[0] === hashes[6] && hashes[1] === hashes[5] && hashes[2] === hashes[4],
+      p.id + ' stale or identical orientations',
     );
-    (h ? hd : pix).reset();
+    pix.reset();
   }
   const p = presets.find((p) => p.id === 'p01');
   group.surface = null;

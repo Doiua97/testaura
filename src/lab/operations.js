@@ -1,4 +1,3 @@
-import { scaleFor } from '../engine/layout.js';
 import { summarize } from './probe.js';
 
 export const traceFrames = 12;
@@ -24,7 +23,7 @@ export function createTrace(doc, renderer, p) {
   const target = doc.createElement('canvas');
   target.width = target.height = 256;
   const g = target.getContext('2d');
-  const frame = { self: true, height: 48, scale: scaleFor(p) / 100 };
+  const frame = { self: true, height: 48, scale: 1 };
   let counts = {};
   function wrap(obj, names) {
     for (const name of names) {
@@ -78,7 +77,7 @@ export function createTrace(doc, renderer, p) {
   }
 }
 export function consolidate(p, sets, stats) {
-  const runs = sets.map((s) => summarize(p, s, stats.activeDecoded + stats.hdBytes + stats.pixelBytes));
+  const runs = sets.map((s) => summarize(p, s, stats.pixelBytes));
   const values = (key) => runs.map((r) => r[key]).sort((a, b) => a - b);
   const totals = values('total');
   return {
@@ -92,7 +91,6 @@ export function consolidate(p, sets, stats) {
     max: values('max')[2],
     ready: values('ready')[1],
     geometry: stats.geometryBytes,
-    lights: stats.lightBytes,
   };
 }
 

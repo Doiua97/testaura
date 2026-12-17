@@ -1,52 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { setImmediate as tick } from 'node:timers/promises';
-import { createEngine } from '../src/engine/index.js';
 import { createPool } from '../src/engine/pool.js';
 import { updateLayer } from '../src/engine/frame.js';
 import { createBench } from '../src/lab/bench.js';
 import { summarize } from '../src/lab/probe.js';
 import { benchReport } from '../src/lab/bench-view.js';
 
-const a = { id: 'a', kind: 'hd', name: 'A' },
-  b = { id: 'b', kind: 'hd', name: 'B' };
+const a = { id: 'a', kind: 'pixel', name: 'A' },
+  b = { id: 'b', kind: 'pixel', name: 'B' };
 
-test('expire unused art and plates independently, re-enable without loading the live art', async () => {
-  const loads = [];
-  const runtime = createEngine({
-    loadModule: async () => ({ createRenderer: () => ({ reset() {}, layers: () => 0 }) }),
-    loadPair: async (p, signal, names, old) => {
-      loads.push([p.id, names, !!old?.art]);
-      return { art: old?.art ?? { width: 80, height: 80 }, name: names ? { width: 10, height: 10 } : null };
-    },
-  });
-  runtime.request([a, b], true);
-  await tick();
-  runtime.request([a], false);
-  runtime.prune(100);
-  runtime.prune(2000);
-  assert.equal(runtime.stats().textures, 2);
-  assert.ok(runtime.nameReady(a));
-  runtime.prune(4900);
-  assert.equal(runtime.stats().textures, 1);
-  assert.ok(runtime.ready(a) && !runtime.nameReady(a));
-  assert.equal(runtime.stats().decoded, 80 * 80 * 4);
-  runtime.request([a], true);
-  await tick();
-  assert.deepEqual(loads.at(-1), ['a', true, true]);
-  assert.ok(runtime.nameReady(a));
-  runtime.setTrial(true);
-  runtime.request([]);
-  runtime.prune(6000);
-  runtime.prune(20000);
-  assert.equal(runtime.stats().textures, 1);
-  runtime.setTrial(false);
-  runtime.request([]);
-  runtime.prune(21000);
-  runtime.prune(26000);
-  assert.equal(runtime.stats().decoded, 0);
-  runtime.dispose();
-});
 test('idle front variant expires while both primary layers remain in continuous use', () => {
   const pool = createPool(24);
   const g = { canvas: { width: 20, height: 30 } };

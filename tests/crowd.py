@@ -9,10 +9,10 @@ from browser import prepare
 
 def measure(browser, root, mode, count, trial, frames):
     errors = []
-    page = prepare(browser, errors, root, "p01" if mode == "pixel" else "abyss")
+    page = prepare(browser, errors, root, "p01",settings={"mapNick":False})
     page.add_script_tag(path=str(Path(__file__).with_name("crowd.js")))
     groups = page.evaluate("setupCrowd", [mode, count, trial])
-    page.wait_for_function(f"()=>{{frame();return list.length==={count*4}}}")
+    page.wait_for_function(f"()=>{{frame();return list.length==={count*3}}}")
     stats = page.evaluate("""()=>{
       const ui=document.querySelector('#doiua-aura-lab').shadowRoot
       ui.querySelectorAll('.tab')[2].click()
@@ -35,7 +35,7 @@ def measure(browser, root, mode, count, trial, frames):
     page.evaluate("runFrames(36)")
     result = page.evaluate("n=>runFrames(n)", frames)
     page.close()
-    assert not errors and result["layers"] == count * 3 and not result["network"], (
+    assert not errors and result["layers"] == count * 2 and not result["network"], (
         errors,
         result["layers"],
         result["network"],
@@ -54,7 +54,7 @@ if __name__ == "__main__":
         trials = int(os.getenv("TRIALS", "3"))
         frames = int(os.getenv("FRAMES", "120"))
         for case in os.getenv(
-            "CASES", "same-200 hd-17 pixel-17 mixed-100 mixed-200 sizes-200"
+            "CASES", "same-200 pixel-20 pixel-50 pixel-100 pixel-200 sizes-200"
         ).split():
             mode, n = case.split("-")
             samples = {r: [] for r in roots}

@@ -1,4 +1,4 @@
-"""Measure the same 17 HD presets at 70% without nameplates in both releases."""
+"""Pixel surfaces during and after a crowd at 100%."""
 
 from pathlib import Path
 import os
@@ -8,10 +8,10 @@ from browser import prepare
 
 def check(browser, root):
     errors = []
-    page = prepare(browser, errors, root, settings={"mapNick": False, "scale": 70})
+    page = prepare(browser, errors, root, settings={"mapNick": False, "scale": 100})
     page.add_script_tag(path=str(Path(__file__).with_name("crowd.js")))
-    assert page.evaluate("setupCrowd", ["hd", 17, 0]) == 17
-    page.wait_for_function("()=>{frame();return list.length===51}")
+    assert page.evaluate("setupCrowd", ["pixel", 20, 0]) == 20
+    page.wait_for_function("()=>{frame();return list.length===60}")
     page.evaluate("""()=>{
       const ui=document.querySelector('#doiua-aura-lab').shadowRoot
       window.memory=()=>{
@@ -19,7 +19,7 @@ def check(browser, root):
         ui.querySelectorAll('.section-button')[0].click()
         ui.querySelectorAll('.section-button')[1].click()
         const result={}
-        for (const key of ['drawn','groups','hdBytes','total','decoded','labelBytes','buffers'])
+      for (const key of ['drawn','groups','pixelBytes','total','buffers'])
           result[key]=ui.querySelector('[data-metric="'+key+'"]').textContent
         return result
       }
@@ -30,15 +30,13 @@ def check(browser, root):
       runFrames(95)
     }""")
     full = page.evaluate("memory()")
-    assert full["drawn"] == "17 / 17" and full["groups"] == "17"
-    assert page.evaluate("requestLog.filter(p=>p.endsWith('.webp')).length") == 17
-    assert page.evaluate("requestLog.every(p=>!p.endsWith('name.webp'))")
+    assert full["drawn"] == "20 / 20" and full["groups"] == "20"
+    assert page.evaluate("requestLog.length===3")
     after = page.evaluate("simulate();runFrames(412);memory()")
     print("baseline" if root else "current", full, "after crowd left", after)
     if not root:
-        assert full["decoded"] == "0,42 MiB"
-        assert full["buffers"] == "17" and after["buffers"] == "1"
-        assert float(full["total"].split()[0].replace(",", ".")) < 4.5
+        assert full["buffers"] == "20" and after["buffers"] == "1"
+        assert float(full["total"].split()[0].replace(",", ".")) < 6.0
         assert float(after["total"].split()[0].replace(",", ".")) < 0.4
         for i in range(3):
             single = page.evaluate(
@@ -48,14 +46,13 @@ def check(browser, root):
                 9000 + i,
             )
             assert single["drawn"] == "1 / 1" and single["buffers"] == "1"
-            assert single["decoded"] == "0,03 MiB"
         empty = page.evaluate("""()=>{
            Object.defineProperty(document,'hidden',{value:true,configurable:true});
            document.dispatchEvent(new Event('visibilitychange'));
            return memory();
         }""")
-        assert empty["hdBytes"] == "0,00 MiB" and empty["buffers"] == "0"
-        assert page.evaluate("requestLog.filter(p=>p.endsWith('.webp')).length") == 17
+        assert empty["pixelBytes"] == "0,00 MiB" and empty["buffers"] == "0"
+        assert page.evaluate("requestLog.length===3")
     assert not errors, errors
     page.close()
 
