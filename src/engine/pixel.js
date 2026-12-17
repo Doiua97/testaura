@@ -9,6 +9,7 @@ import { bounds } from '../auras/pixel-bounds.js';
 import { effects } from '../auras/pixel.js';
 import { TAU, round, max, min, pulse } from '../effects/math.js';
 import { createPool } from './pool.js';
+import { animationKey, stable } from './masks.js';
 import { createOutlines } from './outlines.js';
 export function createRenderer(reserve) {
   const geometry = createGeometry();
@@ -17,6 +18,7 @@ export function createRenderer(reserve) {
   function buffer(w, h) {
     return surface(w, h).getContext('2d');
   }
+  let tileClip;
   const outlines = createOutlines(buffer, reserve);
   function createLayer(p, front) {
     const sizes = bounds[p.id],
@@ -143,16 +145,34 @@ export function createRenderer(reserve) {
     return fresh;
   }
   function outline(ctx, p, t, frame, standalone) {
-    frame.iconDX = frame.iconDY = 0;
-    const sprite = outlines.get(frame.hero, p, frame.outlines, standalone, frame.self, frame);
+    let sprite = frame.prepared;
+    if (!sprite || sprite.sx !== frame.preparedX || sprite.sy !== frame.preparedY) {
+      frame.iconDX = frame.iconDY = 0;
+      sprite = outlines.get(frame.hero, p, frame.outlines, standalone, frame.self, frame);
+    }
     if (!sprite) return null;
     if (frame.scale !== 1) ctx.scale(1 / frame.scale, 1 / frame.scale);
     ctx.globalAlpha *= standalone ? 0.74 + 0.26 * pulse(t * 3) : 0.6 + 0.32 * pulse(t * 3);
-    ctx.drawImage(
-      sprite.g.canvas,
-      -round(sprite.w / 2) + sprite.x + frame.iconDX,
-      2 - sprite.h + sprite.y + frame.iconDY,
-    );
+    if (sprite.page) {
+      // A subrect draw can change alpha rounding in Skia. At 1:1 keep
+      // the original draw path and clip without changing the map path.
+      const x = -17 + frame.iconDX,
+        y = -47 + frame.iconDY;
+      if (frame.unscaled && Number.isInteger(x) && Number.isInteger(y)) {
+        if (!tileClip) {
+          tileClip = new Path2D();
+          tileClip.rect(0, 0, 34, 50);
+        }
+        ctx.translate(x, y);
+        ctx.clip(tileClip);
+        ctx.drawImage(sprite.page.g.canvas, -sprite.u, -sprite.v);
+      } else ctx.drawImage(sprite.page.g.canvas, sprite.u, sprite.v, 34, 50, x, y, 34, 50);
+    } else
+      ctx.drawImage(
+        sprite.g.canvas,
+        -round(sprite.w / 2) + sprite.x + frame.iconDX,
+        2 - sprite.h + sprite.y + frame.iconDY,
+      );
     return sprite.generated;
   }
   function paint(ctx, p, t, front, frame) {
@@ -233,6 +253,21 @@ export function createRenderer(reserve) {
   }
   return {
     paint,
+    prepareActor: outlines.prepareActor,
+    atlas: outlines.atlas,
+    drawClassic: outline,
+    stageClassic(f) {
+      f.prepared = null;
+      const image = f.hero.img || f.hero.sprite;
+      if (!image || !stable(image, animationKey(f.hero, image))) return;
+      f.iconDX = f.iconDY = 0;
+      const o = outlines.get(f.hero, f.p, f.outlines, false, f.self, f);
+      if (o) {
+        f.prepared = o;
+        f.preparedX = o.sx;
+        f.preparedY = o.sy;
+      }
+    },
     reset() {
       pool.clear();
       geometry.clear();

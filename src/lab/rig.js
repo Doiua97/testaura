@@ -54,6 +54,7 @@ export function createRig(
     const start = now();
     if (on) scene.draw(e);
     const sceneMs = now() - start;
+    const staged = timer ? timer.ms + timer.batch : 0;
     queue.sort((a, b) => a.getOrder() - b.getOrder());
     let rear = 0,
       front = 0,
@@ -79,8 +80,8 @@ export function createRig(
       }
     }
     return {
-      scene: Math.max(0, sceneMs - (timer?.batch ?? 0)),
-      pixel: pixel + (timer?.batch ?? 0),
+      scene: Math.max(0, sceneMs - staged),
+      pixel: pixel + staged,
       sky,
       rear,
       front,

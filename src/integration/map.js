@@ -213,7 +213,7 @@ export function createMapAdapter({
     slotPeak = Math.max(slotPeak, metrics.drawn);
     for (let i = 0; i < metrics.drawn; i++) {
       const f = slots[i].f;
-      f.hero = f.group = f.renderer = null;
+      f.prepared = f.hero = f.group = f.renderer = null;
     }
     metrics.paintedGroups = metrics.paintedSignature = metrics.painted = metrics.own = 0;
     metrics.layerDraws = metrics.generated = 0;
@@ -353,6 +353,7 @@ export function createMapAdapter({
     const hasHero = e.hero && list.includes(e.hero) && position(e.hero, anchor);
     const width = canvas?.width / zoom || Infinity,
       height = canvas?.height / zoom || Infinity;
+    let classicCount = 0;
     const consider = (h, self, virtual = false) => {
       if (!virtual && !visible(e, h)) return false;
       const item = slots[metrics.drawn] ?? (slots[metrics.drawn] = slot()),
@@ -383,13 +384,15 @@ export function createMapAdapter({
             f.y - Math.max(pad, f.height + 60) - height,
           );
           if (gap > 96) approaches.delete(h);
-          else if (runtime.ready(p) && runtime.renderer(p)?.has?.(p.id) === false) {
+          else if (runtime.ready(p)) {
             const entry = approaches.get(h);
             if (!entry || entry.p !== p) approaches.set(h, { p, gap, done: false });
             else {
               if (!entry.done && gap < entry.gap) {
                 entry.done = true;
-                runtime.anticipate([p], view.atmosphere !== false);
+                if (runtime.renderer(p)?.has?.(p.id) === false)
+                  runtime.anticipate([p], view.atmosphere !== false);
+                runtime.anticipateActor?.(h, p);
               }
               entry.gap = gap;
             }
@@ -398,7 +401,10 @@ export function createMapAdapter({
         metrics.skipped++;
         return false;
       }
-      if (!self && !experiment) approaches.delete(h);
+      if (!self && !experiment) {
+        approaches.delete(h);
+        runtime.arrived?.(h);
+      }
       f.outlineOnly = !!(p.outlineOnly || view.outlineOnly);
       f.ground = view.ground !== false;
       f.scale = f.outlineOnly ? 1 : p.kind === 'contour' ? factor : (factor * (view.scale ?? 100)) / 100;
@@ -430,6 +436,7 @@ export function createMapAdapter({
         }
       }
       f.opacity = !self && selfDrawn && distance < 1.25 ? 0.48 + (0.52 * distance) / 1.25 : 1;
+      if (!f.outlineOnly && p.kind === 'pixel') classicCount++;
       metrics.drawn++;
       metrics.pixel++;
       return true;
@@ -490,7 +497,14 @@ export function createMapAdapter({
         else if (f.ground) e.renderer.add(back);
         else if (view.silhouette !== false) e.renderer.add(front);
       } else if (f.outlineOnly) e.renderer.add(back);
-      else e.renderer.add(back, front);
+      else {
+        f.unscaled = zoom === 1;
+        f.pack = classicCount >= 16;
+        // Only stage recognised actors. Keep unknown dynamic drawIcon sources
+        // on the live path. The sprite crop always comes from drawIcon itself.
+        if (f.pack && f.renderer.stageClassic && (f.hero.img || f.hero.sprite)) f.renderer.stageClassic(f);
+        e.renderer.add(back, front);
+      }
     }
     if (staged) {
       const stats = detailed ? metrics.outlines : null;

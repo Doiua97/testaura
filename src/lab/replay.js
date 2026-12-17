@@ -1,3 +1,4 @@
+import { outlineTrial, outlineReport } from './outline-trial.js';
 import { breakdown, breakdownReport } from './breakdown.js';
 import { createPreparation } from '../engine/preparation.js';
 import { createRig } from './rig.js';
@@ -109,6 +110,7 @@ export function createReplay(doc, now, catalog, runtime, preview) {
     round,
     completed = 0,
     primer,
+    trial,
     parts;
   function finish() {
     rows.push({ ...stats, on: on.summary(), off: off.summary() });
@@ -130,6 +132,18 @@ export function createReplay(doc, now, catalog, runtime, preview) {
         parts.dispose();
         parts = null;
         return;
+      }
+      if (!result.atlas) {
+        const pixels = all.filter((p) => p.kind === 'pixel');
+        const renderer = runtime.renderer(pixels[0]);
+        if (renderer?.atlas) {
+          trial ??= outlineTrial(doc, now, renderer, pixels, preview);
+          result.atlas = trial.next(state);
+          if (!result.atlas) return;
+          trial.dispose();
+          trial = null;
+          return;
+        }
       }
       state.label = 'GPU • składanie warstw WebGL 2';
       gpu ??= createGpu(doc, now, runtime, catalog.get('c12'));
@@ -170,6 +184,9 @@ export function createReplay(doc, now, catalog, runtime, preview) {
         bursts: [],
         skies: 0,
         reads: 0,
+        atlasPages: 0,
+        atlasUpdates: 0,
+        atlasReuse: 0,
         tints: 0,
         shared: 0,
         coldReads: 0,
@@ -300,6 +317,14 @@ export function createReplay(doc, now, catalog, runtime, preview) {
         stats.denied += m.outlines.denied;
         stats.grown += m.outlines.grown;
         if (tick % 10 === 0 || tick === length - 1) {
+          const pack = runtime.renderer(catalog.get('p01'))?.atlas?.stats();
+          if (pack) {
+            stats.atlasPages = Math.max(stats.atlasPages, pack.pages);
+            if (tick === length - 1 && phase === 2) {
+              stats.atlasUpdates += pack.updates;
+              stats.atlasReuse += pack.reuses;
+            }
+          }
           const s = runtime.stats();
           stats.peak = Math.max(stats.peak, s.pixelBytes);
           stats.reserve = Math.max(stats.reserve, s.walkReserve ?? 0);
@@ -314,11 +339,12 @@ export function createReplay(doc, now, catalog, runtime, preview) {
     dispose() {
       rig?.dispose();
       parts?.dispose();
+      trial?.dispose();
       gpu?.dispose();
     },
   };
 }
-export function replayReport(lines, { rows, w, h, dpr, gpu, breakdown: parts }) {
+export function replayReport(lines, { rows, w, h, dpr, gpu, atlas, breakdown: parts }) {
   lines.push(
     '',
     'Symulacja A/B • ' + rows.length + ' scen • Canvas klienta ' + w + '×' + h + ' • DPR ' + dpr,
@@ -414,6 +440,15 @@ export function replayReport(lines, { rows, w, h, dpr, gpu, breakdown: parts }) 
           ' • rozszerzenia ' +
           r.grown,
       );
+    if (r.atlasUpdates)
+      lines.push(
+        'Atlas klasyczny • maks. stron ' +
+          r.atlasPages +
+          ' • zapisy z rozgrzewką ' +
+          r.atlasUpdates +
+          ' • z gotowej maski ' +
+          r.atlasReuse,
+      );
     if (r.tints || r.reads || r.coldReads)
       lines.push(
         'Kontury • odczyty przy pierwszym wejściu ' +
@@ -451,6 +486,7 @@ export function replayReport(lines, { rows, w, h, dpr, gpu, breakdown: parts }) 
       );
   }
   if (parts) breakdownReport(lines, parts);
+  outlineReport(lines, atlas);
   lines.push(
     '',
     'GPU • WebGL 2 • próba kontrolna składania gotowych tekstur, poza Canvas 2D gry. Możliwy renderer programowy. Bez generowania i przesyłania tekstur.',

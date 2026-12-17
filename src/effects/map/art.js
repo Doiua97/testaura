@@ -1,3 +1,4 @@
+import { particleSeed } from './particles.js';
 import { createMantle } from './mantle.js';
 import { createRaster } from './raster.js';
 import { surface } from '../../engine/surface.js';
@@ -28,7 +29,7 @@ export function createArt() {
   const { sin, cos, hypot, round, floor, abs, max, min, pow, PI } = Math,
     tau = 2 * PI;
   const frac = (x) => x - floor(x),
-    rnd = (x) => frac(sin(x * 53.879 + 13.54) * 8734.134),
+    rnd = particleSeed,
     wave = (x) => sin(tau * x),
     glow = (x) => 0.5 + 0.5 * wave(x);
   function px(x, y, c, a = 1, w = 1, h = 1) {
@@ -744,7 +745,16 @@ export function createArt() {
     }
   }
   // The paths stay fixed while width, light and the surrounding particles change.
-  let cracks;
+  const gradients = [];
+  let cracks, centres, spokes;
+  function radial(count, build) {
+    return Array.from({ length: count }, (_, i) => build(i));
+  }
+  function spoke(a) {
+    const x = cos(a * tau),
+      y = sin(a * tau);
+    return (r) => [r * x, r * 0.416 * y];
+  }
   function buildCracks() {
     return Array.from({ length: 16 }, (_, j) => {
       const a = j / 16 + 0.01 * wave(j * 1.6),
@@ -756,10 +766,10 @@ export function createArt() {
     });
   }
   function rift(t) {
+    centres ??= radial(7, (j) => pos(j / 7 + 0.032, 73 + 14 * wave(j * 0.33), 0.46));
     cloud(0, 1, 136, 54, '#2b0845', 0.8);
     for (let j = 0; j < 7; j++) {
-      let a = j / 7 + 0.032,
-        [x, y] = pos(a, 73 + 14 * wave(j * 0.33), 0.46);
+      const [x, y] = centres[j];
       cloud(x, y, 28, 14, '#dc2080', 0.47);
     }
     startFloor();
@@ -779,8 +789,7 @@ export function createArt() {
       }
     }
     for (let j = 0; j < 7; j++) {
-      let a = j / 7 + 0.032,
-        [x, y] = pos(a, 73 + 14 * wave(j * 0.33), 0.46);
+      const [x, y] = centres[j];
       let p = glow(t * 2 + j * 0.31),
         k = round(5 * ease(p * 1.7 - 0.12)),
         dx = round(-x / 27);
@@ -828,13 +837,18 @@ export function createArt() {
       ring(51 + 62 * p, '#d7ffff', 1 - p);
     }
     startFloor();
+    spokes ??= radial(6, (i) => {
+      const a = i / 6 + 0.04;
+      return [spoke(a), spoke(a - 0.142), spoke(a + 0.142)];
+    });
     for (let j = 0; j < 6; j++) {
-      let a = j / 6 + 0.04;
-      let lines = [[pos(a, 9), pos(a, 110 * k)]];
+      const a = j / 6 + 0.04,
+        axis = spokes[j][0];
+      let lines = [[axis(9), axis(110 * k)]];
       for (let i = 1; i <= 3; i++)
         for (let s of [-1, 1]) {
-          let [x, y] = pos(a, (11 + i * 23) * k),
-            [u, v] = pos(a + 0.142 * s, (31 - i * 4) * k);
+          let [x, y] = axis((11 + i * 23) * k),
+            [u, v] = spokes[j][s === -1 ? 1 : 2]((31 - i * 4) * k);
           lines.push([
             [x, y],
             [x + u, y + v],
@@ -846,7 +860,7 @@ export function createArt() {
         ['#f5ffff', 0],
       ])
         for (let line of lines) linePath(line, c, 0.89, r);
-      let [x, y] = pos(a, 89 * k),
+      let [x, y] = axis(89 * k),
         h = 10 + 23 * ease(sin(f * PI) ** 2);
       for (let s of [-1, 1]) shard(x + s * 4, y, x + s * 12, y - h * 0.56, 4);
       shard(x, y + 2, x + 4 * wave(a), y - h, 6);
@@ -973,10 +987,13 @@ export function createArt() {
       let x = (j - 2) * 32 + wave(t + j * 0.2) * 9,
         y = 13 * wave(j * 0.4),
         q = glow(t + j * 0.2);
-      let grad = g.createLinearGradient(0, -172, 0, y);
-      grad.addColorStop(0, '#fff7b100');
-      grad.addColorStop(0.8, '#ffda57ab');
-      grad.addColorStop(1, '#fff9cb');
+      let grad = gradients[j];
+      if (!grad) {
+        grad = gradients[j] = g.createLinearGradient(0, -172, 0, y);
+        grad.addColorStop(0, '#fff7b100');
+        grad.addColorStop(0.8, '#ffda57ab');
+        grad.addColorStop(1, '#fff9cb');
+      }
       poly(
         [
           [x - 12, y],
@@ -1152,14 +1169,21 @@ export function createArt() {
     },
     surfaceBytes: () => (floorPixels?.bytes ?? 0) + (body?.bytes ?? 0),
     bytes: () =>
-      (feathers?.bytes ?? 0) + (body?.bytes ?? 0) + (floorPixels?.bytes ?? 0) + (preview?.bytes ?? 0),
+      (feathers?.bytes ?? 0) +
+      (body?.bytes ?? 0) +
+      (floorPixels?.bytes ?? 0) +
+      (preview?.bytes ?? 0) +
+      (floorPixels?.extra() ?? 0) +
+      (body?.extra() ?? 0) +
+      (feathers?.extra() ?? 0),
     prune() {
       if (!usedFloor) releaseFloor();
       usedFloor = false;
     },
     clear() {
       lights.clear();
-      cracks = null;
+      cracks = centres = spokes = null;
+      gradients.length = 0;
       releaseFloor();
       if (stampLayer) stampLayer.canvas.width = 0;
       stampLayer = feathers = liveOverlay = mantle = preview = body = null;

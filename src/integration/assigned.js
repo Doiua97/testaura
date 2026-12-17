@@ -29,7 +29,10 @@ export function createAssignedScene({
     const known = new Map();
     for (const actor of actors) {
       const pattern = resolve(actor);
-      if (pattern) known.set(pattern.id, pattern);
+      if (pattern) {
+        known.set(pattern.id, pattern);
+        runtime.anticipateActor?.(actor, pattern);
+      }
     }
     runtime.anticipate?.([...known.values()]);
   };

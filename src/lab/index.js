@@ -197,7 +197,9 @@ export function start(host) {
           if (!actor || actor === engine.hero) continue;
           const id = actor.d?.id;
           if (!id || (engine.others?.getById?.(id) ?? all?.[id]) !== actor) continue;
-          upcoming.push(lab.resolve(actor, false));
+          const p = lab.resolve(actor, false);
+          upcoming.push(p);
+          if (!state.outlineOnly) runtime.anticipateActor(actor, p);
           if (upcoming.length > state.others) break;
         }
       }

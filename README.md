@@ -1,6 +1,13 @@
-# Aura Lab 0.25.0 — Margonem NI
+# Aura Lab 0.26.0 — Margonem NI
 
 Laboratorium zawiera **20 klasycznych aur pikselowych i 6 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20 i ustawienia dotychczasowych aur zostają zachowane.
+
+## Zmiany w 0.26.0
+
+- Od 16 widocznych klasycznych aur silnik zapisuje nowe obrysy rozpoznanych strojów 32 × 48 w atlasach po 32 pola. Różne kolory tej samej pozy korzystają ze wspólnej przezroczystości. Kierunek i krok nadal wskazuje klient.
+- Silnik przygotowuje zbliżające się postacie w wolnym czasie. W razie nagłego wejścia na ekran od razu korzysta z aktualnej pozy.
+- Podłoże i atmosfera współdzielą dane cząsteczek. Silnik ponownie wykorzystuje stałą geometrię, gradienty oraz wyniki mieszania kolorów.
+- **Diagnostyka → Silnik → Symulacja A/B i GPU** automatycznie porównuje osobne płótna i cztery wielkości atlasów. Wystarczy jedna postać w grze. [Wyniki, koszty pamięci i ograniczenia pomiaru](docs/kontury-026.md).
 
 ## Zmiany w 0.25.0
 
@@ -42,7 +49,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.25.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.26.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -110,6 +117,8 @@ Dla klasycznych wzorów seria obejmuje własną aurę przy 65%, 100% i 145%, sam
 5. **Pamięć** obejmuje trzy cykle po 20 sekund zmian w grupie 26 postaci i 10 sekund z jedną aurą. Raport mierzy czas powrotu do jednego zestawu, pamięć powierzchni oraz osobno tablice geometrii. Jeśli przeglądarka udostępnia orientacyjny rozmiar sterty JS, dotyczy on całej strony. Próbki co około 200 ms mogą pominąć krótkie skoki.
 
 ### Jak czytać symulację
+
+- Sekcja „Obrysy klasyczne” porównuje te same 200 postaci w dwóch kolejnościach. „Wejście” mierzy przygotowanie pierwszej pozy grupy, a „kolejne 17” to średnia z pozostałych klatek rozruchu. Po rozgrzewce porównuj średni czas JS, P95 odstępów między klatkami i pamięć. W ostatniej kolumnie oczekujemy zera różnic pikseli względem osobnych płócien. Test jest też częścią pełnej serii.
 
 - Stały zegar 60 Hz steruje pozycjami i animacją. Pomiary FPS i odstępów pochodzą z rzeczywistych wywołań klienta. Każdy etap odrzuca 8 klatek rozgrzewki i mierzy 60 kolejnych. Standardowy test współdzieli jeden arkusz z trzema pozami 32×48. Próby strojów używają 4 arkuszy dla 50 osób, 8 dla 100 i 200 oraz 200 dla 200. Arkusze to syntetyczne sylwetki. Porównuj te same sceny i liczby arkuszy. Rozdzielczość dotyczy płótna podglądu. Pełny koszt strony zależy też od mapy, pozostałych dodatków i kompozytora.
 - P95 i P99 są percentylami odstępów między wywołaniami. Odchylenie standardowe opisuje ich rozrzut. 1% low to 1000 podzielone przez średnią najwolniejszego 1% odstępów w ms. Przy 120 próbkach skrajne wyniki zależą od dwóch klatek. Mix 20, Mix 200, wszystkie cztery testy 200 osób z wieloma arkuszami i ruch w 1920×1080 łączą trzy serie, dając po 360 odstępów na wariant i cztery próbki w 1% low. Przy ostrzeżeniu powtórz test. Czas wejścia obejmuje pierwszą klatkę z pustymi buforami po załadowaniu modułów. Dla mieszanych grup 50, 100 i 200 raport zawiera również koszt pierwszego rysowania po rozłożeniu pracy na wcześniejsze wywołania, sumę czasu przygotowania i najdroższy krok. Porównaj oba koszty, bo przeniesienie pracy w czasie nie gwarantuje zmniejszenia jej sumy. Progi JS, spadki FPS i wzrost P95 służą ocenie wyników i nie sterują jakością gry.
@@ -193,6 +202,8 @@ npm test
 python tests/browser.py
 python tests/map_effects.py
 python tests/edge.py
+python tests/atlas.py
+BASELINE=../v25 python tests/atlas_compare.py
 python tests/directions.py
 python tests/diagnostics.py
 python tests/suite.py
@@ -205,7 +216,7 @@ python tests/gpu.py
 python tests/bench.py
 ```
 
-Dla testów `tests/visual.py`, `tests/foreground.py`, `tests/atmosphere.py` i `tests/contour_compare.py` ustaw `BASELINE` na osobny katalog wydania 0.24.0. Dla `tests/pixel_frames.py` punktem odniesienia pozostaje 0.18.1. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
+Dla testów `tests/visual.py`, `tests/foreground.py`, `tests/atmosphere.py` oraz `tests/atlas_compare.py` ustaw `BASELINE` na osobny katalog wydania 0.25.0. Historyczny test `tests/contour_compare.py` porównuje zmiany obrysu względem 0.24.0. Dla `tests/pixel_frames.py` punktem odniesienia pozostaje 0.18.1. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
 
 ### Wydanie
 

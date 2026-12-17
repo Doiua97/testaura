@@ -1,3 +1,4 @@
+import { createOutlineAtlas, tileBytes } from './outline-atlas.js';
 import { animationKey, stable } from './masks.js';
 import { createAuraEdge, edgePad } from './aura-edge.js';
 import { visibleBox, spriteGrid, aligned } from './sprite-bounds.js';
@@ -13,6 +14,7 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
     fields = 0,
     bytes = 0;
   const groups = new Set();
+  const atlas = createOutlineAtlas(buffer);
   const edge = createAuraEdge(buffer);
   const palettes = new WeakMap();
   // Capture only the active sprite frame. Never read pixels from the game canvas.
@@ -45,13 +47,17 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
     return group;
   }
   function cost(frame) {
-    return frame.field ? shapes.size : surfaceBytes(frame.g.canvas);
+    return frame.page ? tileBytes : frame.field ? shapes.size : surfaceBytes(frame.g.canvas);
   }
   function release(frame) {
     if (frame.field) {
       fields -= shapes.size;
       shapes.release(frame);
-    } else frame.g.canvas.width = 0;
+    } else if (frame.page) atlas.release(frame);
+    else {
+      frame.sx = NaN;
+      frame.g.canvas.width = 0;
+    }
   }
   function trim(group, keep = 0) {
     for (let i = keep; i < group.frames.length; i++) {
@@ -110,6 +116,11 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
       fields += shapes.size;
       return { field: true, sheet: group.sheet, w, h, pad };
     }
+    if (group.packed) {
+      const f = atlas.allocate();
+      f.sheet = group.sheet;
+      return f;
+    }
     const box = group.box;
     const stride = pad === edgePad ? 4 : 1;
     const left = box ? box.left - (box.left % stride) : 0;
@@ -121,7 +132,8 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
   }
   function paint(frame, image, sx, sy, p, stats) {
     const { g, w, h, pad, x, y } = frame;
-    if (frame.field) shapes.capture(frame, image, sx, sy, frame.sheet, stats);
+    if (frame.page) atlas.paint(frame, frame.sheet, image, sx, sy, p.c);
+    else if (frame.field) shapes.capture(frame, image, sx, sy, frame.sheet, stats);
     else {
       g.clearRect(0, 0, g.canvas.width, g.canvas.height);
       g.save();
@@ -161,6 +173,7 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
     group.frames.splice(i, 1);
   }
   function compact(group, image, grid) {
+    if (group.packed) return;
     const f = group.frames[0],
       sheet = group.sheet;
     if (sheet.box === undefined && !group.field) sheet.box = visibleBox(image, grid, f.w, f.h);
@@ -326,7 +339,15 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
         group.field = !!(shapes && !standalone && w === 32 && h === 48 && !group.unreadable);
       if (!frames.length && group.sheet) {
         const grid = spriteGrid(image, w, h);
+        group.packed = false;
         if (aligned(grid, sx, sy, w, h)) {
+          group.packed = !!(
+            !shapes &&
+            !standalone &&
+            view?.pack &&
+            atlas.enabled() &&
+            /^#[0-9a-f]{6}$/i.test(colour)
+          );
           group.grid = grid;
           group.anchor = 0;
           if (budget.requestIdle && !group.unreadable) {
@@ -419,7 +440,13 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
   }
   return {
     get,
-    bytes: () => bytes + edge.bytes(),
+    atlas,
+    prepareActor(hero, p, pack) {
+      const image = hero.img || hero.sprite;
+      if (!image || !stable(image, animationKey(hero, image))) return;
+      get(hero, p, null, false, false, { pack });
+    },
+    bytes: () => bytes + edge.bytes() + atlas.overhead(),
     fieldBytes: () => fields,
     prune() {
       edge.prune();
@@ -444,6 +471,14 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
           group.used = group.moved = false;
         }
       }
+      // After a crowd leaves, a handful of actors should not pin entire pages.
+      if (atlas.sparse()) {
+        for (const group of groups)
+          if (group.packed) {
+            for (const cell of group.frames) if (cell.page) atlas.spill(cell);
+            group.packed = false;
+          }
+      }
     },
     clear() {
       epoch++;
@@ -451,6 +486,7 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
       idle = null;
       jobs.clear();
       edge.clear();
+      atlas.reset();
       for (const group of groups) drop(group);
       sheets = new WeakMap();
       actors = new WeakMap();

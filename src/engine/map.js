@@ -118,6 +118,7 @@ export function createMapRenderer(reserve) {
   }
   return {
     paint,
+    prepareActor: outlines.prepareActor,
     stage: shapes.stage,
     batch: shapes.batch,
     observe,

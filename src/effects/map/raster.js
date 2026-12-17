@@ -38,9 +38,15 @@ export function createRaster(w, h, left, top) {
       Math.min(y, Y) + top >= 0 &&
       Math.max(y, Y) + top < h - 1
     ) {
-      const offset = top * w + left;
-      for (let i = 0; i <= n; i++)
-        words[offset + Math.round(y + (dy * i) / n) * w + Math.round(x + (dx * i) / n)] = ink;
+      // Truncation is safe only inside the buffer. Compare in original
+      // coordinates to preserve Math.round just below a half-pixel.
+      for (let i = 0; i <= n; i++) {
+        const a = x + (dx * i) / n,
+          b = y + (dy * i) / n;
+        const u = (a + left + 0.5) | 0,
+          v = (b + top + 0.5) | 0;
+        words[(v - Number(b < v - top - 0.5)) * w + u - Number(a < u - left - 0.5)] = ink;
+      }
       return;
     }
     for (let i = 0; i <= n; i++) {
@@ -48,6 +54,21 @@ export function createRaster(w, h, left, top) {
         v = Math.round(y + ((Y - y) * i) / n) + top;
       if (u >= 0 && u < w && v >= 0 && v < h) words[v * w + u] = ink;
     }
+  }
+  // Up to four repeated brushes. A full input word comparison guards
+  // collisions, including every semi-transparent source-over operation.
+  const brushes = [];
+  let active;
+  function brush(rgb, a) {
+    if (active?.rgb === rgb && active.a === a) return active;
+    for (let i = 0; i < brushes.length; i++) {
+      const b = brushes[i];
+      if (b.rgb === rgb && b.a === a) return (active = b);
+    }
+    if (brushes.length === 4) return null;
+    active = { rgb, a, src: new Uint32Array(128), out: new Uint32Array(128) };
+    brushes.push(active);
+    return active;
   }
   function rect(x, y, c, a, width, height) {
     if (c !== last) {
@@ -103,6 +124,7 @@ export function createRaster(w, h, left, top) {
       gs = green * src,
       bs = b * src,
       inv = 1 - a;
+    const cache = width >= 3 && height >= 3 ? brush(colour, a) : null;
     let from = 0,
       to = 0;
     for (let row = Math.max(0, y); row < bottom; row++) {
@@ -118,6 +140,11 @@ export function createRaster(w, h, left, top) {
           words[j] = to;
           continue;
         }
+        const slot = Math.imul(previous, 0x9e3779b1) >>> 25;
+        if (cache && cache.src[slot] === previous) {
+          words[j] = cache.out[slot];
+          continue;
+        }
         from = previous;
         const dest = inv * pixels[i + 3],
           opacity = src + dest;
@@ -126,6 +153,10 @@ export function createRaster(w, h, left, top) {
         pixels[i + 2] = (bs + pixels[i + 2] * dest) / opacity;
         pixels[i + 3] = opacity;
         to = words[j];
+        if (cache) {
+          cache.src[slot] = previous;
+          cache.out[slot] = to;
+        }
       }
     }
   }
@@ -154,6 +185,7 @@ export function createRaster(w, h, left, top) {
     rect,
     line,
     bytes: pixels.byteLength,
+    extra: () => brushes.length * 1024,
     begin() {
       pixels.fill(0);
     },

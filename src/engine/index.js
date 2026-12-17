@@ -93,6 +93,13 @@ export function createEngine({
     request,
     // Predicted assignments do not displace live entries or change the active set.
     cancelPreparation: preparation.stop,
+    anticipateActor(actor, p) {
+      if (!closed && requestIdle && of(p)) {
+        preparation.actor(actor, p);
+        preparation.schedule();
+      }
+    },
+    arrived: preparation.arrived,
     anticipate(presets, allowSky = true) {
       if (closed) return;
       for (const p of presets) {

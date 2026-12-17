@@ -1,3 +1,4 @@
+import { seed } from './particles.js';
 import { createAtmosphere, createAtlas } from '../../engine/atmosphere.js';
 const { sin, cos, PI, abs, round, floor } = Math;
 const wave = (v) => sin(v * 2 * PI),
@@ -7,7 +8,6 @@ const ease = (x) => {
   x = Math.max(0, Math.min(x, 1));
   return x * x * (3 - 2 * x);
 };
-const seed = Float64Array.from({ length: 931 }, (_, i) => frac(sin(i * 53.879 + 13.54) * 8734.134));
 // Only small, reusable motifs live in the atlas. Positions, intensities and
 // ordering follow the 8-second Thuzal choreography in a 1408 x 791 viewport.
 function motifs(tile, ctx, next) {
@@ -244,8 +244,9 @@ export function createSky(art) {
             const q = frac(p + k / 8),
               X = side * (99 + 535 * seed[j * 17 + k]) + 142 * (0.5 - q),
               Y = -412 + 805 * q;
-            add(s.snow, X + 3, Y - 4, 0.72 * sin(PI * q));
-            if (k % 4 === 0) add(s.flake, X, Y, 0.78 * sin(PI * q));
+            const light = sin(PI * q);
+            add(s.snow, X + 3, Y - 4, 0.72 * light);
+            if (k % 4 === 0) add(s.flake, X, Y, 0.78 * light);
           }
           add(-1 - j, side * (697 - 26 * seed[j] - 3), -358 + (665 * j) / 20 - 10);
         }),

@@ -169,7 +169,7 @@ export function createAtmosphere({ build, definitions, width, height, originX, o
     },
     clear,
     bytes: () => surfaceBytes(veil) + surfaceBytes(atlas?.image) + surfaceBytes(dynamic?.canvas),
-    geometry: () => (batch?.byteLength ?? 0) + (dynamic?.raster.bytes ?? 0),
+    geometry: () => (batch?.byteLength ?? 0) + (dynamic?.raster.bytes ?? 0) + (dynamic?.raster.extra() ?? 0),
     prune() {
       if (!used) clear();
       else if (dynamic) {
