@@ -1,0 +1,276 @@
+import { createRig } from './rig.js';
+import { createGpu } from './gpu.js';
+import { samples } from '../engine/timing.js';
+import { ms, mib, number } from './results.js';
+
+const phases = [false, true, true, false],
+  warm = 8,
+  length = 60;
+const targets = {
+  1: [0.3, 0.6],
+  2: [0.5, 0.8],
+  5: [0.6, 1],
+  10: [1, 1.5],
+  20: [1.5, 2.5],
+  50: [2.5, 4],
+  100: [3.5, 5],
+  200: [5, 7],
+};
+export function scenarios(catalog, w, h) {
+  const cases = [],
+    hero = catalog.get('c12'),
+    pixel = catalog.get('p01');
+  const mix = [hero, pixel, ...[...catalog.values()].filter((p) => p !== hero && p !== pixel)];
+  function add(title, count = 1, patterns = [hero], settings = {}, move = true, width = 1280, height = 720) {
+    cases.push({
+      title,
+      count,
+      width,
+      height,
+      settings,
+      move,
+      patterns,
+      resolve: (a) => (patterns.length ? patterns[a.slot % patterns.length] : undefined),
+    });
+  }
+  add('Bez przypisania', 1, []);
+  add('Obrys', 1, [hero], { outlineOnly: true });
+  add('Sylwetka', 1, [hero], { ground: false, atmosphere: false });
+  add('Podłoże i sylwetka', 1, [hero], { atmosphere: false });
+  add('Sama atmosfera', 1, [hero], { silhouette: false, ground: false });
+  add('Pełna • postój', 1, [hero], {}, false);
+  add('Pełna • ruch');
+  for (const p of catalog.values()) if (p.kind === 'contour' && p !== hero) add(p.name, 1, [p]);
+  add(pixel.name, 1, [pixel]);
+  for (const n of [2, 5, 10, 20, catalog.size, 50, 100, 200]) add('Mix ' + n, n, mix);
+  add('Wspólna ×10', 10);
+  add('Wspólna ×200', 200);
+  for (const [x, y] of [
+    [1920, 1080],
+    [2560, 1440],
+  ])
+    add('Pełna • ruch', 1, [hero], {}, true, x, y);
+  if (
+    w >= 320 &&
+    h >= 200 &&
+    w <= 4096 &&
+    h <= 4096 &&
+    w * h <= 4194304 &&
+    !cases.some((c) => c.width === w && c.height === h)
+  )
+    add('Widok klienta', 1, [hero], {}, true, w, h);
+  return cases;
+}
+
+export function createReplay(doc, now, catalog, runtime, preview) {
+  const game = doc.querySelector('#GAME_CANVAS'),
+    w = game?.width ?? 0,
+    h = game?.height ?? 0;
+  const tests = scenarios(catalog, w, h),
+    all = [...catalog.values()],
+    rows = [];
+  const start = now(),
+    result = { rows, w, h, dpr: doc.defaultView?.devicePixelRatio ?? 1 };
+  runtime.setTrial(true);
+  runtime.request(all);
+  let rig, gpu, c, phase, tick, last, previous, on, off, stats;
+  function next(state, suite) {
+    const t = now();
+    if (!rig && rows.length === 0 && !all.every((p) => runtime.ready(p))) {
+      if (runtime.hasErrors() || t - start > 15000) throw Error('Nie udało się przygotować wzorów.');
+      return;
+    }
+    if (rows.length === tests.length) {
+      state.label = 'GPU • składanie warstw WebGL 2';
+      gpu ??= createGpu(doc, now, runtime, catalog.get('c12'));
+      result.gpu = gpu.next();
+      if (result.gpu) return result;
+      return;
+    }
+    if (!rig) {
+      c = tests[rows.length];
+      rig = createRig(doc, runtime, now, { ...c, preview });
+      stats = {
+        title: c.title,
+        width: c.width,
+        height: c.height,
+        count: c.count,
+        peak: 0,
+        geometry: 0,
+        draws: 0,
+        generated: 0,
+        bursts: [],
+        skies: 0,
+        hits: 0,
+        misses: 0,
+        groups: 0,
+        painted: 0,
+        levels: [0, 0, 0],
+      };
+      on = samples(true);
+      off = samples();
+      phase = 0;
+      tick = -warm;
+      previous = null;
+    }
+    // Attribute the next real callback gap to the draw that preceded it.
+    if (previous) {
+      if (previous.cold) stats.entryGap = t - last;
+      else (previous.enabled ? on : off).add(t - last, previous.cost);
+      previous = null;
+    }
+    if (tick === length) {
+      tick = -warm;
+      if (++phase === phases.length) {
+        stats.bursts.sort((a, b) => a - b);
+        stats.burst = stats.bursts[Math.ceil(0.95 * stats.bursts.length) - 1];
+        delete stats.bursts;
+        rows.push({ ...stats, on: on.summary(), off: off.summary() });
+        rig.dispose();
+        rig = null;
+        return;
+      }
+    }
+    const enabled = phases[phase],
+      cold = phase === 1 && tick === -warm;
+    state.label =
+      'A/B ' + (rows.length + 1) + '/' + tests.length + ' · ' + c.title + ' · ' + (phase + 1) + '/4';
+    state.progress =
+      (suite ? 0.62 : 0) +
+      ((rows.length + (phase + (tick + warm) / (length + warm)) / 4) / tests.length) * (suite ? 0.2 : 1);
+    last = t;
+    const cost = rig.render(tick + warm + (phase >= 2 ? length + warm : 0), c.move, enabled);
+    if (cold) {
+      stats.entry = cost.pixel + cost.sky + cost.scene;
+      previous = { cold: true };
+    }
+    if (tick >= 0) {
+      previous = { enabled, cost: enabled ? cost : null };
+      if (enabled) {
+        const m = rig.metrics;
+        const sky =
+          c.patterns[0]?.kind === 'contour' && !c.settings.outlineOnly && c.settings.atmosphere !== false;
+        if (
+          m.skies !== Number(sky) ||
+          m.painted !== (c.patterns[0] && c.settings.silhouette !== false ? c.count : 0)
+        )
+          throw Error('Niepełna scena ' + c.title);
+        stats.levels[m.level]++;
+        stats.groups = Math.max(stats.groups, m.paintedGroups);
+        stats.painted = m.painted;
+        stats.draws += m.layerDraws;
+        stats.generated += m.generated;
+        stats.skies += m.skies;
+        stats.bursts.push(m.generated);
+        stats.hits += m.outlines.hits;
+        stats.misses += m.outlines.misses;
+        if (tick % 10 === 0 || tick === length - 1) {
+          const s = runtime.stats();
+          stats.peak = Math.max(stats.peak, s.pixelBytes);
+          stats.geometry = Math.max(stats.geometry, s.geometryBytes);
+        }
+      }
+    }
+    tick++;
+  }
+  return {
+    next,
+    dispose() {
+      rig?.dispose();
+      gpu?.dispose();
+    },
+  };
+}
+export function replayReport(lines, { rows, w, h, dpr, gpu }) {
+  lines.push(
+    '',
+    'Symulacja A/B • ' + rows.length + ' scen • Canvas klienta ' + w + '×' + h + ' • DPR ' + dpr,
+    'A/B/B/A • 8 klatek rozgrzewki + 60 próbek na etap. Ten sam ruch i postacie 32×48, wspólny arkusz. Animacja 60 Hz. Pełna aura = Książę nocy.',
+    'Odstępy wywołań klienta z podglądem symulacji obejmują całą grę. JS obejmuje obsługę sceny i warstw. Bez kosztu sortowania, postaci i transferu GPU.',
+    'Cel JS • pierwszy próg / dopuszczalny w ms. Ostrzeżenie przy spadku >1 FPS lub wzroście P95 >0,5 ms. Powtórz próbę przed oceną.',
+  );
+  for (const r of rows) {
+    const { on: a, off: b } = r,
+      df = a.fps - b.fps,
+      dp = a.p95 - b.p95,
+      target = targets[r.painted];
+    const flags = [];
+    if (target && a.ms > target[1]) flags.push('JS ponad budżetem');
+    if (df < -1 || dp > 0.5) flags.push(df < -3 || dp > 2 ? 'duża zmiana płynności' : 'sprawdź płynność');
+    if (a.frames !== 120 || b.frames !== 120) flags.push('niepełna próbka czasu');
+    const timing = (s) =>
+      [
+        s.frames,
+        number(s.fps),
+        number(s.low),
+        ...[s.p95, s.p99, s.worst, s.deviation].map((x) => number(x, 2)),
+        s.slow,
+        s.stalls,
+      ].join('/');
+    lines.push(
+      '',
+      r.title +
+        ' • ' +
+        r.width +
+        '×' +
+        r.height +
+        ' • aury ' +
+        r.painted +
+        ' • grupy ' +
+        r.groups +
+        (flags.length ? ' • ' + flags.join(', ') : ''),
+      'Bez → z (kl./FPS/1% low/P95/P99/max/odch. ms/≥33,33/≥50) ' + timing(b) + ' → ' + timing(a),
+      'Δ FPS ' +
+        number(df) +
+        ' • Δ P95 ' +
+        ms(dp) +
+        ' • Δ P99 ' +
+        ms(a.p99 - b.p99) +
+        ' • wejście JS / odstęp ' +
+        ms(r.entry) +
+        ' / ' +
+        ms(r.entryGap),
+      'JS śr./P95/P99/max ' +
+        [a.ms, a.js95, a.js99, a.jsMax].map(ms).join('/') +
+        (target ? ' • cel ' + target.map(ms).join('/') : '') +
+        ' • scena/piksele/atmosfera ' +
+        [a.sceneMs, a.pixelMs, a.skyMs].map(ms).join('/'),
+      'Nowe/rysowane ' +
+        r.generated +
+        '/' +
+        r.draws +
+        (r.draws ? ' • ponowne ' + number(100 * (1 - r.generated / r.draws)) + '%' : '') +
+        ' • P95 nowych ' +
+        r.burst +
+        ' • obrysy nowe/trafienia ' +
+        r.misses +
+        '/' +
+        r.hits +
+        ' • tła ' +
+        r.skies +
+        ' • tempo pełne/zrówn./oszcz. ' +
+        r.levels.join('/') +
+        ' • szczyt buforów ' +
+        mib(r.peak) +
+        ' • geometria ' +
+        mib(r.geometry),
+    );
+  }
+  lines.push(
+    '',
+    'GPU • WebGL 2 • próba kontrolna składania gotowych tekstur, poza Canvas 2D gry. Możliwy renderer programowy. Bez generowania i przesyłania tekstur.',
+  );
+  if (gpu.reason) lines.push('Brak pomiaru GPU • ' + gpu.reason);
+  else
+    for (const row of gpu.rows)
+      lines.push(
+        row.label +
+          ' • ' +
+          row.count +
+          ' próbek • mediana / P95 ' +
+          number(row.median, 3) +
+          ' / ' +
+          number(row.p95, 3) +
+          ' ms',
+      );
+}

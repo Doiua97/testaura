@@ -1,3 +1,5 @@
+import { createReplay } from './replay.js';
+import { createRig } from './rig.js';
 import { createStartup } from './startup.js';
 import { createCrowd, crowdReference } from './crowd.js';
 import { createProbe } from './probe.js';
@@ -27,6 +29,8 @@ export function createBench({
   const deck = all.slice().sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'contour' ? -1 : 1));
   const state = { running: false, progress: 0, count: all.length, reason: '', reports: {} };
   let suite,
+    replay,
+    rig,
     startup,
     crowd,
     trace,
@@ -40,18 +44,13 @@ export function createBench({
     index,
     round,
     offset,
-    assignments,
-    serial,
     anchor,
     previousMap;
   const memory = {
-    scale: 100,
     crowd: true,
     resolve(actor, self) {
       if (!memory.crowd) return self ? anchor : undefined;
-      if (self) return deck[offset];
-      if (!assignments.has(actor)) assignments.set(actor, ++serial);
-      return deck[(assignments.get(actor) + offset) % deck.length];
+      return deck[(actor.slot + offset) % deck.length];
     },
   };
   function begin(kind, continuation = false) {
@@ -82,11 +81,13 @@ export function createBench({
       } catch (error) {
         cancel(error.message);
       }
+    } else if (kind === 'replay') {
+      replay = createReplay(doc, now, catalog, runtime, state.preview);
     } else {
       if (continuation) reset();
+      runtime.request(deck);
       anchor = catalog.get(settings.id) ?? all[0];
-      assignments = new WeakMap();
-      serial = 0;
+
       offset = 0;
       previousMap = null;
       round = newRound();
@@ -97,6 +98,10 @@ export function createBench({
     if (!state.running) return;
     state.running = false;
     state.reason = reason;
+    rig?.dispose();
+    rig = null;
+    replay?.dispose();
+    replay = null;
     startup?.dispose();
     startup = null;
     trace?.dispose();
@@ -104,7 +109,7 @@ export function createBench({
     crowd?.dispose();
     crowd = null;
     probe?.dispose();
-    rows = probe = assignments = samples = previousMap = null;
+    rows = probe = samples = previousMap = null;
     restore();
   }
   function complete() {
@@ -145,10 +150,18 @@ export function createBench({
         crowd.dispose();
         crowd = null;
         state.running = false;
-        begin('memory', true);
+        begin('replay', true);
         state.progress = 0.62;
         return;
       }
+    }
+    if (state.kind === 'replay' && suite) {
+      replay.dispose();
+      replay = null;
+      state.running = false;
+      begin('memory', true);
+      state.progress = 0.82;
+      return;
     }
     state.progress = 1;
     cancel('');
@@ -204,14 +217,27 @@ export function createBench({
     waiting = null;
     if (rows.length === all.length) complete();
   }
-  function nextMemory(t, e, m) {
+  function nextMemory(t, e) {
+    if (!rig) {
+      if (!deck.every((p) => runtime.ready(p))) {
+        if (runtime.hasErrors() || t - started > 15000) throw Error('Nie można przygotować testu pamięci.');
+        return;
+      }
+      rig = createRig(doc, runtime, now, {
+        count: deck.length,
+        width: 960,
+        height: 540,
+        resolve: memory.resolve,
+      });
+      started = t;
+    }
+    rig.render(memory.crowd ? Math.floor((t - started) * 0.06) : 0, memory.crowd, true, t);
+    const m = rig.metrics;
     const elapsed = t - started;
     const time = elapsed - rows.length * cycle;
     const map = e.map?.d?.id ?? e.map;
     if (previousMap !== null && map !== previousMap) {
       round.swaps++;
-      assignments = new WeakMap();
-      serial = 0;
     }
     previousMap = map;
     if (time >= cycle || t - (round.sampled ?? -Infinity) >= 200) {
@@ -224,6 +250,13 @@ export function createBench({
       round.players = Math.max(round.players, m.painted);
       round.patterns = Math.max(round.patterns, m.paintedGroups);
       round.errors = Math.max(round.errors, s.errors);
+      const stable = m.own === 1 && m.painted === 1 && !s.loading && !s.errors && s.buffers === 1;
+      if (time >= load && stable) round.recovered ??= time - load;
+      const heap = doc.defaultView?.performance?.memory?.usedJSHeapSize;
+      if (Number.isFinite(heap)) {
+        round.heapPeak = Math.max(round.heapPeak ?? 0, heap);
+        round.heapEnd = heap;
+      }
       if (time >= cycle) {
         rows.push({
           ...round,
@@ -232,7 +265,7 @@ export function createBench({
           surfaces: s.pixelBytes,
           buffers: s.buffers,
           loading: s.loading,
-          stable: m.own === 1 && m.painted === 1 && !s.loading && !s.errors && s.buffers === 1,
+          stable,
         });
         if (rows.length === cycles) return complete();
         round = newRound();
@@ -251,12 +284,12 @@ export function createBench({
       ' · ' +
       Math.ceil(((memory.crowd ? load : cycle) - pos) / 1000) +
       ' s';
-    state.progress = (suite ? 0.62 : 0) + (elapsed / (cycles * cycle)) * (suite ? 0.38 : 1);
+    state.progress = (suite ? 0.82 : 0) + (elapsed / (cycles * cycle)) * (suite ? 0.18 : 1);
   }
   function check(t = now()) {
     if (state.running && (t < last || t - last > 5000)) cancel('Przerwa w rysowaniu mapy.');
   }
-  function step(e, metrics) {
+  function step(e) {
     const t = now();
     check(t);
     if (!state.running) return false;
@@ -269,20 +302,30 @@ export function createBench({
       nextProfile(t);
       return true;
     }
-    if (state.kind === 'startup' || state.kind === 'crowd') {
+    if (startup || crowd || replay) {
       try {
-        const result = (startup ?? crowd).next(state, suite);
+        const result = (startup ?? crowd ?? replay).next(state, suite);
         if (result) {
           rows = result;
           complete();
         }
       } catch (error) {
-        cancel((startup ? 'Test spotkania przerwany. ' : 'Test tłumu przerwany. ') + error.message);
+        cancel(
+          (startup
+            ? 'Test spotkania przerwany. '
+            : replay
+              ? 'Symulacja przerwana. '
+              : 'Test tłumu przerwany. ') + error.message,
+        );
       }
       return true;
     }
-    nextMemory(t, e, metrics);
-    return false;
+    try {
+      nextMemory(t, e);
+    } catch (error) {
+      cancel('Test pamięci przerwany. ' + error.message);
+    }
+    return true;
   }
   return {
     state,
@@ -290,8 +333,5 @@ export function createBench({
     cancel,
     step,
     check,
-    get view() {
-      return state.running && state.kind === 'memory' ? memory : null;
-    },
   };
 }

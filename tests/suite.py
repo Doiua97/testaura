@@ -12,7 +12,7 @@ def check(browser, real):
         page = prepare(browser, errors, initial="p01", settings=saved)
         page.set_viewport_size(dict(width=920, height=555))
         page.evaluate("""()=>{
-         showOthers(14);
+         showOthers(0);
          const g=document.querySelector('#GAME_CANVAS').getContext('2d');
          window.ui=document.querySelector('#doiua-aura-lab').shadowRoot;
          window.running=()=>!ui.querySelector('#bench-stop').hidden;
@@ -60,6 +60,21 @@ def check(browser, real):
             ), (errors, page.evaluate("ui.querySelector('.bench-status').textContent"))
             assert page.evaluate("saved.benchmark.crowd.encounters.length===4")
             print("PASS 18 synthetic scenes and 4 encounters", flush=True)
+            # Force distinct callback times even on a fast unpaced test driver.
+            page.evaluate("""()=>{let t=performance.now(); const real=performance.now.bind(performance);
+                const orig=frame; window.frame=()=>{t+=17;orig()}; performance.now=()=>t;window.restore=()=>{const origin=real();performance.now=()=>t+(real()-origin);window.frame=orig}}""")
+            for i in range(500):
+                done = page.evaluate("""()=>{
+                  for(let j=0;j<20&&running()&&ui.querySelector('.bench-preview canvas');j++)frame();
+                  return !running()||!ui.querySelector('.bench-preview canvas')
+                }""")
+                if done:
+                    page.evaluate("frame()")
+                    if not page.evaluate("running() && !!ui.querySelector('.bench-preview canvas')"):
+                        break
+                page.wait_for_timeout(5)
+            page.evaluate("restore()")
+            print("After replay", page.evaluate("ui.querySelector('.bench-status').textContent"), errors, flush=True)
             if real:
                 page.evaluate("window.handle=setInterval(frame,34)")
                 page.wait_for_function("!running()", timeout=101000)
@@ -68,7 +83,7 @@ def check(browser, real):
                 page.evaluate(
                     """()=>{let clock=performance.now();performance.now=()=>clock;window.step=()=>{clock+=200;frame()};}"""
                 )
-                for i in range(460):
+                for i in range(570):
                     if not page.evaluate("step();running()"):
                         break
                     page.wait_for_timeout(8)
@@ -89,6 +104,11 @@ def check(browser, real):
         assert report.count("| obroty |") == (0 if run else 2)
         assert ("Tłum syntetyczny • 18/18" in report) == (not run)
         if not run:
+            assert "Symulacja A/B •" in report and "GPU • WebGL 2" in report
+            assert "niepełna próbka czasu" not in report
+            assert "Sama atmosfera" in report
+            assert "Mix 200 • 1280×720 • aury 200" in report
+            assert report.count("maks. graczy 26") == 3
             print(
                 report.split("Tłum syntetyczny")[1].split("Pamięć • 90")[0], flush=True
             )

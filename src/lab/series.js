@@ -1,3 +1,4 @@
+import { actors } from './actors.js';
 import { createComparison } from './comparison.js';
 
 export const scenarios = [
@@ -22,6 +23,7 @@ export function makeProfiles(catalog, id) {
     return [hero, ...cards];
   }
   const cards = deck(hero);
+  const fixed = [hero, ...catalog.values()].filter((p, i) => !i || (p.kind === hero.kind && p !== hero));
   function ranks() {
     const slots = new Map();
     return (actor) => {
@@ -55,6 +57,7 @@ export function makeProfiles(catalog, id) {
       atmosphere: mode === 'full' || mode === 'same',
       resolve(actor, self) {
         if (self || mode === 'same') return hero;
+        if (actor?.virtualWearer) return fixed[(actor.slot + 1) % fixed.length];
         return crowd ? cards[rank(actor) % cards.length] : undefined;
       },
     };
@@ -69,7 +72,7 @@ function unavailable(p, m) {
   return '';
 }
 
-export function createSeries({ now, catalog, settings, runtime }) {
+export function createSeries({ doc, now, catalog, settings, runtime }) {
   function memory() {
     const stats = runtime.stats();
     const surfaces = stats.pixelBytes;
@@ -87,6 +90,7 @@ export function createSeries({ now, catalog, settings, runtime }) {
     pair.cancel();
     state.running = false;
     state.reason = reason;
+    for (const p of profiles) p.virtual?.dispose();
     profile = profiles = anchor = pending = null;
   }
   function prepare(retry = false) {
@@ -174,6 +178,12 @@ export function createSeries({ now, catalog, settings, runtime }) {
       if (missing) {
         readySince = null;
         missingSince ??= t;
+        if (doc && own && profile.crowd && !profile.virtual && t - missingSince >= 300) {
+          profile.virtual = actors(doc, 9);
+          profile.origin = t;
+          missingSince = null;
+          return true;
+        }
         if (t - missingSince >= 3000) return skip(missing);
         state.phase = profile.crowd ? 'Oczekiwanie na graczy' : 'Oczekiwanie na postać';
         return true;
@@ -186,6 +196,10 @@ export function createSeries({ now, catalog, settings, runtime }) {
       pair.begin(
         {
           crowd: profile.crowd,
+          synthetic: !!profile.virtual,
+          width: canvas?.width,
+          height: canvas?.height,
+          dpr: doc?.defaultView?.devicePixelRatio ?? 1,
           scale: profile.scale,
           hero: profile.hero.name,
           buffers: stats.buffers,

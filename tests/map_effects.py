@@ -172,3 +172,14 @@ with sync_playwright() as pw:
     assert report.count('atmosfera 0,01 ms')==3 and report.count('atmosfera 0,00 ms')==3,report
     assert not errors,errors
     print('PASS 6 contour A/B scenarios and separate atmosphere timing')
+    ev("showOthers(0)")
+    ui.locator('#compare').click()
+    for _ in range(90):
+        ev('advance()')
+        if ui.locator('#copy-result').is_visible():
+            break
+    report=ui.locator('.report').input_value()
+    assert '6/6 pomiarów' in report and report.count('Symulacja +9')==2,report
+    assert report.count('Gracze z aurą  10 •')==2 and report.count('P99')>=6,report
+    assert not errors,errors
+    print('PASS 6 solo contour trials, including two simulated groups')

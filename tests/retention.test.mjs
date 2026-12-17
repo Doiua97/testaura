@@ -88,11 +88,12 @@ test('catalogue discovery, loading errors, timeouts and a restart do not strand 
   assert.equal(restored, 1);
   assert.match(benchReport(bench.state.reports, 'test'), /0\/2[\s\S]+Błąd zasobu[\s\S]+Limit czasu/);
   bench.begin('memory');
-  assert.ok(bench.view);
+  assert.ok(bench.state.running);
+  assert.equal(bench.state.kind, 'memory');
   time += 5100;
   bench.check();
   assert.equal(restored, 2);
-  assert.equal(bench.view, null);
+  assert.equal(bench.state.running, false);
   assert.equal(bench.state.reports.profile.length, 2);
 });
 test('a hot pair survives eviction even if it was created first', () => {

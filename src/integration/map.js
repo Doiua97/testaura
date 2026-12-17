@@ -337,8 +337,8 @@ export function createMapAdapter({
     const hasHero = e.hero && list.includes(e.hero) && position(e.hero, anchor);
     const width = canvas?.width / zoom || Infinity,
       height = canvas?.height / zoom || Infinity;
-    const consider = (h, self) => {
-      if (!visible(e, h)) return false;
+    const consider = (h, self, virtual = false) => {
+      if (!virtual && !visible(e, h)) return false;
       const item = slots[metrics.drawn] ?? (slots[metrics.drawn] = slot()),
         f = item.f;
       if (self) Object.assign(f, anchor);
@@ -403,7 +403,13 @@ export function createMapAdapter({
       consider(e.hero, true);
       metrics.selfDrawn = selfDrawn = metrics.drawn > 0;
     }
-    if (limit > 0 && e.others) {
+    if (trial?.virtual && hasHero) {
+      for (const h of trial.virtual.place(Math.floor((tm - trial.origin) * 0.06), width, height)) {
+        h.rx = anchor.rx + (h.x - anchor.x) / 32;
+        h.ry = anchor.ry + (h.y - anchor.y) / 32;
+        consider(h, false, true);
+      }
+    } else if (limit > 0 && e.others) {
       const actors = typeof e.others.getById === 'function' ? null : e.others.getAll?.();
       let count = 0;
       for (let i = 0; i < length && count < limit; i++) {

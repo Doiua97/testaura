@@ -94,7 +94,13 @@ export function start(host) {
     },
     notify: () => panel?.setStatus(),
   });
-  const comparison = createSeries({ now: () => win.performance.now(), catalog, settings: state, runtime });
+  const comparison = createSeries({
+    doc,
+    now: () => win.performance.now(),
+    catalog,
+    settings: state,
+    runtime,
+  });
   const bench = createBench({
     version,
     previous: benchmark,
@@ -129,7 +135,6 @@ export function start(host) {
   });
   const scene = createMapAdapter({
     diagnosticsEnabled: () => state.open && !state.hidden && state.diagnostics,
-    testView: () => bench.view,
     comparison,
     runtime,
     now: () => win.performance.now(),
@@ -158,7 +163,9 @@ export function start(host) {
               ? 'Trwa profilowanie aur.'
               : bench.state.kind === 'crowd'
                 ? 'Trwa test tłumu.'
-                : 'Trwa test pamięci.',
+                : bench.state.kind === 'replay'
+                  ? 'Trwa symulacja A/B i próba GPU.'
+                  : 'Trwa test pamięci.',
       };
     if (comparison.state.running) return { text: 'Trwa porównanie wydajności.' };
     if (!engine) return { text: 'Oczekiwanie na klienta NI…' };
@@ -205,7 +212,7 @@ export function start(host) {
       return;
     }
     try {
-      if (bench.state.running && bench.step(engine, scene.metrics)) return;
+      if (bench.state.running && bench.step(engine)) return;
       const testing = comparison.state.running;
       scene.draw(engine);
       if (testing) comparison.confirm(scene.metrics);

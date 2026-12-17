@@ -39,6 +39,7 @@ export function summarize(p, samples, bytes) {
     count: samples.length,
     generate: avg('generate'),
     p95: sorted[Math.ceil(sorted.length * 0.95) - 1],
+    p99: sorted[Math.ceil(sorted.length * 0.99) - 1],
     max: sorted.at(-1),
     ready: avg('ready'),
     total: avg('total'),

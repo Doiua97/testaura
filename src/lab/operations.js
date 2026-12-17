@@ -89,6 +89,7 @@ export function consolidate(p, sets, stats) {
     high: totals[2],
     generate: values('generate')[1],
     p95: values('p95')[1],
+    p99: values('p99')[1],
     max: values('max')[2],
     ready: values('ready')[1],
     geometry: stats.geometryBytes,

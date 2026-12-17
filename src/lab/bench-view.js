@@ -1,3 +1,4 @@
+import { replayReport } from './replay.js';
 import { startupReport } from './startup.js';
 import { crowdDelta, crowdReport } from './crowd.js';
 import { traceFrames, differences } from './operations.js';
@@ -99,7 +100,7 @@ export function benchReport(reports, version) {
       '',
       'Profil aur • ' + ranked.length + '/' + profile.length + ' • pikselowe 100%',
       '3 × 120 chwil po rozgrzewce. Mediany z trzech prób dla pary warstw, bez postaci i atmosfery. Maksimum z 360 próbek.',
-      'Wzór | nowa z rysowaniem | samo generowanie (śr. / P95 / maks.) | gotowa | bufory | zakres średnich nowej pary',
+      'Wzór | nowa z rysowaniem | samo generowanie (śr. / P95 / P99 / maks.) | gotowa | bufory | zakres średnich nowej pary',
     );
     for (const r of ranked)
       lines.push(
@@ -109,7 +110,7 @@ export function benchReport(reports, version) {
           ') | ' +
           ms(r.total) +
           ' | ' +
-          [r.generate, r.p95, r.max].map(ms).join(' / ') +
+          [r.generate, r.p95, r.p99 ?? r.p95, r.max].map(ms).join(' / ') +
           ' | ' +
           ms(r.ready) +
           ' | ' +
@@ -123,8 +124,12 @@ export function benchReport(reports, version) {
     for (const r of profile) if (r.error) lines.push(r.name + ' • pominięto • ' + r.error);
   }
   if (reports.crowd) crowdReport(lines, reports.crowd, reports.priorCrowd);
+  if (reports.replay) replayReport(lines, reports.replay);
   if (memory) {
-    lines.push('', 'Pamięć • 90 s • 3 × (20 s zmian + 10 s z własną aurą) • próbki co ok. 200 ms');
+    lines.push(
+      '',
+      'Pamięć • 90 s • 3 × (20 s zmian na symulowanych postaciach + 10 s z własną aurą) • próbki co ok. 200 ms',
+    );
     memory.forEach((r, i) => {
       lines.push(
         'Cykl ' +
@@ -149,6 +154,14 @@ export function benchReport(reports, version) {
           kb(r.geometryPeak ?? 0) +
           ' • po cyklu ' +
           kb(r.geometry ?? 0),
+        'Powrót do jednego zestawu • ' +
+          (r.recovered == null ? 'brak' : number(r.recovered / 1000, 2) + ' s') +
+          (r.heapEnd != null
+            ? ' • sterta JS całej strony, orientacyjnie szczyt / koniec ' +
+              mib(r.heapPeak) +
+              ' / ' +
+              mib(r.heapEnd)
+            : ''),
         'W cyklu • zmiany mapy ' + r.swaps + ' • maks. błędów ' + r.errors + ' • próbek ' + r.samples,
       );
     });
@@ -165,7 +178,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   const help = el(
     'div',
     'note',
-    'Pełny test trwa ok. 3 min 45 s przy 57 FPS plus ładowanie. Możesz chodzić. Profil i wyniki tłumu zostają lokalnie do porównań.',
+    'Pełny test trwa ok. 6 min przy 57 FPS plus ładowanie. Symuluje ruch, tłum, atmosferę i pamięć bez innych graczy. Pozostaw kartę i panel otwarte.',
   );
   const suite = button(
     'action primary',
@@ -190,6 +203,13 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
     '1 i 2 postacie w ruchu oraz tłum 50, 100 i 200 osób. Około 85 s przy 57 FPS plus ładowanie',
   );
   crowd.id = 'crowd-test';
+  const replay = button(
+    'action',
+    'Symulacja A/B i GPU',
+    'Ruch, obrysy, tłum, rozdzielczości i licznik WebGL 2',
+  );
+  replay.id = 'replay-test';
+  state.preview = el('div', 'bench-preview');
   const memory = button('action', 'Test pamięci · 90 s', 'Trzy cykle obciążenia i odpoczynku');
   const stop = button('action', 'Przerwij test', 'Przywróć podgląd');
   const copy = button('action', 'Kopiuj raport', 'Kopiuj wszystkie ukończone testy silnika');
@@ -208,7 +228,22 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   manual.readOnly = true;
   manual.hidden = true;
   manual.setAttribute('aria-label', 'Raport silnika');
-  engine.append(help, suite, startup, profile, crowd, memory, info, progress, stop, output, copy, manual);
+  engine.append(
+    help,
+    suite,
+    replay,
+    startup,
+    profile,
+    crowd,
+    memory,
+    info,
+    progress,
+    state.preview,
+    stop,
+    output,
+    copy,
+    manual,
+  );
   function run(kind) {
     manual.hidden = true;
     if (kind) bench.begin(kind);
@@ -217,6 +252,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
     layout();
   }
   suite.onclick = () => run('suite');
+  replay.onclick = () => run('replay');
   startup.onclick = () => run('startup');
   profile.onclick = () => run('profile');
   crowd.onclick = () => run('crowd');
@@ -235,7 +271,7 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
       layout();
     }
   };
-  let lastStartup, lastProfile, lastMemory, lastCrowd;
+  let lastReplay, lastStartup, lastProfile, lastMemory, lastCrowd;
   function row(name, value) {
     const item = el('div', 'metric');
     item.append(el('span', '', name), el('b', '', value));
@@ -243,14 +279,15 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
   }
   return function refresh(d) {
     const { running, reason, reports } = state;
-    const has = !!(reports.startup || reports.profile || reports.memory || reports.crowd);
-    suite.disabled =
+    const has = !!(reports.replay || reports.startup || reports.profile || reports.memory || reports.crowd);
+    replay.disabled =
+      suite.disabled =
       startup.disabled =
       profile.disabled =
       crowd.disabled =
       memory.disabled =
         !d.connected || d.fault;
-    suite.hidden = startup.hidden = profile.hidden = crowd.hidden = memory.hidden = running;
+    replay.hidden = suite.hidden = startup.hidden = profile.hidden = crowd.hidden = memory.hidden = running;
     help.hidden = running || has;
     info.hidden = !running && !reason;
     info.textContent = running ? state.label : reason;
@@ -258,17 +295,26 @@ export function benchView({ el, button, layout, bench, version, win, setStatus, 
     progress.value = state.progress;
     copy.hidden = output.hidden = running || !has;
     if (
+      lastReplay === reports.replay &&
       lastStartup === reports.startup &&
       lastProfile === reports.profile &&
       lastMemory === reports.memory &&
       lastCrowd === reports.crowd
     )
       return;
+    lastReplay = reports.replay;
     lastStartup = reports.startup;
     lastCrowd = reports.crowd;
     lastProfile = reports.profile;
     lastMemory = reports.memory;
     output.replaceChildren();
+    if (lastReplay) {
+      row('Symulacja A/B', lastReplay.rows.length + ' scen');
+      for (const r of lastReplay.rows)
+        if (r.title === 'Pełna • ruch' || r.title === 'Mix 200') row(r.title + ' ' + r.width, ms(r.on.ms));
+      row('Licznik GPU', lastReplay.gpu.reason ? 'niedostępny' : 'WebGL 2');
+      if (lastReplay.gpu.reason) output.append(el('div', 'note', lastReplay.gpu.reason));
+    }
     if (lastStartup) {
       for (const r of lastStartup.rows) row(r.title, r.error ?? ms(r.first));
       for (const r of lastStartup.rotation) if (r.turn) row('Skręty postaci · ' + r.title, ms(r.avg));

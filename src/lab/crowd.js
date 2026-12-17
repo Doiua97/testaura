@@ -158,6 +158,7 @@ function result(test, passes, generated, peak, geo) {
     low: Math.min(...means),
     high: Math.max(...means),
     p95: median(passes.map(p95)),
+    p99: times.slice().sort((a, b) => a - b)[Math.ceil(times.length * 0.99) - 1],
     max: Math.max(...times),
     over: times.filter((t) => t > 1000 / 60).length,
     draws: 2 * test.count * times.length,
@@ -343,14 +344,14 @@ export function crowdReport(lines, rows, previous) {
     '1080 × 850 • zegar 60 Hz • pikselowe 100% • tempo zrównoważone • obrysy na klatkach 32 × 48 w próbie z obrotami i obrysami',
     '6 konturów i mapa obejmuje podłoże, ruch postaci i jedną atmosferę. Licznik warstw dotyczy postaci.',
     'Czas JS sceny i warstw w ms. Mediany średnich i P95, maksimum ze 144 klatek. Płótno testowe wyłączone z pamięci.',
-    'Postacie i tryb | wzory | średnia (zakres) / P95 / maks. | >16,67 ms | nowe / rysowane / P95 nowych | szczyt MiB / geometria KiB',
+    'Postacie i tryb | wzory | średnia (zakres) / P95 / P99 / maks. | >16,67 ms | nowe / rysowane / P95 nowych | szczyt MiB / geometria KiB',
   );
   for (const r of main)
     lines.push(
       [
         r.label,
         r.groups,
-        f(r.ms) + ' (' + f(r.low) + '–' + f(r.high) + ') / ' + f(r.p95) + ' / ' + f(r.max),
+        f(r.ms) + ' (' + f(r.low) + '–' + f(r.high) + ') / ' + f(r.p95) + ' / ' + f(r.p99) + ' / ' + f(r.max),
         r.over,
         r.generated + ' / ' + r.draws + ' / ' + r.burst,
         number(r.peak / 1048576, 3) + ' / ' + number(r.geo / 1024),
@@ -364,14 +365,14 @@ export function crowdReport(lines, rows, previous) {
         '/4 • obrysy pikselowe • pełne tempo • ' +
         (walk[0].bitmap ? 'ImageBitmap' : 'Canvas'),
       'Wejście to mediana pierwszej klatki z 3 prób po załadowaniu modułu. Przy dwóch graczach własna aura jest już widoczna.',
-      'Scena | wejście ms | średnia / P95 / maks. w ruchu ms | >16,67 ms w ruchu | szczyt MiB | obrysy po rozgrzewce nowe / ponowne',
+      'Scena | wejście ms | średnia / P95 / P99 / maks. w ruchu ms | >16,67 ms w ruchu | szczyt MiB | obrysy po rozgrzewce nowe / ponowne',
     );
     for (const r of walk)
       lines.push(
         [
           r.label,
           number(r.entry, 3),
-          [r.ms, r.p95, r.max].map((v) => number(v, 3)).join(' / '),
+          [r.ms, r.p95, r.p99, r.max].map((v) => number(v, 3)).join(' / '),
           r.over,
           number(r.peak / 1048576, 3),
           r.misses + ' / ' + r.hits,

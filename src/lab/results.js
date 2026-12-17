@@ -13,8 +13,16 @@ export function formatReport(state, version) {
     title +
     '  ' +
     number(s.fps) +
+    ' FPS • 1% low ' +
+    number(s.low) +
     ' FPS • P95 ' +
     ms(s.p95) +
+    ' • P99 ' +
+    ms(s.p99 ?? 0) +
+    ' • odch. ' +
+    ms(s.deviation ?? 0) +
+    ' • ≥33,33 ms ' +
+    (s.slow ?? 0) +
     ' • max ' +
     ms(s.worst) +
     ' • ≥50 ms  ' +
@@ -49,7 +57,15 @@ export function formatReport(state, version) {
     const c = r.context,
       a = r.on;
     lines.push(
-      c.hero + ' • skala ' + c.scale + '%' + ' • mapa ' + Math.round(r.zoom * 100) + '%',
+      (c.synthetic ? 'Symulacja +9 • ' : '') +
+        c.hero +
+        ' • skala ' +
+        c.scale +
+        '%' +
+        ' • mapa ' +
+        Math.round(r.zoom * 100) +
+        '%',
+      'Canvas ' + (c.width ?? '–') + '×' + (c.height ?? '–') + ' • DPR ' + c.dpr,
       'Start  pikselowe ' + r.pixel + ' • wzory ' + r.groups + ' • tempo ' + levels[r.level],
       'Gracze z aurą  ' + range(r) + ' • średnio ' + number(r.average) + ' • Ty 1 • pozostali ' + range(r, 1),
       'Różne wzory w pomiarze  ' + range(r.patterns) + ' • średnio ' + number(r.patterns.average, 2),
@@ -67,6 +83,12 @@ export function formatReport(state, version) {
         ms(a.skyMs ?? 0) +
         ' • scena ' +
         ms(a.sceneMs),
+      'Δ P95 ' +
+        ms(a.p95 - r.off.p95) +
+        ' • Δ P99 ' +
+        ms(a.p99 - r.off.p99) +
+        ' • JS P95 / P99 / maks. ' +
+        [a.js95, a.js99, a.jsMax].map((x) => ms(x ?? 0)).join(' / '),
       'Warstwy aur  rysowania ' +
         r.layers.draws +
         ' • wygenerowane ' +
@@ -110,7 +132,7 @@ export function results({ el, button, layout, comparison, version, win, setStatu
     el(
       'div',
       'note',
-      'Możesz chodzić po tej samej mapie. Zostaw panel otwarty na ok. 2 min 35 s. Symulacja włączy się sama.',
+      'Możesz chodzić po tej samej mapie. Zostaw panel otwarty na ok. 2 min 35 s. Gdy jesteś sam, dodamy 9 symulowanych aur.',
     ),
   );
   const info = el('div', 'test-info');
@@ -149,6 +171,7 @@ export function results({ el, button, layout, comparison, version, win, setStatu
           number(r.off.fps) + ' → ' + number(r.on.fps),
           number(r.on.ms, 2),
         );
+        if (r.context.synthetic) notes.add('Grupa symulowana • 9 dodatkowych aur.');
         if (r.changed) notes.add('* Zmiana składu lub tempa aur.');
       } else {
         row(label, '–', 'pominięto', '–');

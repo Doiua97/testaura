@@ -25,7 +25,7 @@ export function createComparison(now, readMemory) {
     index = count = 0;
     previous = startedAt;
     for (const s of [...moving, ...still]) s.reset();
-    enabled = samples();
+    enabled = samples(true);
     baseline = samples();
     Object.assign(state, { running: true, result: null, reason: '', step: 1, on: false, progress: 0 });
   }

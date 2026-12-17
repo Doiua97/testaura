@@ -1,6 +1,10 @@
-# Aura Lab 0.19.1 — Margonem NI
+# Aura Lab 0.20.0 — Margonem NI
 
 Laboratorium zawiera **20 klasycznych aur pikselowych i 6 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20 i ustawienia dotychczasowych aur zostają zachowane.
+
+## Zmiany w 0.20.0
+
+**Diagnostyka → Silnik → Pełny test silnika** uruchamia całą serię w pojedynkę. Przy 57 FPS zarezerwuj około 6 minut i czas pobierania modułów. Pozostaw aktywną kartę z otwartym panelem. Po zakończeniu użyj **Kopiuj raport**. Zmiana zakładki w panelu, walka, ukrycie karty lub ręczne zatrzymanie przerywa serię i przywraca ustawienia. Samą nową część uruchamia **Symulacja A/B i GPU**.
 
 ## Zmiany w 0.19.1
 
@@ -10,7 +14,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.19.1** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.20.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -67,14 +71,21 @@ Warstwy przed postacią i za nią powstają w Canvas 2D. Dziewięć ogonów ma n
 
 **Diagnostyka → Test A/B** po wybraniu wzoru konturowego sprawdza kolejno sylwetkę, sylwetkę z podłożem, komplet z atmosferą, sam obrys, grupę różnych konturów i wspólny wzór. Raport osobno pokazuje czas JS atmosfery.
 
-Dla klasycznych wzorów seria obejmuje własną aurę przy 65%, 100% i 145%, sam obrys, grupę z różnymi wzorami i grupę ze wspólnym wzorem. Każda próba porównuje po 10 sekund z aurami i bez nich. Można chodzić po tej samej mapie. Raport pokazuje ruch i postój, zmienną liczbę widocznych postaci i wzorów oraz użycie buforów. Bez innych graczy dwie próby grupowe są pomijane.
+Dla klasycznych wzorów seria obejmuje własną aurę przy 65%, 100% i 145%, sam obrys, grupę z różnymi wzorami i grupę ze wspólnym wzorem. Każda próba porównuje po 10 sekund z aurami i bez nich. Można chodzić po tej samej mapie. Raport pokazuje ruch i postój, zmienną liczbę widocznych postaci i wzorów oraz użycie buforów. Gdy w trakcie przygotowania próby grupowej widoczna jest tylko własna postać, seria dodaje lokalnie dziewięć ruchomych aur i oznacza wynik jako „Symulacja +9”. Zastępstwo działa tylko w trakcie tego scenariusza. Klient nie otrzymuje fikcyjnych graczy. Ruch w tej serii dotyczy prawdziwej własnej postaci.
 
-**Diagnostyka → Silnik → Pełny test silnika** wykonuje kolejno cztery pomiary. Każdy można również uruchomić oddzielnie.
+**Diagnostyka → Silnik → Pełny test silnika** wykonuje kolejno pięć etapów. Każdy można również uruchomić oddzielnie.
 
 1. **Start i obroty** mierzą pierwsze rysowanie oraz cztery kierunki ogonów i skrzydeł. Eksperyment WebGL 2 korzysta z osobnego płótna poza mapą.
 2. **Profil** mierzy każdy z 26 wzorów po rozgrzewce w trzech przebiegach po 120 chwil animacji. Oddzielnie liczy operacje rysowania.
 3. **Spotkania i tłum** obejmują 50, 100 i 200 syntetycznych postaci. Każdą grupę sprawdzamy z jednym wzorem, z 20 wzorami, z obrotami, z obrotami i obrysami oraz przy różnym wzroście. Do każdego rozmiaru tłumu dochodzi próba sześciu konturów z jedną atmosferą. Łącznie daje to 18 prób. Cztery dodatkowe sceny odtwarzają krok jednej lub dwóch postaci. Protokół 2 rozdziela wyniki tłumu od wcześniejszych prób z innym zestawem efektów.
-4. **Pamięć** obejmuje trzy cykle po 20 sekund zmian i 10 sekund z własną aurą. Raport mierzy powrót do jednego zestawu buforów i pokazuje osobno tablice geometrii.
+4. **Symulacja A/B i GPU** rysuje w osobnym podglądzie te same postacie w układzie bez/z/z/bez. Okno gry pozostaje aktywne. Symulacja obejmuje brak przypisania, postój, krok, obrys, sylwetkę, podłoże, wszystkie atmosfery, wzór klasyczny, mieszane grupy 2/5/10/20/26/50/100/200 i wspólny wzór u 10/200 osób. Próby pełnego efektu porównują 1280×720, 1920×1080 i 2560×1440. Dodatkowy rozmiar klienta jest uwzględniany od 320×200 do 4 194 304 pikseli i 4096 px na bok, o ile nie powtarza jednego z powyższych.
+5. **Pamięć** obejmuje trzy cykle po 20 sekund zmian w grupie 26 postaci i 10 sekund z jedną aurą. Raport mierzy czas powrotu do jednego zestawu, pamięć powierzchni oraz osobno tablice geometrii. Jeśli przeglądarka udostępnia orientacyjny rozmiar sterty JS, dotyczy on całej strony. Próbki co około 200 ms mogą pominąć krótkie skoki.
+
+### Jak czytać symulację
+
+- Stały zegar 60 Hz steruje pozycjami i animacją. Pomiary FPS i odstępów pochodzą z rzeczywistych wywołań klienta. Każdy etap odrzuca 8 klatek rozgrzewki i mierzy 60 kolejnych. Ten sam arkusz z 3 pozami 32×48 ułatwia porównania, ale różne stroje graczy mogą wymagać większej liczby obrysów. Rozdzielczość dotyczy płótna podglądu. Pełny koszt strony zależy też od mapy, pozostałych dodatków i kompozytora.
+- P95 i P99 są percentylami odstępów między wywołaniami. Odchylenie standardowe opisuje ich rozrzut. 1% low to 1000 podzielone przez średnią najwolniejszego 1% odstępów w ms. Przy 120 próbkach skrajne wyniki zależą od dwóch klatek. Warto powtórzyć test przy ostrzeżeniu. Czas wejścia obejmuje pierwszą klatkę z pustymi buforami po załadowaniu modułów. Progi JS, spadki FPS i wzrost P95 służą ocenie wyników i nie sterują jakością gry.
+- Canvas 2D nie udostępnia zegara wykonania poleceń GPU. Oddzielny test WebGL 2 używa EXT_disjoint_timer_query_webgl2. Mierzy czyszczenie i składanie dwóch gotowych warstw Księcia nocy z opcjonalnym tłem, z 20 odczytów na wariant. Tekstury są przesyłane przed pomiarem. Renderer może być programowy. Brak rozszerzenia, utrata kontekstu, niestabilny zegar lub przekroczenie czasu kończą tylko tę próbę. Wynik nie opisuje kosztu GPU gry ani Canvas 2D. Nie należy odejmować czasu JS od czasu klatki w celu wyliczenia GPU.
 
 Czas JS nie obejmuje pracy GPU. Rozmiary powierzchni są szacunkowe i nie obejmują całej pamięci przeglądarki. Dane porównawcze zostają lokalnie.
 
@@ -149,6 +160,8 @@ python tests/suite.py
 python tests/memory.py
 python tests/crowd_bench.py
 python tests/startup.py
+python tests/gpu.py
+python tests/bench.py
 ```
 
 Dla testów `tests/visual.py` i `tests/pixel_frames.py` ustaw `BASELINE` na katalog wydania 0.18.1. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.

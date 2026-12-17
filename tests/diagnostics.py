@@ -192,7 +192,7 @@ def check(browser):
     assert button.is_enabled()
     page.evaluate("showOthers(0)")
     report = series()
-    assert "4/6 pomiarów" in report and report.count("Pominięto") == 2, report
+    assert "6/6 pomiarów" in report and report.count("Symulacja +9") == 2, report
     assert (
         page.evaluate("step()") == 0
         and lab.locator("#aura-select").input_value() == "none"
@@ -215,7 +215,7 @@ def check(browser):
     assert not errors, errors
     page.close()
     print(
-        "PASS 6 automatic A/B trials, walking, changing patterns and population, preserved settings, live timings, memory cleanup, copying, fallback, 9 interruptions, partial results, solo skips and restart from disabled"
+        "PASS 6 automatic A/B trials, walking, changing patterns and population, preserved settings, live timings, memory cleanup, copying, fallback, 9 interruptions, partial results, solo simulation and restart from disabled"
     )
 
 

@@ -82,7 +82,7 @@ def check(browser, real):
             and "zmiany mapy 1" in result
             and result.count("stabilna scena tak") == 3
         )
-        assert "maks. graczy 24" in result
+        assert "maks. graczy 26" in result
         page.evaluate(
             """()=>{Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}})}"""
         )

@@ -28,6 +28,8 @@ export function diagnostics({ root, el, button, layout, stats, comparison, bench
     skyMs: 'Atmosfera mapy',
     sceneMs: 'Obsługa sceny',
     p95: 'Czas klatki P95',
+    p99: 'Czas klatki P99',
+    deviation: 'Odchylenie czasu klatki',
     worst: 'Najdłuższa klatka',
     stalls: 'Klatki ≥50 ms',
     skipped: 'Poza ekranem',
@@ -84,6 +86,8 @@ export function diagnostics({ root, el, button, layout, stats, comparison, bench
             skyMs: (d.skyId ?? '—') + ' · ' + ms(d.skyMs),
             sceneMs: ms(d.sceneMs),
             p95: ms(d.p95),
+            p99: ms(d.p99 ?? 0),
+            deviation: ms(d.deviation ?? 0),
             worst: ms(d.worst),
             stalls: d.stalls,
           }
