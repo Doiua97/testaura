@@ -1,6 +1,13 @@
-# Aura Lab 0.23.0 — Margonem NI
+# Aura Lab 0.24.0 — Margonem NI
 
 Laboratorium zawiera **20 klasycznych aur pikselowych i 6 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20 i ustawienia dotychczasowych aur zostają zachowane.
+
+## Zmiany w 0.24.0
+
+- W sześciu aurach konturowych c07–c12 ruchomy pas światła śledzi całą bieżącą klatkę stroju 32 × 48 px, w tym głowę, ręce i stopy. Pozycja pochodzi z tego samego wywołania klienta co klatka. Zmiana kroku lub kierunku działa również między kolejnymi klatkami ozdoby.
+- Skrzydła Przysięgi serafina mają osobny widok z tyłu i lustrzane profile z nasadą przy plecach. Smok, miecze, cząstki, podłoże i atmosfera zachowują własny tor animacji.
+- Dla rozpoznanego arkusza z czterema rzędami silnik w wolnym czasie przygotowuje neutralną pozę dla każdego kierunku w granicach wspólnego budżetu. Kolejne kroki trafiają do pamięci na żądanie. Po zatrzymaniu silnik zwalnia nieużywane kroki. Dla arkusza o innym układzie pobiera bieżący wycinek wskazany przez grę.
+- Test `tests/contour_walk.py` sprawdza zmianę kierunku bez upływu czasu animacji, pozycję obrysu w ruchu i zwalnianie pamięci. Uruchom go po zbudowaniu modułów.
 
 ## Zmiany w 0.23.0
 
@@ -22,11 +29,11 @@ Laboratorium zawiera **20 klasycznych aur pikselowych i 6 konturowych**. Działa
 
 W 0.19.0 podłoże rysowało się przed terenem, więc klient zakrywał je podczas rysowania mapy. Kolejka NI wyświetla teraz najpierw teren, potem atmosferę i podłoże, a dalej znaczniki, ozdobę i postać. Test w `tests/map_effects.py` sprawdza widoczne piksele po posortowaniu kolejki z nieprzezroczystym terenem.
 
-Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów atmosfery z podglądu Thuzal. Ruchomy pas światła ma własny rytm dla każdego wzoru. Zewnętrzna animacja odpowiada bazowej klatce 32 × 48, a cienka wewnętrzna linia śledzi bieżącą klatkę stroju. Kolory nicku przesuwają się w cyklu czterosekundowym. Rozmiar widoku, strój, oświetlenie gry i interpolacja elementów atlasu mogą zmienić wygląd względem podglądu.
+Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów atmosfery z podglądu Thuzal. Ruchomy pas światła ma własny rytm dla każdego wzoru. Do wersji 0.23.0 zewnętrzna animacja odpowiadała bazowej sylwetce, a cienka wewnętrzna linia śledziła bieżącą klatkę stroju. Kolory nicku przesuwają się w cyklu czterosekundowym. Rozmiar widoku, strój, oświetlenie gry i interpolacja elementów atlasu mogą zmienić wygląd względem podglądu.
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.23.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.24.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -141,9 +148,11 @@ Dodaj plik w `src/auras/pixel` z unikatowym identyfikatorem i kolejnością, pal
 
 `spriteCell` w `src/engine/layout.js` opisuje bazową klatkę. Jeśli klient udostępnia własne wymiary, adapter je respektuje. `src/engine/outlines.js` pobiera aktualny wycinek postaci z `drawIcon`, bez odczytywania pikseli mapy. Podgląd `outlineOnly` śledzi wycinek klatki także podczas kroku i obrotu. Jeśli klient nie udostępnia klatki, pomija obrys. Pełna aura może wtedy nadal się animować.
 
-`src/engine/aura-edge.js` rozszerza maskę sylwetki do 1, 2, 4 i 7 px. Odejmowanie poprzedniej maski od następnej daje cztery pasma. Pierwsze korzysta z `preset.light`, drugie z `preset.c`, dwa ostatnie z `preset.dark`. Wzór rozproszenia pikseli jest zakotwiczony w klatce postaci. Przezroczysty środek pozostawia strój i twarz bez zmian. Rozwiązanie korzysta tylko z operacji Canvas 2D i działa również wtedy, gdy przeglądarka blokuje bezpośredni odczyt pikseli grafiki.
+W pełnych aurach konturowych `src/engine/silhouette.js` oblicza kwadraty odległości od najbliższego widocznego piksela stroju. Pole 52 × 68 zajmuje 3536 B na pozę. Wartość 0 oznacza wnętrze, a 121 kończy zasięg światła. Koszt obejmuje także wspólne bufory robocze i maksymalnie 18 kolorowych płócien przydzielanych w miarę potrzeb. Do tworzenia nowych konturów używaj `mantle.band` z paletą i falą szerokości. Pozostaw śledzenie krawędzi silnikowi. Sylwetka zastępcza służy wyłącznie do podglądów i pomiarów bez postaci.
 
-Dla klatki 32 × 48 gotowa otoczka ma 46 × 62 px. Dwa robocze płótna silnik współdzieli między postaciami. Gotową otoczkę przechowuje według źródła, wycinka i palety. Pulsowanie zmienia przezroczystość przy nakładaniu gotowej warstwy. Profil par warstw mierzy ozdobę i podłoże bez postaci. Koszt dopasowania obrysu do kroku widać w próbach tłumu oraz w serii A/B.
+W trybie samego obrysu, przy innym wymiarze klatki konturowej lub blokadzie odczytu pikseli `src/engine/aura-edge.js` rozszerza maskę sylwetki do 1, 2, 4 i 7 px. Odejmowanie poprzedniej maski od następnej daje cztery pasma. Pierwsze korzysta z `preset.light`, drugie z `preset.c`, dwa ostatnie z `preset.dark`. Wzór rozproszenia pikseli jest zakotwiczony w klatce postaci. Przezroczysty środek pozostawia strój i twarz bez zmian. Rozwiązanie korzysta tylko z operacji Canvas 2D i działa również wtedy, gdy przeglądarka blokuje bezpośredni odczyt pikseli grafiki.
+
+Dla klatki 32 × 48 ta otoczka zajmuje do 46 × 62 px. Dwa robocze płótna silnik współdzieli między postaciami. Gotową otoczkę przechowuje według źródła, wycinka i palety. Pulsowanie zmienia przezroczystość przy nakładaniu gotowej warstwy. Profil par warstw mierzy ozdobę i podłoże bez postaci. Koszt dopasowania obrysu do kroku widać w próbach tłumu oraz w serii A/B.
 
 ### Mocowanie z osobnymi warstwami
 
@@ -187,7 +196,7 @@ python tests/gpu.py
 python tests/bench.py
 ```
 
-Dla testów `tests/visual.py`, `tests/foreground.py` i `tests/atmosphere.py` ustaw `BASELINE` na osobny katalog wydania 0.22.0. Dla `tests/pixel_frames.py` punktem odniesienia pozostaje 0.18.1. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
+Dla testów `tests/visual.py`, `tests/foreground.py` i `tests/atmosphere.py` ustaw `BASELINE` na osobny katalog wydania 0.23.0. Dla `tests/pixel_frames.py` punktem odniesienia pozostaje 0.18.1. Testy porównują warstwy, kierunki i animację bez aktywnej sesji gracza.
 
 ### Wydanie
 

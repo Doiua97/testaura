@@ -5,7 +5,7 @@ import { surface } from '../../engine/surface.js';
 // are local to the two small transparent layers. No capture of the game canvas.
 export function createArt() {
   let g, colour, alpha, body, floorPixels, scratch, raster;
-  let mantle, stampLayer;
+  let mantle, stampLayer, preview;
   let usedFloor = false;
   function releaseFloor() {
     if (scratch) scratch.canvas.width = 0;
@@ -67,6 +67,18 @@ export function createArt() {
       px(min(left, right), row, c, 1, 1 + abs(right - left));
       return;
     }
+    if (
+      !r &&
+      !raster &&
+      (x === X || y === Y) &&
+      Number.isInteger(x) &&
+      Number.isInteger(y) &&
+      Number.isInteger(X) &&
+      Number.isInteger(Y) &&
+      (x !== X || y !== Y)
+    ) {
+      return px(min(x, X), min(y, Y), c, a, abs(X - x) + 1, abs(Y - y) + 1);
+    }
     for (let i = 0; i <= n; i++)
       px(x + ((X - x) * i) / n - r, y + ((Y - y) * i) / n - r, c, a, 2 * r + 1, 2 * r + 1);
   }
@@ -87,9 +99,13 @@ export function createArt() {
   }
   const limit = (n) => min(1, max(0, n)),
     ease = (n) => limit(n) ** 2 * (3 - 2 * limit(n));
+  const discs = Array.from({ length: 12 }, (_, r) =>
+    Array.from({ length: r + 1 }, (_, j) => floor(Math.sqrt((r + 0.32) ** 2 - j * j))),
+  );
   function dot(x, y, r, c, a = 1) {
+    const spans = discs[r];
     for (let j = -r; j <= r; j++) {
-      let k = floor(Math.sqrt((r + 0.32) ** 2 - j * j));
+      let k = spans ? spans[abs(j)] : floor(Math.sqrt((r + 0.32) ** 2 - j * j));
       px(x - k, y + j, c, a, k * 2 + 1);
     }
   }
@@ -105,7 +121,7 @@ export function createArt() {
   function dragon(t) {
     let f = t - 0.055 * wave(t) + 0.009;
     const jade = ['#052e34', '#016458', '#08be86', '#abffe2', '#fffbd6', '#ffb332'];
-    mantle.band(px, jade, (u, x, y, n) => 2.5 + 0.6 * wave(11 * u + 3 * t) + n * 0.7);
+    mantle.band(jade, (u, x, y, n) => 2.5 + 0.6 * wave(11 * u + 3 * t) + n * 0.7);
     let track = (z) => bend(z, 2.15 * wave(5 * z - 2 * t) + 2.1);
     let [ex, ey] = track(f + 0.076 + 0.025 * wave(t + 0.12));
     dot(ex, ey, 5, '#ffb225', 0.28);
@@ -185,7 +201,7 @@ export function createArt() {
   }
   function gaze(t) {
     const plum = ['#160b28', '#36104e', '#8d2ba0', '#f97dff'];
-    mantle.band(px, plum, (u, x, y, n) => 4.7 + 1.1 * wave(9 * u + 3 * t) + n, 0.62);
+    mantle.band(plum, (u, x, y, n) => 4.7 + 1.1 * wave(9 * u + 3 * t) + n, 0.62);
     let shut = pow(glow(t * 2 - 0.25), 15);
     for (let s of [-1, 1]) {
       for (let j = 0; j < 3; j++) {
@@ -270,7 +286,6 @@ export function createArt() {
   }
   function frost(t) {
     mantle.band(
-      px,
       ['#16378e', '#4484dd', '#50ebff', '#ffffff'],
       (u, x, y, n) => 2.3 + n + 1.45 * glow(7 * u - 2 * t),
     );
@@ -348,7 +363,6 @@ export function createArt() {
   }
   function silk(t) {
     mantle.band(
-      px,
       ['#412276', '#9348d6', '#f3adfa', '#fffbd4'],
       (u, x, y, n) => 2.6 + n + wave(12 * u + 2 * t) * 0.6,
     );
@@ -412,9 +426,43 @@ export function createArt() {
       a,
     );
   }
+  let liveOverlay, feathers;
+  function wing(t, side, profile) {
+    const folded = profile === 1;
+    const s = folded ? 1 : side;
+    const far = folded && side < 0;
+    for (let j = 6; j >= 0; j--) {
+      let u = j / 6,
+        x = 63 + s * (profile ? (far ? 2 : 5) + 10 * u : 10 + 5 * u),
+        y = 61 + 20 * u - (far ? 5 : 0),
+        p = glow(t * 2 - u * 0.18);
+      let X = x + s * (5 + 6 * p + 2 * wave(u * 0.5) + (far ? 0 : profile ? 4 : 0)),
+        Y = y - 13 + u * 7 + p * 3;
+      let pts = [
+        [x, y],
+        [X - s * 4, Y + 7],
+        [X, Y],
+        [X - s, Y + 6],
+        [X - s * 3, Y + 9],
+        [x, y + 3],
+      ];
+      linePath(pts, '#995020', 1, 1);
+      linePath(pts, '#ffd751');
+      ray(x, y + 1, X - s, Y + 4, '#fffbdd', 1, 1);
+      ray(x, y, X, Y, '#ffffff');
+      px(x, y, '#fcaf32', 1, 2, 2);
+    }
+  }
+  function wings(t, profile) {
+    wing(t, -1, profile);
+    wing(t, 1, profile);
+  }
   function seraph(t) {
+    if (liveOverlay) {
+      liveOverlay.attachment = wings;
+      liveOverlay.time = t;
+    }
     mantle.band(
-      px,
       ['#944008', '#faa51a', '#ffe580', '#ffffec'],
       (u, x, y, n) => 2.8 + 0.8 * wave(13 * u + 2 * t) + n * 0.7,
     );
@@ -425,27 +473,7 @@ export function createArt() {
       linePath(points, ['#ac5d17', '#fffbdc', '#e9990c'][d + 1]);
     }
     for (let s of [-1, 1]) {
-      for (let j = 6; j >= 0; j--) {
-        let u = j / 6,
-          x = 63 + s * (10 + 5 * u),
-          y = 61 + 20 * u,
-          p = glow(t * 2 - u * 0.18);
-        let X = x + s * (5 + 6 * p + 2 * wave(u * 0.5)),
-          Y = y - 13 + u * 7 + p * 3;
-        let pts = [
-          [x, y],
-          [X - s * 4, Y + 7],
-          [X, Y],
-          [X - s, Y + 6],
-          [X - s * 3, Y + 9],
-          [x, y + 3],
-        ];
-        linePath(pts, '#995020', 1, 1);
-        linePath(pts, '#ffd751');
-        ray(x, y + 1, X - s, Y + 4, '#fffbdd', 1, 1);
-        ray(x, y, X, Y, '#ffffff');
-        px(x, y, '#fcaf32', 1, 2, 2);
-      }
+      if (!liveOverlay) wing(t, s, 0);
       let p = frac(2 * t + (s > 0 ? 0.16 : 0)),
         drop = ease((p - 0.48) * 7),
         reset = ease((p - 0.74) * 4);
@@ -526,7 +554,6 @@ export function createArt() {
   function nocturne(t) {
     let rise = glow(t + 0.07);
     mantle.band(
-      px,
       ['#0f0b1c', '#360f29', '#a70c29', '#ff4241'],
       (u, x, y, n) => 2.6 + 2.6 * rise + n + wave(u * 12 - 3 * t),
     );
@@ -1050,28 +1077,55 @@ export function createArt() {
   };
   return {
     extent: (p) => patterns[p.id][2],
-    layer(ctx, p, t, decoration) {
+    layer(ctx, p, t, decoration, overlay) {
       g = ctx;
+      liveOverlay = overlay;
       colour = alpha = null;
       try {
         if (decoration) {
-          mantle ??= createMantle();
           stampLayer ??= surface(96, 100).getContext('2d');
           body ??= createRaster(96, 100, -15, -22);
+          mantle = overlay?.style ?? (preview ??= createMantle(body));
           halo(p, frac(t / 8));
           raster = body;
           raster.begin();
         }
         patterns[p.id][Number(decoration)](frac(t / (decoration ? 4 : 8)));
         if (decoration) {
-          body.commit(stampLayer);
-          g.globalAlpha = 1;
-          g.drawImage(stampLayer.canvas, -48, -76);
+          if (overlay) body.commit(overlay.g);
+          else {
+            body.commit(stampLayer);
+            g.globalAlpha = 1;
+            g.drawImage(stampLayer.canvas, -48, -76);
+          }
         }
       } finally {
-        raster = null;
+        liveOverlay = raster = null;
         g = null;
       }
+    },
+    attachment(ctx, overlay, dir) {
+      const profile = dir === 2 ? 1 : dir;
+      const variants = (overlay.variants ??= []);
+      let stamp = variants[profile];
+      if (!stamp) stamp = variants[profile] = { g: surface(68, 48).getContext('2d') };
+      if (stamp.time !== overlay.time) {
+        raster = feathers ??= createRaster(68, 48, -29, -38);
+        try {
+          raster.begin();
+          overlay.attachment(overlay.time, profile);
+          raster.commit(stamp.g);
+          stamp.time = overlay.time;
+        } finally {
+          raster = null;
+        }
+      }
+      if (dir === 2) {
+        ctx.save();
+        ctx.scale(-1, 1);
+      }
+      ctx.drawImage(stamp.g.canvas, -34, -60);
+      if (dir === 2) ctx.restore();
     },
     ice(target, t) {
       raster = target;
@@ -1097,7 +1151,8 @@ export function createArt() {
       }
     },
     surfaceBytes: () => (floorPixels?.bytes ?? 0) + (body?.bytes ?? 0),
-    bytes: () => (body?.bytes ?? 0) + (floorPixels?.bytes ?? 0) + (mantle?.bytes ?? 0),
+    bytes: () =>
+      (feathers?.bytes ?? 0) + (body?.bytes ?? 0) + (floorPixels?.bytes ?? 0) + (preview?.bytes ?? 0),
     prune() {
       if (!usedFloor) releaseFloor();
       usedFloor = false;
@@ -1107,7 +1162,7 @@ export function createArt() {
       cracks = null;
       releaseFloor();
       if (stampLayer) stampLayer.canvas.width = 0;
-      stampLayer = mantle = body = null;
+      stampLayer = feathers = liveOverlay = mantle = preview = body = null;
     },
   };
 }

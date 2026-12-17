@@ -1,13 +1,15 @@
 import { createAuraEdge, edgePad } from './aura-edge.js';
+import { visibleBox, spriteGrid, aligned } from './sprite-bounds.js';
 import { surfaceBytes } from './pool.js';
 
 // One current frame per source and colour. Share immutable sheets across actors.
-// Retain at most two previous walking poses per sheet within a global allowance.
-export function createOutlines(buffer, reserve = 256 * 1024) {
+// Keep four direction anchors and recent steps for a four-row NI outfit.
+export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
   // The current crop is required. Only additional walking cells consume the shared reserve.
   const budget = typeof reserve === 'number' ? { limit: reserve, used: 0 } : reserve;
   let sheets = new WeakMap(),
     actors = new WeakMap(),
+    fields = 0,
     bytes = 0;
   const groups = new Set();
   const edge = createAuraEdge(buffer);
@@ -21,8 +23,12 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
     fillRect() {},
     strokeRect() {},
     fillText() {},
-    drawImage(image, sx, sy, w, h) {
+    drawImage(image, sx, sy, w, h, dx, dy, dw, dh) {
       if (arguments.length === 9 && w > 0 && h > 0 && w <= 256 && h <= 256 && sprite.h < h) {
+        sprite.dx = dx;
+        sprite.dy = dy;
+        sprite.dw = dw;
+        sprite.dh = dh;
         sprite.image = image;
         sprite.sx = sx;
         sprite.sy = sy;
@@ -37,35 +43,50 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
     groups.add(group);
     return group;
   }
+  function cost(frame) {
+    return frame.field?.byteLength ?? surfaceBytes(frame.g.canvas);
+  }
+  function release(frame) {
+    if (frame.field) {
+      fields -= frame.field.byteLength;
+      shapes.release(frame);
+    } else frame.g.canvas.width = 0;
+  }
   function trim(group, keep = 0) {
     for (let i = keep; i < group.frames.length; i++) {
-      const c = group.frames[i].g.canvas,
-        size = surfaceBytes(c);
+      const size = cost(group.frames[i]);
       if (i) {
         budget.used -= size;
       }
       bytes -= size;
-      c.width = 0;
+      release(group.frames[i]);
     }
     group.frames.length = keep;
     if (keep <= 1) group.reuse = group.recent = group.previous = group.older = undefined;
   }
   function drop(group) {
+    jobs.delete(group);
     trim(group);
     group.sheet?.colours.delete(group.colour);
     group.image = null;
     groups.delete(group);
   }
   function lookup(hero, image, colour) {
-    // Canvas sources can change in place. Keep their per-actor behaviour.
+    // NI can decode a whole outfit into a canvas. Bind that sheet to its
+    // animation metadata. Unidentified dynamic canvases stay actor-local.
     const url = image.currentSrc;
-    if (!url && !(typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)) {
+    const animation =
+      !url && hero.sprite === image && hero.frames?.length && typeof hero.getBgY === 'function'
+        ? hero.frames
+        : null;
+    if (!url && !animation && !(typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)) {
       let group = actors.get(hero);
       if (!group || !groups.has(group)) {
         group = create();
         actors.set(hero, group);
       }
       if (group.image !== image || group.colour !== colour) {
+        if (group.image !== image) group.unreadable = false;
         group.image = image;
         group.colour = colour;
         if (group.frames.length) group.frames[0].sx = NaN;
@@ -73,8 +94,8 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
       return group;
     }
     let sheet = sheets.get(image);
-    if (!sheet || sheet.url !== url) {
-      sheet = { url, colours: new Map() };
+    if (!sheet || sheet.url !== url || sheet.animation !== animation) {
+      sheet = { url, animation, colours: new Map() };
       sheets.set(image, sheet);
     }
     let group = sheet.colours.get(colour);
@@ -86,7 +107,136 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
     }
     return group;
   }
-  function get(hero, p, stats, standalone = false) {
+  function cell(group, w, h, pad) {
+    if (group.field) {
+      fields += shapes.size;
+      return { field: new Uint8Array(shapes.size), w, h, pad };
+    }
+    const box = group.box;
+    const stride = pad === edgePad ? 4 : 1;
+    const left = box ? box.left - (box.left % stride) : 0;
+    const top = box ? box.top - (box.top % stride) : 0;
+    const width = (box?.right ?? w) - left + pad * 2;
+    const height = (box?.bottom ?? h) - top + pad * 2;
+    const g = buffer(width, height);
+    return { g, w, h, pad, x: left - pad, y: top - pad };
+  }
+  function paint(frame, image, sx, sy, p) {
+    const { g, w, h, pad, x, y } = frame;
+    if (frame.field) shapes.capture(frame, image, sx, sy);
+    else {
+      g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+      g.save();
+      try {
+        if (pad === edgePad) {
+          edge.paint(g, image, sx, sy, w, h, p, -x, -y);
+        } else {
+          g.drawImage(image, sx, sy, w, h, -x - 1, -y, w, h);
+          g.drawImage(image, sx, sy, w, h, 1 - x, -y, w, h);
+          g.drawImage(image, sx, sy, w, h, -x, -y - 1, w, h);
+          g.drawImage(image, sx, sy, w, h, -x, 1 - y, w, h);
+          g.globalCompositeOperation = 'source-in';
+          g.fillStyle = p.c;
+          g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+        }
+      } finally {
+        g.restore();
+      }
+    }
+    frame.directions = h === 48 && (image.naturalHeight || image.height) >= 192 && sy % 48 === 0;
+    frame.sx = sx;
+    frame.sy = sy;
+    frame.cold = frame.reused = false;
+  }
+  const jobs = new Map();
+  let idle = null,
+    epoch = 0;
+  function column(group, x, y) {
+    return group.box?.columns[(y / 48) * group.grid.columns + x / 32] ?? x;
+  }
+  function removeExtra(group, i) {
+    const f = group.frames[i];
+    const size = cost(f);
+    bytes -= size;
+    budget.used -= size;
+    release(f);
+    group.frames.splice(i, 1);
+  }
+  function compact(group, image, grid) {
+    const f = group.frames[0],
+      sheet = group.sheet;
+    if (sheet.box === undefined) sheet.box = visibleBox(image, grid, f.w, f.h);
+    const box = sheet.box;
+    if (!box) return;
+    group.box = box;
+    for (let i = 0; i < group.frames.length; i++) {
+      const old = group.frames[i];
+      old.sx = column(group, old.sx, old.sy);
+      if (group.frames.findIndex((other) => other.sx === old.sx && other.sy === old.sy) < i) {
+        removeExtra(group, i--);
+        continue;
+      }
+      if (group.field || (box.right - box.left === f.w && box.bottom - box.top === f.h)) continue;
+      const next = cell(group, old.w, old.h, old.pad);
+      const delta = surfaceBytes(next.g.canvas) - surfaceBytes(old.g.canvas);
+      next.g.drawImage(old.g.canvas, old.x - next.x, old.y - next.y);
+      old.g.canvas.width = 0;
+      Object.assign(old, next);
+      bytes += delta;
+      if (i) budget.used += delta;
+    }
+  }
+  function prepare(group, job) {
+    const { image, p, grid } = job,
+      frames = group.frames;
+    const dims = spriteGrid(image, 32, 48);
+    if (
+      !frames.length ||
+      group.sheet !== sheets.get(image) ||
+      group.sheet.url !== image.currentSrc ||
+      dims?.width !== grid.width ||
+      dims.height !== grid.height
+    )
+      return;
+    compact(group, image, grid);
+    if (grid.rows !== 4) return;
+    const base = frames[0],
+      size = cost(base);
+    for (let y = 0; y < grid.height; y += base.h) {
+      if (frames.some((f) => f.sx === group.anchor && f.sy === y)) continue;
+      if (
+        frames.length >= grid.columns + 3 ||
+        budget.used + size > (job.self ? (budget.ceiling ?? budget.limit) : budget.limit)
+      )
+        break;
+      const frame = cell(group, base.w, base.h, base.pad);
+      paint(frame, image, group.anchor, y, p);
+      frames.push(frame);
+      bytes += size;
+      budget.used += size;
+    }
+  }
+  function schedule() {
+    if (idle !== null || !jobs.size) return;
+    const token = epoch;
+    idle = budget.requestIdle((deadline) => {
+      if (token !== epoch) return;
+      idle = null;
+      const start = budget.clock();
+      let n = 0;
+      for (const [group, job] of jobs) {
+        if (deadline.timeRemaining() < 2 || n++ >= 16 || budget.clock() - start >= 1.2) break;
+        jobs.delete(group);
+        try {
+          prepare(group, job);
+        } catch {
+          drop(group);
+        }
+      }
+      schedule();
+    });
+  }
+  function get(hero, p, stats, standalone = false, self = false, view) {
     if (!hero?.drawIcon) return null;
     const timer = stats?.timer;
     const begin = timer?.now();
@@ -95,8 +245,22 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
     try {
       hero.drawIcon(probe, true);
       if (!sprite.image) return null;
-      const { image, sx, sy, w, h } = sprite;
-      const pad = standalone ? edgePad : 2;
+      const { image, sy, w, h } = sprite;
+      let sx = sprite.sx;
+      if (
+        view &&
+        typeof hero.getBgY === 'function' &&
+        Number.isFinite(view.x) &&
+        Number.isFinite(view.y) &&
+        Number.isFinite(sprite.dx) &&
+        Number.isFinite(sprite.dy) &&
+        sprite.dw === w &&
+        sprite.dh === h
+      ) {
+        view.iconDX = sprite.dx + Math.round(w / 2) - view.x;
+        view.iconDY = sprite.dy + h - 2 - view.y;
+      }
+
       let colour = p.c;
       if (standalone) {
         colour = palettes.get(p);
@@ -106,11 +270,35 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
         }
       }
       group = lookup(hero, image, colour);
+      const pad = standalone || (shapes && (group.unreadable || w !== 32 || h !== 48)) ? edgePad : 1;
       group.used = true;
+      if (self) group.own = true;
       const frames = group.frames;
-      if (frames.length && (frames[0].w !== w || frames[0].h !== h || frames[0].pad !== pad)) {
+      if (
+        frames.length &&
+        ((group.grid && !aligned(group.grid, sx, sy, w, h)) ||
+          frames[0].w !== w ||
+          frames[0].h !== h ||
+          frames[0].pad !== pad)
+      ) {
+        jobs.delete(group);
+        group.box = group.grid = null;
         trim(group);
       }
+      if (!frames.length)
+        group.field = !!(shapes && !standalone && w === 32 && h === 48 && !group.unreadable);
+      if (!frames.length && group.sheet) {
+        const grid = spriteGrid(image, w, h);
+        if (aligned(grid, sx, sy, w, h)) {
+          group.grid = grid;
+          group.anchor = 0;
+          if (budget.requestIdle && !group.unreadable) {
+            jobs.set(group, { image, p, grid, self });
+            schedule();
+          }
+        }
+      }
+      if (group.box) sx = column(group, sx, sy);
       for (let i = 0; i < frames.length; i++) {
         const f = frames[i];
         if (f.sx === sx && f.sy === sy) {
@@ -127,9 +315,12 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
       }
       group.moved = true;
       const old = frames[0];
-      const size = old ? surfaceBytes(old.g.canvas) : 0;
-      // Admit above the base budget only after reuse of an evicted crop.
-      // An unbounded stream of unrelated cells cannot grow the reserve.
+      const size = old ? cost(old) : 0;
+      // A verified, finite grid can retain steps immediately. Unknown sheets
+      // still need to demonstrate a repeated crop before borrowing capacity.
+      const grid = group.grid;
+      const directional = grid?.rows === 4;
+      const capacity = directional ? (group.own && group.field ? grid.columns * 4 : grid.columns + 3) : 3;
       let frame,
         expand = false;
       if (old && group.sheet) {
@@ -139,49 +330,41 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
         group.previous = group.recent;
         group.recent = key;
         if (known) group.reuse = true;
-        const room = budget.used + size <= (group.reuse ? (budget.ceiling ?? budget.limit) : budget.limit);
-        expand = frames.length < 3 && room;
+
+        const room =
+          budget.used + size <= (group.reuse || grid ? (budget.ceiling ?? budget.limit) : budget.limit);
+        expand = frames.length < capacity && room;
         if (stats && stats.evicted !== undefined) {
           if (known) stats.returns++;
           if (!expand) stats.evicted++;
-          if (!room && frames.length < 3) stats.denied++;
+          if (!room && frames.length < capacity) stats.denied++;
           if (expand && budget.used + size > budget.limit) stats.grown++;
         }
       }
       if (!old || expand) {
-        const g = buffer(w + 2 * pad, h + 2 * pad);
-        bytes += surfaceBytes(g.canvas);
+        frame = cell(group, w, h, pad);
+        bytes += cost(frame);
         budget.used += size;
-        frame = { g, w, h, pad };
-      } else frame = frames.pop();
-      frames.unshift(frame);
-      const g = frame.g;
-      g.clearRect(0, 0, g.canvas.width, g.canvas.height);
-      g.save();
-      try {
-        if (standalone) {
-          edge.paint(g, image, sx, sy, w, h, p);
-        } else {
-          for (const [x, y] of [
-            [1, 2],
-            [3, 2],
-            [2, 1],
-            [2, 3],
-          ])
-            g.drawImage(image, sx, sy, w, h, x, y, w, h);
-          g.globalCompositeOperation = 'source-in';
-          g.fillStyle = p.c;
-          g.fillRect(0, 0, w + 4, h + 4);
-        }
-      } finally {
-        g.restore();
+      } else {
+        let i = frames.length - 1;
+        if (directional) while (i > 0 && frames[i].sx === group.anchor) i--;
+        frame = frames.splice(i, 1)[0];
       }
-
-      frame.reused = false;
-      frame.cold = false;
+      frames.unshift(frame);
+      try {
+        paint(frame, image, sx, sy, p);
+      } catch (error) {
+        if (!frame.field) throw error;
+        trim(group);
+        jobs.delete(group);
+        group.unreadable = true;
+        group.field = false;
+        frame = cell(group, w, h, edgePad);
+        frames.push(frame);
+        bytes += cost(frame);
+        paint(frame, image, sx, sy, p);
+      }
       frame.generated = true;
-      frame.sx = sx;
-      frame.sy = sy;
       if (stats) stats.misses++;
       return frame;
     } catch {
@@ -196,12 +379,20 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
   return {
     get,
     bytes: () => bytes + edge.bytes(),
+    fieldBytes: () => fields,
     prune() {
       edge.prune();
       for (const group of groups) {
         if (!group.used) drop(group);
         else {
-          if (!group.moved && group.frames.length > 1) trim(group, 1);
+          if (group.grid?.rows === 4) {
+            if (!group.moved)
+              for (let i = group.frames.length - 1; i > 0; i--) {
+                const f = group.frames[i];
+                if (f.sx === group.anchor) continue;
+                removeExtra(group, i);
+              }
+          } else if (!group.moved && group.frames.length > 1) trim(group, 1);
           // Shrink a three-cell walk to two after the third cell stops being read.
           else if (group.frames.length === 3 && !group.frames[2].reused && group.frames[2].cold)
             trim(group, 2);
@@ -214,6 +405,10 @@ export function createOutlines(buffer, reserve = 256 * 1024) {
       }
     },
     clear() {
+      epoch++;
+      if (idle !== null) budget.cancelIdle?.(idle);
+      idle = null;
+      jobs.clear();
       edge.clear();
       for (const group of groups) drop(group);
       sheets = new WeakMap();

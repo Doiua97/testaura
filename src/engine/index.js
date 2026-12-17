@@ -8,7 +8,7 @@ export function createEngine({
   clock = () => performance.now(),
 }) {
   let closed = false;
-  const reserve = { limit: 512 * 1024, ceiling: 3 * 1024 * 1024, used: 0 };
+  const reserve = { limit: 512 * 1024, ceiling: 3 * 1024 * 1024, used: 0, requestIdle, cancelIdle, clock };
   const preparation = createPreparation({ requestIdle, cancelIdle, clock, renderer: (p) => of(p)?.renderer });
   function family(module, factory) {
     let renderer = null,

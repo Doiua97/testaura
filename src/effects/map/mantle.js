@@ -1,6 +1,6 @@
 // Build the distance and phase field once around the 32 x 48 design cell.
 // A narrow inner seam follows the actual sprite separately in the renderer.
-export function createMantle() {
+export function createMantle(raster) {
   const { sin, round, floor, abs, max } = Math;
   const frac = (x) => x - floor(x),
     rnd = (x) => frac(sin(x * 53.879 + 13.54) * 8734.134);
@@ -71,42 +71,45 @@ export function createMantle() {
     let s = sides[round(y) - 51];
     return s && x >= s[0] && x <= s[1];
   }
-  const field = new Float32Array(61 * 74 * 5);
+  const field = new Float32Array(61 * 74 * 4);
+  // Visit only the 10-pixel neighbourhood of each perimeter point.
+  // Strict comparison retains the first point on a distance tie.
+  const distances = new Uint8Array(61 * 74).fill(121),
+    nearest = new Uint16Array(61 * 74);
+  for (let k = 0; k < rim.length; k++) {
+    const [cx, cy] = rim[k];
+    for (let y = max(37, cy - 10); y <= Math.min(110, cy + 10); y++) {
+      const dy2 = (y - cy) ** 2;
+      for (let x = max(33, cx - 10); x <= Math.min(93, cx + 10); x++) {
+        const at = (y - 37) * 61 + x - 33,
+          dd = (x - cx) ** 2 + dy2;
+        if (dd < distances[at]) {
+          distances[at] = dd;
+          nearest[at] = k;
+        }
+      }
+    }
+  }
   let length = 0;
   for (let y = 37; y <= 110; y++)
     for (let x = 33; x <= 93; x++) {
       if (inside(x, y)) continue;
-      let d2 = 121,
-        k = 0;
-      for (let j = 0; j < rim.length; j++) {
-        const point = rim[j],
-          dd = (x - point[0]) ** 2 + (y - point[1]) ** 2;
-        if (dd < d2) {
-          k = j;
-          d2 = dd;
-        }
-      }
+      const at = (y - 37) * 61 + x - 33;
+      const d2 = distances[at],
+        k = nearest[at];
       if (d2 >= 121) continue;
-      field[length++] = x;
-      field[length++] = y;
+      field[length++] = y * raster.width + x;
       field[length++] = Math.sqrt(d2);
       field[length++] = k;
       field[length++] = rnd(y + x * 137);
     }
   const entries = field.slice(0, length),
     width = new Float32Array(rim.length);
-  function band(px, pal, span, lum = 0.43) {
+  function band(pal, span, lum = 0.43) {
     // One wave evaluation per perimeter position instead of one per pixel.
     for (let i = 0; i < width.length; i++) width[i] = span(i / width.length, 0, 0, 0);
     const noise = span(0, 0, 0, 1) - width[0];
-    for (let i = 0; i < entries.length; i += 5) {
-      const x = entries[i],
-        y = entries[i + 1],
-        d = entries[i + 2],
-        z = d - width[entries[i + 3]] - noise * entries[i + 4];
-      if (z <= 0) px(x, y, d < 1.46 ? pal[3] : z < -1.6 ? pal[2] : z < -0.75 ? pal[1] : pal[0]);
-      else if (z < 3.6) px(x, y, pal[0], lum * (1 - z / 3.6) ** 2);
-    }
+    raster.firstBand(entries, width, noise, pal, lum);
   }
   return { band, bytes: entries.byteLength + width.byteLength };
 }

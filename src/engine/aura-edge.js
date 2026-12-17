@@ -46,7 +46,7 @@ export function createAuraEdge(buffer) {
     a = b = dots = screen = null;
     used = false;
   }
-  function paint(out, image, sx, sy, w, h, palette) {
+  function paint(out, image, sx, sy, w, h, palette, dx = edgePad, dy = edgePad) {
     const { width, height } = out.canvas;
     if (!a || width !== a.canvas.width || height !== a.canvas.height) {
       clear();
@@ -60,7 +60,7 @@ export function createAuraEdge(buffer) {
     used = true;
     a.globalCompositeOperation = 'source-over';
     a.clearRect(0, 0, width, height);
-    a.drawImage(image, sx, sy, w, h, edgePad, edgePad, w, h);
+    a.drawImage(image, sx, sy, w, h, dx, dy, w, h);
     // Each pass consumes the previous mask after growing its successor.
     // The four shells do not overlap and the original body remains transparent.
     for (let i = 0; i < 4; i++) {

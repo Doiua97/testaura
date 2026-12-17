@@ -12,7 +12,7 @@ export function createRaster(w, h, left, top) {
     word = new Uint32Array(sample.buffer),
     inks = new Map();
   let prevInk, prevWord;
-  function line(x, y, X, Y, n, c) {
+  function opaque(c) {
     let ink = c === prevInk ? prevWord : inks.get(c);
     if (ink === undefined) {
       const rgb = parseInt(c.slice(1), 16);
@@ -25,6 +25,10 @@ export function createRaster(w, h, left, top) {
     }
     prevInk = c;
     prevWord = ink;
+    return ink;
+  }
+  function line(x, y, X, Y, n, c) {
+    const ink = opaque(c);
     const dx = X - x,
       dy = Y - y;
     // A segment inside the half-pixel inset cannot cross the raster boundary.
@@ -125,7 +129,28 @@ export function createRaster(w, h, left, top) {
       }
     }
   }
+  // Only for the first, non-overlapping pass of a clean raster.
+  // Alpha is still clamped by the same Uint8ClampedArray as rect().
+  function firstBand(entries, widths, noise, pal, lum) {
+    const a = opaque(pal[0]),
+      b = opaque(pal[1]),
+      c = opaque(pal[2]),
+      d = opaque(pal[3]);
+    const offset = top * w + left;
+    for (let i = 0; i < entries.length; i += 4) {
+      const dist = entries[i + 1],
+        z = dist - widths[entries[i + 2]] - noise * entries[i + 3];
+      const j = offset + entries[i];
+      if (z <= 0) words[j] = dist < 1.46 ? d : z < -1.6 ? c : z < -0.75 ? b : a;
+      else if (z < 3.6) {
+        words[j] = a;
+        pixels[j * 4 + 3] = lum * (1 - z / 3.6) ** 2 * 255;
+      }
+    }
+  }
   return {
+    firstBand,
+    width: w,
     rect,
     line,
     bytes: pixels.byteLength,

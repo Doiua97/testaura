@@ -1,9 +1,15 @@
 export function surfaceBytes(c) {
   return c ? c.width * c.height * 4 : 0;
 }
+function overlayBytes(overlay) {
+  let total = surfaceBytes(overlay?.g.canvas);
+  if (overlay?.variants) for (const v of overlay.variants) total += surfaceBytes(v?.g.canvas);
+  return total;
+}
 function layerBytes(item) {
   let total = surfaceBytes(item.plain?.g.canvas);
-  for (const layer of item.layers ?? []) total += surfaceBytes(layer.canvas ?? layer.g?.canvas);
+  for (const layer of item.layers ?? [])
+    total += surfaceBytes(layer.canvas ?? layer.g?.canvas) + overlayBytes(layer.overlay);
   for (const layer of item.poses ?? []) total += surfaceBytes(layer?.g.canvas);
   return total;
 }
@@ -33,7 +39,7 @@ export function createPool(limit, reserve = Infinity) {
           if (!layer.g) continue;
           layer.idle ??= t;
           if (t - layer.idle >= 2400) {
-            size -= surfaceBytes(layer.g.canvas);
+            size -= surfaceBytes(layer.g.canvas) + overlayBytes(layer.overlay);
             v.item.layers[i] = {};
           }
         }
@@ -87,6 +93,12 @@ export function createPool(limit, reserve = Infinity) {
       return entry.item;
     },
     bytes,
+    auxiliaryBytes() {
+      let total = 0;
+      for (const entry of entries.values())
+        total += entry.item.layers?.[1]?.overlay?.style.width.byteLength ?? 0;
+      return total;
+    },
     prune,
     clear() {
       entries.clear();

@@ -33,7 +33,7 @@ function setup(limit) {
   const get = (hero, c = '#aabbcc') => cache.get(hero, { c });
   return { cache, actor, get, sheet, painted: () => painted };
 }
-const size = 36 * 52 * 4;
+const size = 34 * 50 * 4;
 test('walk frames are keyed by source, crop, size and tint with a bounded reserve', () => {
   const { cache, actor, get, sheet, painted } = setup(2 * size);
   const a = actor(),
@@ -60,7 +60,7 @@ test('walk frames are keyed by source, crop, size and tint with a bounded reserv
   cache.prune();
   get(b);
   cache.prune();
-  assert.equal(cache.bytes(), 36 * 68 * 4);
+  assert.equal(cache.bytes(), 34 * 66 * 4);
   cache.clear();
   assert.equal(cache.bytes(), 0);
 });

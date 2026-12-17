@@ -394,10 +394,7 @@ export function createMapAdapter({
       f.scale = f.outlineOnly ? 1 : p.kind === 'contour' ? factor : (factor * (view.scale ?? 100)) / 100;
       const distance = hasHero && !self ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
       f.self = self;
-      f.facing =
-        !f.outlineOnly && p.kind !== 'contour' && settings.directional !== false
-          ? facing.get(h, f.rx, f.ry)
-          : 0;
+      f.facing = !f.outlineOnly && settings.directional !== false ? facing.get(h, f.rx, f.ry) : 0;
       f.group = cadence.add(p, distance, self, f);
       metrics.visible++;
       if (!runtime.ready(p)) return true;
