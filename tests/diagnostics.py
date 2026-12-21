@@ -44,7 +44,7 @@ def check(browser):
     assert metric("drawn") == "3 / 3"
     assert metric("people") == "3 (1 + 2)"
     lab.get_by_text("Pamięć", exact=True).click()
-    assert int(metric("buffers")) >= 3
+    assert int(metric("buffers")) == 1
 
     def mib(key):
         return float(metric(key).split()[0].replace(",", "."))
@@ -104,7 +104,7 @@ def check(browser):
     parts = report.split("\n\n")[1:7]
     assert "65%" in parts[0] and "100%" in parts[1] and "145%" in parts[2]
     assert "Sam obrys postaci" in parts[3] and "bez obrysu 0" in parts[3]
-    assert "pikselowe 3" in parts[4] and "wzory 3 " in parts[4]
+    assert "Grupa mieszana" in parts[4] and "pikselowe 3" in parts[4] and "wzory 3 " in parts[4]
     assert "pikselowe 3" in parts[5] and "wzory 1 " in parts[5]
     assert "Różne wzory w pomiarze  1 • średnio 1,00" in parts[5]
     assert "Różne wzory w pomiarze  3 • średnio 3,00" in parts[4]
@@ -203,8 +203,8 @@ def check(browser):
     report = series()
     assert "6/6 pomiarów" in report and page.evaluate("step()") == 0
     parts = report.split("\n\n")[1:7]
-    assert "pikselowe 14 • wzory 14 " in parts[4]
-    assert "Różne wzory w pomiarze  3–9 • średnio " in parts[4], parts[4]
+    assert "pikselowe 14 • wzory 8 " in parts[4]
+    assert "Różne wzory w pomiarze  3–8 • średnio " in parts[4], parts[4]
     assert "wzory 1 " in parts[5]
     assert "Różne wzory w pomiarze  1 • średnio 1,00" in parts[5]
     assert "Gracze z aurą  3–9" in parts[5] and "pozostali 2–8" in parts[5], parts[5]

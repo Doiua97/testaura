@@ -7,6 +7,7 @@ from browser import prepare
 CHECK = """async () => {
   const {createRenderer}=await import('/dist/pixel.js');
   const {presets}=await import('/src/catalog.js');
+  const palette = Array.from({length:20},(_,i)=>({...presets[0],id:'sample'+i,c:'#'+(0x909030+i).toString(16)}));
   const {walkingSheet}=await import('/src/lab/encounters.js');
   const sheet=walkingSheet(document);
   const c=document.createElement('canvas');
@@ -62,7 +63,7 @@ CHECK = """async () => {
   step=0;
   for(let i=0;i<200;i++){
     f.hero={drawIcon:hero.drawIcon};
-    paint(presets[i%presets.length]);
+    paint(palette[i%palette.length]);
   }
   expect(stats.hits===180&&stats.misses===20,'shared colours for 200 actors');
   expect(r.bytes()===22*46*62*4,'count two shared working masks');

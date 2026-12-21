@@ -103,7 +103,7 @@ def check(browser, real):
         )
         assert (f"{catalog_size} wspólnych wzorów" in report) == bool(run)
         assert ("Pierwsze spotkanie •" in report) == (not run)
-        assert report.count("| obroty |") == (0 if run else 2)
+        assert report.count("| obroty |") == (0 if run else 1)
         assert ("Tłum syntetyczny • 18/18" in report) == (not run)
         if not run:
             assert "Symulacja A/B •" in report and "GPU • WebGL 2" in report
@@ -129,7 +129,9 @@ def check(browser, real):
         )
         assert len(rows) == catalog_size and all(len(line.split(" | ")) == 9 for line in rows)
         assert all(int(line.split(" | ")[-2].split("/")[0]) >= 2 for line in rows)
-        assert any("Szept głębin" in line and "/4,0/" in line for line in rows)
+        tails = next(line for line in rows if line.startswith("Dziewięć ogonów | "))
+        polygons = tails.split(" | ")[5].split("/")[0]
+        assert float(polygons.replace(",", ".")) > 0 and "Szept głębin" not in report
         saved = page.evaluate("saved")
         assert len(saved["benchmark"]["rows"]) == catalog_size
         assert all(

@@ -10,6 +10,7 @@ with sync_playwright() as pw:
     print(page.evaluate("""async()=>{
       const {createRenderer} = await import('/dist/classic.js');
       const {presets} = await import('/src/catalog.js');
+      const palette = Array.from({length:20},(_,i)=>({...presets[0],id:'sample'+i,c:'#'+(0x909030+i).toString(16)}));
       const {outlineTrial,outlineReport} = await import('/src/lab/outline-trial.js');
       const make=(w,h)=>{
         const c=document.createElement('canvas');
@@ -34,7 +35,7 @@ with sync_playwright() as pw:
       let checks=0;
       for(let i=0;i<12;i++){
         hero.sx=(i%3)*32;hero.sy=Math.floor(i/3)*48;
-        for(const z of [.8,1,1.3])for(const p of presets){
+        for(const z of [.8,1,1.3])for(const p of palette){
           const [a,b]=pair.map(r=>{
             g.fillStyle='#49637f';g.fillRect(0,0,80,90);
             g.save();g.translate(41,76);g.scale(z,z);g.imageSmoothingEnabled=false;
