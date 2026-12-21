@@ -13,17 +13,16 @@ export const scenarios = [
 // A separate assignment table keeps the live simulation and its seed untouched.
 export function makeProfiles(catalog, id) {
   const hero = catalog.get(id) ?? catalog.get('p01');
-  // Shuffle each family once, without replacement. Slot zero is always the hero.
-  function deck(hero) {
-    const cards = [...catalog.values()].filter((p) => p.kind === hero.kind && p !== hero);
-    for (let i = cards.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [cards[i], cards[j]] = [cards[j], cards[i]];
-    }
-    return [hero, ...cards];
+  // With only one classic, compare a mixed group against the shared-pattern trial.
+  const others = [...catalog.values()].filter((p) => p !== hero);
+  const family = others.filter((p) => p.kind === hero.kind);
+  const mixed = hero.kind === 'pixel' && !family.length && others.length > 0;
+  const fixed = [hero, ...(mixed ? others : family)];
+  const cards = fixed.slice();
+  for (let i = cards.length - 1; i > 1; i--) {
+    const j = 1 + Math.floor(Math.random() * i);
+    [cards[i], cards[j]] = [cards[j], cards[i]];
   }
-  const cards = deck(hero);
-  const fixed = [hero, ...catalog.values()].filter((p, i) => !i || (p.kind === hero.kind && p !== hero));
   function ranks() {
     const slots = new Map();
     return (actor) => {
@@ -47,7 +46,7 @@ export function makeProfiles(catalog, id) {
   return plan.map(([title, mode, scale, crowd = false], i) => {
     return {
       number: i + 1,
-      title,
+      title: mixed && crowd && mode === 'pixel' ? 'Grupa mieszana' : title,
       hero,
       mode,
       scale,

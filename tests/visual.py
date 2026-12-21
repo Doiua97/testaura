@@ -26,11 +26,11 @@ if __name__ == "__main__":
         result = page.evaluate("compareLayers", int(os.getenv("TICKS", "120")))
         print(result)
         assert not errors and not result["mismatches"], errors
-        assert result["maps"] == 20 * 24
-        assert result["turned"] == (20 * 3 * 2 ) * 12
+        assert result["maps"] == 1 * 24
+        assert result["turned"] == (1 * 3 * 2 ) * 12
         assert result["walkCopies"][1] == 12, result
         # 0.16 already shares the three walking poses. Keep that budget.
         assert result["walkBytes"][1] <= min(242880, result["walkBytes"][0]), result
-        assert result["count"] == 20
-        assert result["layers"] == 40 * int(os.getenv("TICKS", "120"))
+        assert result["count"] == 1
+        assert result["layers"] == 1 * 2 * int(os.getenv("TICKS", "120"))
         browser.close()

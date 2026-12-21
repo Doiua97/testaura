@@ -224,6 +224,9 @@ export function atlasTrial(doc, now, gl, source, patterns) {
     if (!base) {
       base = patterns[0].renderer.fork();
       other = patterns[0].renderer.fork();
+      // Retain every active ground, matching the engine on a live map.
+      base.setActiveCount(deck.length);
+      other.setActiveCount(deck.length);
       actors = Array.from({ length: count }, (_, i) => ({
         height: 48,
         self: i === 0,

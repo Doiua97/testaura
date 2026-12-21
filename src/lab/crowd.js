@@ -4,12 +4,12 @@ import { regression } from './operations.js';
 import { number, mib } from './results.js';
 
 // Freeze the workload across catalogue additions. Bump the protocol if the work changes.
-const protocol = 2,
+const protocol = 3,
   warm = 24,
   frames = 48,
   runs = 3;
-const pixelIds = Array.from({ length: 20 }, (_, i) => 'p' + String(i + 1).padStart(2, '0'));
-const family = ['Wspólna aura', '20 wzorów', 'Obroty', 'Obroty i obrysy', 'Różny wzrost'];
+const pixelIds = ['p01'];
+const family = ['Wspólna aura', 'Obrysy bez obrotów', 'Obroty', 'Obroty i obrysy', 'Różny wzrost'];
 export function scenarios(catalog) {
   const pixel = pixelIds.map((id) => catalog.get(id));
   const sets = [[pixel[0]], pixel, pixel, pixel, pixel];
@@ -39,7 +39,8 @@ export function mapScenarios(catalog) {
 export function layersFor(test, canvas, runtime, sheet) {
   let time = 0;
   const { count, patterns, mode, encounter = false } = test;
-  const walking = encounter || mode === 3 || mode === 5;
+  const distinct = new Set(patterns).size;
+  const walking = encounter || mode === 1 || mode === 3 || mode === 5;
   const pixelWearers = walking ? count : 0;
   let probes = 0,
     pose = 0;
@@ -95,7 +96,7 @@ export function layersFor(test, canvas, runtime, sheet) {
     runtime,
     now: () => time,
     getCanvas: () => canvas,
-    // Preserve protocol 2 for the classic animation benchmark. The A/B replay includes all scenery.
+    // Preserve protocol 3 for the classic animation benchmark. The A/B replay includes all scenery.
     settings: { directional: !!test.turn, scale: 100, ground: mode === 5, atmosphere: mode === 5 },
     resolve: (actor) => actor.pattern,
     onError: () => {
@@ -130,7 +131,7 @@ export function layersFor(test, canvas, runtime, sheet) {
         fault ||
         m.own !== 1 ||
         m.painted !== count ||
-        m.paintedGroups !== patterns.length ||
+        m.paintedGroups !== distinct ||
         m.layerDraws !== 2 * count ||
         m.skipped ||
         probes !== pixelWearers ||
@@ -153,7 +154,7 @@ function result(test, passes, generated, peak, geo) {
   return {
     key: test.key,
     label: test.label,
-    groups: test.patterns.length,
+    groups: new Set(test.patterns).size,
     count: test.count,
     ms: median(means),
     low: Math.min(...means),
@@ -216,7 +217,7 @@ export function createCrowd(doc, now, catalog, runtime) {
       const test = cases[rows.length],
         tick = step % (warm + frames),
         run = Math.floor(step / (warm + frames));
-      if (test.encounter || test.mode === 3 || test.mode === 5) sheet ??= walkingSheet(doc);
+      if (test.encounter || test.mode === 1 || test.mode === 3 || test.mode === 5) sheet ??= walkingSheet(doc);
       if (!tick) {
         if (!step) {
           passes = [[], [], []];

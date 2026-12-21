@@ -16,7 +16,7 @@ test('a later catalogue cannot silently change the original crowd protocol', () 
   for (const [i, s] of cases.entries()) {
     assert.equal(s.count, [50, 100, 200][Math.floor(i / 5)]);
     assert.ok(!s.patterns.some((p) => !p || p.id === 'future'));
-    assert.equal(new Set(s.patterns).size, [1, 20, 20, 20, 20][i % 5]);
+    assert.equal(new Set(s.patterns).size, 1);
   }
 });
 test('crowd comparisons require a compatible complete sample and a measurable clock', () => {
@@ -218,7 +218,7 @@ test('unsampled frames contribute to frame intervals but never dilute sampled co
 });
 test('solo scheduling keeps the hero clock and drops cached surfaces at frame boundaries', () => {
   const c = createCadence(),
-    [p, q] = presets;
+    p = presets[0], q = { ...p, id: 'fixture' };
   for (const crowd of [false, true, false]) {
     c.begin();
     const hero = c.add(p, 0, true);

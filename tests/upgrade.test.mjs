@@ -117,6 +117,10 @@ const doc = {
 const catalog = new Map([...presets, ...contours].map((p) => [p.id, p]));
 // These reserve regressions require a fixed ratio of patterns to outfits.
 const baseline = new Map([...catalog].filter(([id]) => /^(p(0[1-9]|1\d|20)|c(0[7-9]|1[0-2]))$/.test(id)));
+for (let i=1; i<20; i++) {
+  const id = "fixture" + i;
+  baseline.set(id, { ...presets[0], id, c: "#" + (0xff0010+i).toString(16) });
+}
 const cases = scenarios(baseline, 1280, 720);
 test('all declared costume sheets are actually used', () => {
   for (const c of cases.filter((c) => c.styles)) {

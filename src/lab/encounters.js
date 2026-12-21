@@ -2,11 +2,12 @@
 export function encounters(catalog) {
   return [
     ['Ty · ogony', 'p01'],
-    ['Ty · skrzydła', 'p19'],
-    ['Spotkanie · dwa wzory', 'p01', 'p15'],
-    ['Spotkanie · skrzydła i ogony', 'p19', 'p01'],
+    ['Ty · ogony z obrotami', 'p01'],
+    ['Spotkanie · wspólne ogony', 'p01', 'p01'],
+    ['Spotkanie · wspólne ogony z obrotami', 'p01', 'p01'],
   ].map(([label, ...ids], i) => ({
-    key: 'walk2.' + i,
+    key: 'walk3.' + i,
+    turn: i % 2 === 1,
     label,
     count: ids.length,
     patterns: ids.map((id) => catalog.get(id)),

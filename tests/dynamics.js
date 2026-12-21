@@ -3,7 +3,8 @@ window.verifyDynamics = async () => {
   const { createMapAdapter } = await import('/src/integration/map.js');
   const { presets } = await import('/src/catalog.js'),
     { contours } = await import('/src/auras/contours.js');
-  const pixel = presets.find((p) => p.id === 'p21'),
+  const {template} = await import('/tools/effects.mjs');
+  const pixel = { ...presets.find((p) => p.id === 'p01'), effects: template('all') },
     contour = contours.find((p) => p.id === 'c13');
   const runtime = createEngine({
     loadModule: (id) => import('/dist/' + (id === 'pixel' ? 'classic' : 'map') + '.js'),

@@ -130,7 +130,7 @@ export function pairedReport(lines, result) {
     const mean = (key) => rows.reduce((s, x) => s + x[key], 0) / rows.length;
     if (rows.length)
       lines.push(
-        label + ' • ' + rows.length + ' wzorów • ' + fmt(mean('before')) + ' → ' + fmt(mean('after')) + ' ms',
+        label + ' • ' + rows.length + (rows.length === 1 ? ' wzór • ' : ' wzorów • ') + fmt(mean('before')) + ' → ' + fmt(mean('after')) + ' ms',
       );
   }
   lines.push('Wzór | 0.21.0 ms | bieżąca ms | Δ ms | różne piksele');

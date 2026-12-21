@@ -55,22 +55,22 @@ def check(pw, webgl):
     report = page.evaluate("ui.querySelector('.bench-report').value")
     print(report)
     assert not errors, errors
-    assert "Skarabeusz słońca (gotowy)" in report and "Dziewięć ogonów" in report
+    assert "Dziewięć ogonów (gotowy)" in report and "Dziewięć ogonów" in report
     assert "NaN" not in report and "undefined" not in report
     assert "HD" not in report
-    assert report.count("| obroty |") == report.count("| przodem |") == 2
+    assert report.count("| obroty |") == report.count("| przodem |") == 1
     assert "Błąd" not in report and "Limit czasu" not in report
     if os.getenv('REFERENCE21'):
-        assert "Klasyczne • 20 wzorów" in report and "Konturowe • 6 wzorów" in report
+        assert "Klasyczne • 1 wzór" in report and "Konturowe • 6 wzorów" in report
     else:
         assert "Porównanie niedostępne" in report
     if webgl:
         assert "Atlas WebGL 2" in report and "Podłoże ×200" in report
-        assert report.count(" | serie ≥256 | ") == 2
+        assert report.count(" | serie ≥256 | ") == 1
         assert "Pełne klatki 384×256" in report
-        assert report.count(" | tekstury | ") == 8 and report.count(" | prostokąty | ") == 2
+        assert report.count(" | tekstury | ") == 8 and report.count(" | prostokąty | ") == 1
         assert "256 | " in report and "2048 | " in report
-        assert "Dziewięć ogonów (" in report and "Szept głębin (" in report
+        assert "Dziewięć ogonów (" in report and "Szept głębin" not in report
     else:
         assert "WebGL 2 niedostępne" in report
     browser.close()

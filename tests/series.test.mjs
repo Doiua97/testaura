@@ -6,12 +6,12 @@ import { formatReport } from '../src/lab/results.js';
 
 const catalog = new Map(presets.map((p) => [p.id, p]));
 test('three scales, outline and two stable group assignments', () => {
-  const profiles = makeProfiles(catalog, 'p12');
+  const profiles = makeProfiles(catalog, 'p01');
   assert.deepEqual(
     profiles.map((p) => p.scale),
     [65, 100, 145, 100, 100, 100],
   );
-  assert.ok(profiles.every((p) => p.resolve({}, true) === catalog.get('p12')));
+  assert.ok(profiles.every((p) => p.resolve({}, true) === catalog.get('p01')));
   assert.deepEqual(
     profiles.map((p) => p.outlineOnly),
     [false, false, false, true, false, false],
@@ -21,11 +21,18 @@ test('three scales, outline and two stable group assignments', () => {
   assert.equal(new Set(cards).size, catalog.size);
   assert.equal(new Set(cards.slice(0, catalog.size)).size, catalog.size);
   assert.ok(actors.every((a, i) => profiles[4].resolve({ d: a.d }, false) === cards[i]));
-  assert.ok(actors.every((a) => profiles[5].resolve(a, false) === catalog.get('p12')));
+  assert.ok(actors.every((a) => profiles[5].resolve(a, false) === catalog.get('p01')));
   assert.equal(makeProfiles(catalog, 'none')[0].hero.id, 'p01');
 });
+test('a lone classic uses a mixed fifth trial and a shared sixth trial', () => {
+  const alternate = {kind: 'contour', id: 'example'};
+  const plans = makeProfiles(new Map([['p01', presets[0]], ['example', alternate]]), 'p01');
+  const other = { virtualWearer: true, slot: 0 };
+  assert.equal(plans[4].resolve(other, false), alternate);
+  assert.equal(plans[5].resolve(other, false), presets[0]);
+});
 function setup() {
-  const settings = Object.freeze({ id: 'p12', scale: 90, nick: false, mode: 'same', others: 0 });
+  const settings = Object.freeze({ id: 'p01', scale: 90, nick: false, mode: 'same', others: 0 });
   const runtime = {
     hasErrors: () => false,
     loading: () => 0,

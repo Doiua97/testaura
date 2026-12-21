@@ -146,47 +146,6 @@ window.verifyDirections = async () => {
   }
   pix.reset();
   group.surface = null;
-  const wings = presets.find((p) => p.id === 'p19');
-  let wingPoses = 0;
-  // The feather roots meet on the back. The solar disc belongs behind the head.
-  for (let i = 0; i < 120; i++) {
-    const t = (i + 0.001) / 30;
-    for (const height of [40, 48, 64])
-      for (const size of [0.65, 1, 1.45]) {
-        const f = { height, scale: (height * size) / 48, self: false, facing: 0, group };
-        const dust = crop(wings, f, t);
-        f.facing = 3;
-        const upper = crop(wings, f, t);
-        const mid = Math.round((22 * height) / 48);
-        const reach = Math.round((9 * height) / 48);
-        for (let x = -reach; x < reach; x++) {
-          let connected = false;
-          for (let y = 1; y <= height; y++) {
-            const k = 4 * ((height - y) * 40 + x + 20) + 3;
-            if (upper[k] < 150 || upper[k] <= dust[k] + 10) continue;
-            if (Math.abs(y - mid) <= (4 * height) / 48) connected = true;
-            check(
-              Math.abs(x + 0.5) >= (6 * height) / 48 || y < (29 * height) / 48,
-              'wing over head ' + [height, size, i, x, y],
-            );
-          }
-          check(connected, 'wing gap ' + [height, size, i, x]);
-        }
-        for (const dir of [3, 1, 2]) {
-          f.facing = dir;
-          if (dir === 3) crop(wings, f, t, false);
-          else checkProfile(wings, f, t, 22 / 48);
-          const discY = 192 - height - Math.round((9 + 3 * Math.cos((i / 30) * 2.7)) * f.scale);
-          const disc = g.getImageData(160, discY, 1, 1).data;
-          check(
-            disc[0] > 230 && disc[1] > 200 && disc[3] > 200,
-            'missing solar disc ' + [height, size, i, dir],
-          );
-          wingPoses++;
-        }
-      }
-  }
-  pix.reset();
   // Use real installed renderer callbacks and sprite-relative screen coordinates.
   let now = performance.now();
   performance.now = () => now;
@@ -224,5 +183,5 @@ window.verifyDirections = async () => {
     requestLog.every((path) => !path.includes('webp')),
     'pixel orientation triggered webp',
   );
-  return { count: presets.length, poses, wingPoses, one, all, s, n, w, e };
+  return { count: presets.length, poses, one, all, s, n, w, e };
 };

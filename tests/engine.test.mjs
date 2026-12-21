@@ -6,7 +6,7 @@ import { createPool } from '../src/engine/pool.js';
 import { simulation } from '../src/lab/simulation.js';
 import { presets } from '../src/catalog.js';
 
-const pixels = presets.filter((p) => p.kind === 'pixel');
+const pixels = Array.from({length: 4}, (_, i) => ({...presets[0], id: 'fixture' + i}));
 const fakeModule = { createRenderer: () => ({ reset() {}, layers: () => 0 }) };
 
 test('one lazy pixel module survives rapid changes and resizes for distinct IDs', async () => {

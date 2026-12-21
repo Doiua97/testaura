@@ -53,13 +53,13 @@ effects: {
 
 Wypełnij wszystkie ustawienia wybranego mechanizmu. Liczba obiektów musi być całkowita. Wartości dziesiętne w kodzie zapisuj z kropką. Generator i `npm run aura:check` korzystają z [tej samej specyfikacji](../tools/effects.mjs).
 
-Zobacz [Skrzydła przesilenia](../src/auras/pixel/p21.js) z kompletem efektów i [Lotos zimowej zorzy](../src/auras/contour/c13.js) z pięcioma. Paleta pochodzi z `preset`. Podstawowy wygląd mapy nadal opisuje `scenery`. Reakcja na ruch uzupełnia tę atmosferę tylko u właściciela. Wyłączenie podłoża ukrywa ślad i falę przy stopach. Tryb samego obrysu pomija wszystkie siedem efektów.
+Zobacz [Lotos zimowej zorzy](../src/auras/contour/c13.js) z pięcioma mechanizmami. Szablon z kompletem efektów tworzy opcja `--effects=all`. Paleta pochodzi z `preset`. Podstawowy wygląd mapy nadal opisuje `scenery`. Reakcja na ruch uzupełnia tę atmosferę tylko u właściciela. Wyłączenie podłoża ukrywa ślad i falę przy stopach. Tryb samego obrysu pomija wszystkie siedem efektów.
 
 Silnik śledzi pozycję na mapie, więc przesunięcie kamery nie rysuje śladu. Po teleportacji, utracie widoczności lub zmianie wzoru zaczyna nową historię. Korzystaj ze wspólnego zegara i atlasu. Unikaj osobnych pętli animacji, odczytu pikseli i tworzenia płócien przy każdym kroku. W diagnostyce wybierz symulację A/B, aby zobaczyć także koszt warstw zależnych od ruchu. Profil pary warstw mierzy tylko wzór podstawowy.
 
 ## Dane wspólne
 
-Eksportuj `preset` i `scenery`. Nazwa pliku odpowiada `preset.id`. Stałe ID zachowaj przy zmianie nazwy, bo korzystają z niego zapisane ustawienia i przypisania. Pole `kind` to `pixel` dla p01, p02… lub `contour` dla c07, c08… Kolory zapisuj jako `#RRGGBB`. Silnik sam dodaje przezroczystość.
+Eksportuj `preset` i `scenery`. Nazwa pliku odpowiada `preset.id`. Identyfikatory p02–p21 są wycofane. Nowym wzorom klasycznym nadawaj ID od p22. Stałe ID zachowaj przy zmianie nazwy, bo korzystają z niego zapisane ustawienia i przypisania. Pole `kind` to `pixel` dla p01, p02… lub `contour` dla c07, c08… Kolory zapisuj jako `#RRGGBB`. Silnik sam dodaje przezroczystość.
 
 - `name` to nazwa w panelu. Paleta zawiera `c` (główny), `light` (światło), `metal`, `alt` i `dark`.
 - W klasycznych aurach `order` to unikalny numer od zera. Generator wybiera kolejny.
@@ -88,10 +88,10 @@ Eksportuj synchroniczną funkcję `draw(brush)`. Czas `t` otrzymujesz w sekundac
 
 | Zastosowanie | Wzór odniesienia | Ustawienia |
 | --- | --- | --- |
-| Efekt wokół gracza | [Taniec karpi](../src/auras/pixel/p02.js) | Pomiń `mount`. Silnik dopasuje widok boczny i odbicie. |
-| Osobny profil | [Ćma księżycowa](../src/auras/pixel/p09.js) | `mount: { profile: true }`. W `draw` obsłuż `profile`. |
+| Efekt wokół gracza | Szablon klasyczny | Pomiń `mount`. Silnik dopasuje widok boczny i odbicie. |
+| Osobny profil | Szablon klasyczny | `mount: { profile: true }`. W `draw` obsłuż `profile`. |
 | Ozdoba na biodrach | [Dziewięć ogonów](../src/auras/pixel/p01.js) | `back.nearOnly` pozwala zasłonić postać widzianą od tyłu. |
-| Skrzydła z ozdobą nad głową | [Skarabeusz słońca](../src/auras/pixel/p19.js) | `back.overhead` rozdziela ozdobę nad głową i skrzydła. Obsłuż `backLayer` o wartości `far` lub `near`. |
+| Skrzydła z ozdobą nad głową | Szablon klasyczny | `back.overhead` rozdziela ozdobę nad głową i skrzydła. Obsłuż `backLayer` o wartości `far` lub `near`. |
 
 `mount.back.pivot` jest odległością zaczepu od początku grafiki w pikselach w górę. `height` i opcjonalne `side` to ułamki wysokości postaci od 0 do 1. `nearOnly` i `overhead` wzajemnie się wykluczają. `mount.ground` określa promień lokalnej poświaty `under` w buforze 88 × 88. Dodatkowe podłoże mapy ma osobną warstwę 144 × 72.
 

@@ -5,7 +5,7 @@ import { ms, number } from './results.js';
 
 // Use the normal loader, including its integrity checks and any browser cache.
 export function createStartup(doc, now, catalog, runtime, monitor) {
-  const deck = ['p01', 'p15', 'p19', 'p01'].map((id) => catalog.get(id)).filter(Boolean);
+  const deck = ['p01', 'p01'].map((id) => catalog.get(id)).filter(Boolean);
   const rows = [];
   const canvas = doc.createElement('canvas');
   canvas.width = canvas.height = 256;
@@ -44,7 +44,7 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
         doc,
         now,
         deck
-          .slice(0, 2)
+          .slice(0, 1)
           .filter((p) => runtime.ready(p))
           .map((p) => ({ p, renderer: runtime.renderer(p) })),
         maps.filter((p) => runtime.ready(p)).map((p) => ({ p, renderer: runtime.renderer(p) })),

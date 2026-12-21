@@ -8,9 +8,10 @@ from browser import prepare
 
 def check(browser, root):
     errors = []
-    page = prepare(browser, errors, root, settings={"mapNick": False, "scale": 100})
+    page = prepare(browser, errors, root, settings={"mapNick": False, "scale": 100, "ground": False, "atmosphere": False})
     page.add_script_tag(path=str(Path(__file__).with_name("crowd.js")))
-    assert page.evaluate("setupCrowd", ["pixel", 20, 0]) == 20
+    groups = page.evaluate("setupCrowd", ["pixel", 20, 0])
+    assert groups == (20 if root else 1)
     page.wait_for_function("()=>{frame();return list.length===60}")
     page.evaluate("""()=>{
       const ui=document.querySelector('#doiua-aura-lab').shadowRoot
@@ -30,12 +31,12 @@ def check(browser, root):
       runFrames(95)
     }""")
     full = page.evaluate("memory()")
-    assert full["drawn"] == "20 / 20" and full["groups"] == "20"
+    assert full["drawn"] == "20 / 20" and full["groups"] == str(groups)
     assert page.evaluate("requestLog.length===3")
     after = page.evaluate("simulate();runFrames(412);memory()")
     print("baseline" if root else "current", full, "after crowd left", after)
     if not root:
-        assert full["buffers"] == "20" and after["buffers"] == "1"
+        assert full["buffers"] == str(groups) and after["buffers"] == "1"
         assert float(full["total"].split()[0].replace(",", ".")) < 6.0
         assert float(after["total"].split()[0].replace(",", ".")) < 0.4
         for i in range(3):

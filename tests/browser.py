@@ -137,8 +137,8 @@ if __name__ == "__main__":
         checkbox.uncheck()
         assert scale.input_value()=="145"
         assert not page.evaluate("requestLog.some(p=>p.endsWith('.webp'))")
-        select.select_option("p20")
-        assert page.evaluate("saved.id") == "p20"
+        select.select_option("p01")
+        assert page.evaluate("saved.id") == "p01"
         assert page.evaluate("render(1).layers") == 4
         page.evaluate("setBattle(true)")
         assert page.evaluate("render(1).layers") == 0
@@ -148,7 +148,7 @@ if __name__ == "__main__":
         page.evaluate("setHidden(false)")
         assert page.evaluate("render(1,false).layers") == 1
         assert page.evaluate("render(1).layers") == 4
-        select.select_option("p20")
+        select.select_option("p01")
         page.wait_for_function(
             "document.querySelector('#doiua-aura-lab').shadowRoot.querySelector('.status').textContent==='Podgląd aktywny.'"
         )
@@ -230,7 +230,7 @@ if __name__ == "__main__":
                     for m in expected
                 ]
 
-        verify_chat("rgb(255, 116, 140)")
+        verify_chat("rgb(255, 114, 48)")
         assert page.locator(".message-section").evaluate_all(
             "es=>es.every(e=>e.textContent==='Doiua: test wiadomości'&&getComputedStyle(e).color==='rgb(180, 170, 160)')"
         )
@@ -240,12 +240,15 @@ if __name__ == "__main__":
             "es=>es.every(e=>getComputedStyle(e).color==='rgb(180, 170, 160)')"
         )
         page.evaluate("rebuildChat()")
-        verify_chat("rgb(255, 116, 140)")
+        verify_chat("rgb(255, 114, 48)")
         select.select_option("p01")
         verify_chat("rgb(255, 114, 48)")
         assert page.locator("html").get_attribute("data-doiua-aura-nick") == "p01"
-        select.select_option("p20")
-        verify_chat("rgb(255, 116, 140)")
+        select.select_option("c12")
+        page.wait_for_function(READY)
+        page.evaluate("render()")
+        verify_chat("rgba(0, 0, 0, 0)")
+        assert "rgb(255, 89, 104)" in authors.first.evaluate("e=>getComputedStyle(e).backgroundImage")
         assert page.locator(".heroname .doiua-aura-nick").inner_text() == "Doiua (354p)"
         select.select_option("p01")
         verify_chat("rgb(255, 114, 48)")
@@ -268,13 +271,16 @@ if __name__ == "__main__":
         page.wait_for_function(
             "getComputedStyle(document.querySelector('#chat-main .author-section')).color==='rgb(255, 114, 48)'"
         )
-        select.select_option("p20")
-        verify_chat("rgb(255, 116, 140)")
+        select.select_option("c12")
+        page.wait_for_function(READY)
+        page.evaluate("render()")
+        verify_chat("rgba(0, 0, 0, 0)")
+        assert "rgb(255, 89, 104)" in authors.first.evaluate("e=>getComputedStyle(e).backgroundImage")
         page.wait_for_function(READY)
         close = page.locator("#doiua-aura-lab").locator(".close")
         close.click()
         assert page.evaluate("saved.open") == False
-        assert page.evaluate("render(1).layers") == 4
+        assert page.evaluate("render(1).layers") == 3
         toggle = page.locator("#doiua-aura-lab").locator(".toggle")
         b = toggle.bounding_box()
         page.mouse.move(b["x"] + 8, b["y"] + 8)
@@ -306,7 +312,7 @@ if __name__ == "__main__":
             "dist/lab.js",
             "dist/classic.js",
         ]
-        assert select.input_value() == "p20"
+        assert select.input_value() == "p01"
         assert page.evaluate("render(1).layers") == 4
 
         lab = page.locator("#doiua-aura-lab")

@@ -1,6 +1,13 @@
-# Aura Lab 0.29.0 — Margonem NI
+# Aura Lab 0.30.0 — Margonem NI
 
-Laboratorium zawiera **21 klasycznych aur pikselowych i 7 konturowych**. Działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare. Identyfikatory p01–p20, c07–c12 i ustawienia dotychczasowych aur zostają zachowane.
+W katalogu dostępnych jest **8 aur**. Jedyną klasyczną aurą pikselową jest **Dziewięć ogonów** (p01). Wszystkie siedem aur konturowych (c07–c13) zachowuje dotychczasowe ID i wygląd. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+
+## Zmiany w 0.30.0
+
+- Wycofano p02–p21 z katalogu, źródeł i modułów pobieranych przez instalator. Zapisany wybór nieobecnego wzoru wraca do p01. Wyłączona aura pozostaje wyłączona.
+- Silnik i [generator](docs/schemat-aur.md#efekty-dynamiczne) zachowują wszystkie mechanizmy ruchu, motywy podłoża i atmosfery. Nowe klasyczne wzory numeruj od p22.
+- Seria A/B dla p01 porównuje grupę mieszaną z grupą wspólnych ogonów. Test tłumu używa protokołu 3, aby wyników po zmianie wzorów nie porównywać ze starszym obciążeniem.
+- W teście WebGL 2 obie kopie renderera zachowują bufory wszystkich aktywnych podłoży w ramach danej próby.
 
 ## Zmiany w 0.29.0
 
@@ -73,7 +80,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.29.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.30.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -103,33 +110,11 @@ Domyślnie wszystkie cztery elementy są aktywne. Zachowana preferencja nicku ma
 
 ## Klasyczne aury pikselowe
 
-Kolejność w panelu jest taka sama jak w galerii koncepcji.
-
 | ID | Aura | Podłoże | Atmosfera właściciela |
 | --- | --- | --- | --- |
 | p01 | Dziewięć ogonów | Dziewięć ogników na bursztynowej pieczęci | Wędrujące płomienie i iskry |
-| p02 | Taniec karpi | Dwa karpie wśród fal | Ławice ryb i bąbelki |
-| p03 | Jeleń Gromu | Elektryczne pęknięcia | Błękitne błyskawice |
-| p04 | Papierowe żurawie | Rozeta złożona z kwadratów | Przelatujące żurawie |
-| p05 | Horyzont zdarzeń | Orbity zaćmienia | Krążące ciemne słońca |
-| p06 | Kartograf nieba | Róża wiatrów | Konstelacje i kompasy |
-| p07 | Lustrzany rozłam | Popękana tafla | Wirujące odłamki lustra |
-| p08 | Deszcz komet | Płonący krater | Ukośne smugi komet |
-| p09 | Ćma księżycowa | Księżycowe łuki | Ćmy w smugach światła |
-| p10 | Grzybowy dwór | Grzybowy krąg | Zarodniki i leśne ogniki |
-| p11 | Strażnicy lampionów | Złota rozeta | Wznoszące się lampiony |
-| p12 | Różany urok | Różana korona | Wirujące róże i płatki |
-| p13 | Osiem pieczęci | Osiem talizmanów | Pergaminy ze znakami |
-| p14 | Chór kryształów | Kryształowa gwiazda | Pryzmaty w snopach światła |
-| p15 | Szept głębin | Turkusowy wir | Meduzy i bąbelki |
-| p16 | Rubinowa talia | Cztery rubinowe karty | Obracające się karty |
-| p17 | Widmowa flota | Kompas i grzbiety fal | Żaglowce ze śladem na wodzie |
-| p18 | Kuźnia olbrzymów | Rozgrzana obręcz | Młoty i iskry |
-| p19 | Skarabeusz słońca | Złoty dysk | Skrzydlate skarabeusze i promienie |
-| p20 | Brama snów | Gwiaździsta pieczęć | Widmowe bramy i płatki kwiatów |
-| p21 | Skrzydła przesilenia | Słoneczny krąg | Płomienie i podmuchy wiatru |
 
-Warstwy przed postacią i za nią powstają w Canvas 2D. Dziewięć ogonów ma niskie mocowanie i pełny wachlarz widoczny od tyłu. Skrzydła Skarabeusza słońca wychodzą ze wspólnego punktu na plecach.
+Warstwy przed postacią i za nią powstają w Canvas 2D. Dziewięć ogonów ma niskie mocowanie i pełny wachlarz widoczny od tyłu.
 
 ### Tworzenie kolejnego motywu pikselowego
 
@@ -151,11 +136,11 @@ Dla klasycznych wzorów seria obejmuje własną aurę z podłożem i atmosferą 
 
 **Diagnostyka → Silnik → Pełny test silnika** wykonuje kolejno pięć etapów. Każdy można również uruchomić oddzielnie.
 
-1. **Start i obroty** mierzą pierwsze rysowanie oraz cztery kierunki ogonów i skrzydeł. Eksperyment WebGL 2 korzysta z osobnego płótna poza mapą.
-2. **Profil** mierzy parę podstawowych warstw każdego z 28 wzorów po rozgrzewce w trzech przebiegach po 120 chwil animacji. Oddzielnie liczy operacje rysowania. Pełny koszt ruchu i atmosfery sprawdzaj w symulacji A/B.
-3. **Spotkania i tłum** obejmują 50, 100 i 200 syntetycznych postaci. Każdą grupę sprawdzamy z jednym wzorem, z 20 wzorami, z obrotami, z obrotami i obrysami oraz przy różnym wzroście. Do każdego rozmiaru tłumu dochodzi próba sześciu konturów z jedną atmosferą. Łącznie daje to 18 prób. Cztery dodatkowe sceny odtwarzają krok jednej lub dwóch postaci. Dla porównywalności protokół 2 zachowuje klasyczne próby bez dodatkowego podłoża i atmosfery. Pełne warstwy są uwzględnione w symulacji A/B.
-4. **Symulacja A/B i GPU** rysuje w osobnym podglądzie te same postacie w układzie bez/z/z/bez. Okno gry pozostaje aktywne. Symulacja obejmuje brak przypisania, postój, krok, obrys, sylwetkę, podłoże, siedem atmosfer konturowych, Dziewięć ogonów i Skrzydła przesilenia z własnymi atmosferami, mieszane grupy 2/5/10/20/28/50/100/200 i wspólny wzór u 10/200 osób. Próby pełnego efektu porównują 1280×720, 1920×1080 i 2560×1440. Dodatkowy rozmiar klienta jest uwzględniany od 320×200 do 4 194 304 pikseli i 4096 px na bok, o ile nie powtarza jednego z powyższych.
-5. **Pamięć** obejmuje trzy cykle po 20 sekund zmian w grupie 28 postaci i 10 sekund z jedną aurą. Raport mierzy czas powrotu do jednego zestawu, pamięć powierzchni oraz osobno tablice geometrii. Jeśli przeglądarka udostępnia orientacyjny rozmiar sterty JS, dotyczy on całej strony. Próbki co około 200 ms mogą pominąć krótkie skoki.
+1. **Start i obroty** mierzą pierwsze rysowanie oraz cztery kierunki ogonów. Eksperyment WebGL 2 korzysta z osobnego płótna poza mapą.
+2. **Profil** mierzy parę podstawowych warstw każdego z 8 wzorów po rozgrzewce w trzech przebiegach po 120 chwil animacji. Oddzielnie liczy operacje rysowania. Pełny koszt ruchu i atmosfery sprawdzaj w symulacji A/B.
+3. **Spotkania i tłum** obejmują 50, 100 i 200 syntetycznych postaci. Każdą grupę sprawdzamy z jednym wzorem, z samym obrysem wokół animowanej postaci bez obrotów, z obrotami, z obrotami i obrysami oraz przy różnym wzroście. Do każdego rozmiaru tłumu dochodzi próba sześciu konturów z jedną atmosferą. Łącznie daje to 18 prób. Cztery dodatkowe sceny odtwarzają krok jednej lub dwóch postaci. Dla porównywalności protokół 3 zachowuje klasyczne próby bez dodatkowego podłoża i atmosfery. Pełne warstwy są uwzględnione w symulacji A/B.
+4. **Symulacja A/B i GPU** rysuje w osobnym podglądzie te same postacie w układzie bez/z/z/bez. Okno gry pozostaje aktywne. Symulacja obejmuje brak przypisania, postój, krok, obrys, sylwetkę, podłoże, siedem atmosfer konturowych, Dziewięć ogonów z własną atmosferą, mieszane grupy 2/5/10/20/8/50/100/200 i wspólny wzór u 10/200 osób. Próby pełnego efektu porównują 1280×720, 1920×1080 i 2560×1440. Dodatkowy rozmiar klienta jest uwzględniany od 320×200 do 4 194 304 pikseli i 4096 px na bok, o ile nie powtarza jednego z powyższych.
+5. **Pamięć** obejmuje trzy cykle po 20 sekund zmian w grupie 8 postaci i 10 sekund z jedną aurą. Raport mierzy czas powrotu do jednego zestawu, pamięć powierzchni oraz osobno tablice geometrii. Jeśli przeglądarka udostępnia orientacyjny rozmiar sterty JS, dotyczy on całej strony. Próbki co około 200 ms mogą pominąć krótkie skoki.
 
 ### Jak czytać symulację
 

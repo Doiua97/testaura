@@ -6,7 +6,7 @@ import { ms, mib } from './results.js';
 export function createTurns(canvas, now, catalog, runtime) {
   const cases = [],
     rows = [];
-  for (const id of ['p19', 'p01']) {
+  for (const id of ['p01']) {
     const p = catalog.get(id);
     if (!p || !runtime.ready(p)) continue;
     for (const turn of [false, true]) cases.push({ count: 4, patterns: [p], compass: true, turn });

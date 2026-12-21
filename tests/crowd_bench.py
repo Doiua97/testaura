@@ -81,10 +81,10 @@ def check(browser):
         walk = saved["benchmark"]["crowd"]["encounters"]
         assert "Ruch i spotkania • 4/4" in report and len(walk) == 4
         assert "ImageBitmap" in report and " | 0 / 288" in report
-        assert report.count("Spotkanie · dwa wzory") == run+1
+        assert report.count("Spotkanie · wspólne ogony z obrotami") == run+1
         for key, avg, low, high, p95, peak, new in walk:
-            assert key.startswith("walk2.") and 0 < avg <= high and low <= avg
-            assert p95 > 0 and peak > 0 and new in (144, 288)
+            assert key.startswith("walk3.") and 0 < avg <= high and low <= avg
+            assert p95 > 0 and peak > 0 and 0 < new <= 2 * 288, walk
         assert len(entries) == 18
         for key, avg, low, high, p95, peak, new in entries:
             count, mode = map(int, key.split("-"))

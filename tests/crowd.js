@@ -1,5 +1,5 @@
 window.setupCrowd = ([mode, N, run]) => {
-  const ids = [...Array.from({ length: 20 }, (_, i) => 'p' + String(i + 1).padStart(2, '0'))];
+  const ids = Array.from(document.querySelector('#doiua-aura-lab').shadowRoot.querySelectorAll('#aura-select option'), o => o.value).filter(id => /^p\d+$/.test(id));
   const same = mode === 'same';
 
   window.c = document.querySelector('#GAME_CANVAS');
@@ -11,16 +11,16 @@ window.setupCrowd = ([mode, N, run]) => {
   performance.now = () => clock;
   showOthers(N - 1);
   window.actors = [hero, ...extras];
-  const byPreset = Array.from({ length: 20 }, () => []);
-  for (let j = 20; j < 2000; j++) {
+  const byPreset = Array.from({ length: ids.length }, () => []);
+  for (let j = 20; j < 2000 + N * ids.length; j++) {
     let hash = 1;
     for (const char of String(j)) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
-    byPreset[(hash >>> 0) % 20].push(j);
+    byPreset[(hash >>> 0) % ids.length].push(j);
   }
   const heroIndex = ids.indexOf(saved.id);
   const others = ids.map((_, i) => i).filter((i) => i !== heroIndex);
   const all = [heroIndex, ...others];
-  // Permute the catalogue without repetitions in each group of 20.
+  // Permute the catalogue without repetitions across a group.
   const order = (i) => (i === 0 ? heroIndex : all[(i * [13, 11, 7][run % 3]) % all.length]);
   const cols = Math.ceil(Math.sqrt(N * 1.25)),
     rows = Math.ceil(N / cols);

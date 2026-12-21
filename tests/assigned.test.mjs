@@ -5,7 +5,7 @@ import { createMapAdapter } from '../src/integration/map.js';
 import { contours } from '../src/auras/contours.js';
 import { presets } from '../src/catalog.js';
 
-const other = presets[1];
+const other = { ...presets[0], id: 'fixture' };
 const pixel = presets.find((p) => p.kind === 'pixel');
 
 function fixture() {

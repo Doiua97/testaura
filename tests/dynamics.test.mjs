@@ -4,7 +4,7 @@ import { advance } from '../src/engine/motion.js';
 import { paintMotion } from '../src/engine/dynamics.js';
 import { validate } from '../tools/aura-schema.mjs';
 import { template } from '../tools/effects.mjs';
-import * as pixel from '../src/auras/pixel/p21.js';
+import * as pixel from '../src/auras/pixel/p01.js';
 import * as contour from '../src/auras/contour/c13.js';
 
 function setup(effects = template('all')) {
@@ -49,7 +49,7 @@ test('every non-empty combination validates for both rendering families', () => 
     assert.throws(
       () =>
         validate([
-          { file: 'p21.js', kind: 'pixel', module: { ...pixel, preset: { ...pixel.preset, effects } } },
+          { file: 'p01.js', kind: 'pixel', module: { ...pixel, preset: { ...pixel.preset, effects } } },
         ]),
       /effects/,
     );

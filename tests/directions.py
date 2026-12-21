@@ -15,5 +15,5 @@ if __name__ == "__main__":
         result = page.evaluate("verifyDirections()")
         print(result)
         assert not errors, errors
-        assert result["count"] == len(pixel_ids) and result["poses"] == result["wingPoses"] == 120 * 3 * 3 * 3
+        assert result["count"] == len(pixel_ids) and result["poses"] == 120 * 3 * 3 * 3
         browser.close()
