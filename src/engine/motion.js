@@ -1,6 +1,6 @@
 // Distance samples in map space survive camera movement and zoom. Store only
 // the last marks of each moving wearer in a circular buffer.
-const tile = 32;
+const tile = 32, empty = {};
 function deposit(s, trail, dx, dy, d, dt) {
   let step = trail.spacing - s.carry;
   while (step <= d) {
@@ -17,7 +17,7 @@ function deposit(s, trail, dx, dy, d, dt) {
 }
 
 export function advance(s, f, now, serial, body = true, sky = false) {
-  const fx = f.p.effects,
+  const fx = f.p.effects ?? empty,
     x = f.rx * tile,
     y = f.ry * tile;
   const id = f.hero.d?.id ?? f.hero.getId?.();
@@ -93,4 +93,19 @@ export function advance(s, f, now, serial, body = true, sky = false) {
     s.transformation = elapsed < duration ? elapsed / duration : -1;
   }
   return s;
+}
+
+// Keep the game clock separate from the shared animation cadence.
+export function createPoseClock() {
+  let actors = new WeakMap(), serial = 0;
+  return {
+    begin() { serial++; },
+    clear() { actors = new WeakMap(); },
+    track(f, ms) {
+      const state = advance(actors.get(f.hero), f, ms / 1000, serial, false, false);
+      actors.set(f.hero, state);
+      f.walking = state.stage === 'move';
+      f.idleSince = state.walked ? state.lastMove + 0.115 : state.start;
+    },
+  };
 }

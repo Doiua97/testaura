@@ -1,7 +1,7 @@
 export function clientNames({ win, doc, getEngine, state, catalog }) {
   let nickStyle = null;
   const palettes = Object.fromEntries(
-    [...catalog.values()].map((p) => [p.id, [p.c, p.light, p.metal, p.alt]]),
+    [...catalog.values()].map((p) => [p.id, [p.c, p.light, p.metal, p.art ? p.c : p.alt]]),
   );
   const nickEnabled = () => state.nick && catalog.has(state.id);
   const heroNick = () => String(getEngine()?.hero?.getNick?.() || getEngine()?.hero?.d?.nick || '');
@@ -210,12 +210,19 @@ export function clientNames({ win, doc, getEngine, state, catalog }) {
     const chatSelector = account
       ? '.new-chat-message .information-part .author-section[' + AUTHOR + '="' + account + '"]'
       : '';
-    const animated = account ? target + ',html[' + ATTR + '^="c"] ' + chatSelector : target;
+    const animated = account
+      ? [target, ...[...catalog.values()].filter(p => p.art || p.kind === 'contour')
+          .map(p => 'html[' + ATTR + '="' + p.id + '"] ' + chatSelector)].join(',')
+      : target;
+    // Keep NI's seven shadow bands. Only the fifth is the character accent.
+    // The marker is inserted by the verified character-tip callback, never by nick matching on the page.
+    rules.push(prefix + '.tip-wrapper:has(> .content .info-wrapper .nick .' + MARK + ')' +
+      '{box-shadow:0 0 0 1px #353131,0 0 0 2px #191311,0 0 0 3px #2b2727,0 0 0 4px #59595a,0 0 0 5px var(--al-chat-color),0 0 0 6px #5a585b,0 0 0 7px #2c2625!important}');
     rules.push(
       animated +
         '{background-image:var(--al-nick-gradient)!important;background-color:transparent!important;background-repeat:repeat!important;background-size:250% 100%!important;-webkit-background-clip:text!important;background-clip:text!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;filter:drop-shadow(0 1px 1px #110c18);animation:doiua-aura-nick-shine 2.8s linear infinite!important}',
       '@keyframes doiua-aura-nick-shine{from{background-position:0 0}to{background-position:250% 0}}',
-      animated
+      (account ? target + ',html[' + ATTR + '^="c"] ' + chatSelector : target)
         .split(',')
         .map((s) => s.replace('html[' + ATTR + ']', 'html[' + ATTR + '^="c"]'))
         .join(',') +
@@ -225,14 +232,9 @@ export function clientNames({ win, doc, getEngine, state, catalog }) {
     );
     if (account)
       rules.push(
-        'html[' +
-          ATTR +
-          '^="p"] ' +
-          '.new-chat-message .information-part .author-section[' +
-          AUTHOR +
-          '="' +
-          account +
-          '"]{color:var(--al-chat-color)!important;-webkit-text-fill-color:currentColor!important}',
+        ...[...catalog.values()].filter(p => p.kind === 'pixel' && !p.art)
+          .map(p => 'html[' + ATTR + '="' + p.id + '"] ' + chatSelector +
+            '{color:var(--al-chat-color)!important;-webkit-text-fill-color:currentColor!important}'),
       );
     nickStyle.textContent = rules.join('\n');
   }

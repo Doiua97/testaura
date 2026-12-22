@@ -3,7 +3,7 @@
 from pathlib import Path
 import os
 from playwright.sync_api import sync_playwright
-from browser import prepare
+from browser import prepare, pixel_ids
 
 
 def check(browser, root):
@@ -11,7 +11,7 @@ def check(browser, root):
     page = prepare(browser, errors, root, settings={"mapNick": False, "scale": 100, "ground": False, "atmosphere": False})
     page.add_script_tag(path=str(Path(__file__).with_name("crowd.js")))
     groups = page.evaluate("setupCrowd", ["pixel", 20, 0])
-    assert groups == (20 if root else 1)
+    assert groups == (20 if root else min(20, len(pixel_ids)))
     page.wait_for_function("()=>{frame();return list.length===60}")
     page.evaluate("""()=>{
       const ui=document.querySelector('#doiua-aura-lab').shadowRoot

@@ -1,17 +1,24 @@
-# Aura Lab 0.30.0 — Margonem NI
+# Aura Lab 0.31.0 — Margonem NI
 
-W katalogu dostępnych jest **8 aur**. Jedyną klasyczną aurą pikselową jest **Dziewięć ogonów** (p01). Wszystkie siedem aur konturowych (c07–c13) zachowuje dotychczasowe ID i wygląd. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+W katalogu dostępnych jest **18 aur**. Dziewięć ogonów (p01) i dziesięć wzorów Arkana II (p22–p31) tworzą grupę klasyczną. Siedem aur konturowych zachowuje identyfikatory c07–c13. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+
+## Zmiany w 0.31.0
+
+- Każda kompozycja z podglądu Arkana II ma osobne podłoże i własną atmosferę mapy. Atmosfera zależy wyłącznie od aury właściciela. Inne postacie zachowują swoje efekty lokalne i podłoża.
+- Ruch w czterech kierunkach, zatrzymanie i bieżąca klatka stroju sterują animacją. Gracze z takim samym wzorem i pozą korzystają ze wspólnych warstw. Kontur korzysta z maski stroju 32 × 48 px.
+- W nowych wzorach własny nick ma wspólny animowany gradient w HUD-zie, dymku i na czacie. Kolorowy pas ramki dymku własnej postaci przyjmuje główny kolor nicku. Po wyłączeniu tożsamości klient odzyskuje oryginalną ramkę.
+- Programy wzorów znajdują się w [katalogu klasycznym](src/auras/pixel). [Schemat tworzenia](docs/schemat-aur.md) opisuje warstwy i paletę. Test `python tests/arkana.py` sprawdza integrację przez instalator.
 
 ## Zmiany w 0.30.0
 
 - Wycofano p02–p21 z katalogu, źródeł i modułów pobieranych przez instalator. Zapisany wybór nieobecnego wzoru wraca do p01. Wyłączona aura pozostaje wyłączona.
-- Silnik i [generator](docs/schemat-aur.md#efekty-dynamiczne) zachowują wszystkie mechanizmy ruchu, motywy podłoża i atmosfery. Nowe klasyczne wzory numeruj od p22.
+- Silnik i [generator](docs/schemat-aur.md#efekty-dynamiczne) zachowują wszystkie mechanizmy ruchu, motywy podłoża i atmosfery.
 - Seria A/B dla p01 porównuje grupę mieszaną z grupą wspólnych ogonów. Test tłumu używa protokołu 3, aby wyników po zmianie wzorów nie porównywać ze starszym obciążeniem.
 - W teście WebGL 2 obie kopie renderera zachowują bufory wszystkich aktywnych podłoży w ramach danej próby.
 
 ## Zmiany w 0.29.0
 
-- [Siedem efektów dynamicznych](docs/schemat-aur.md#efekty-dynamiczne) można dowolnie łączyć w obu rodzinach aur. Wybierz je poleceniem `npm run aura:new -- p22 "Nazwa aury" --effects=trail,orbit,companion` lub uzupełnij `preset.effects` w pliku wzoru.
+- [Siedem efektów dynamicznych](docs/schemat-aur.md#efekty-dynamiczne) można dowolnie łączyć w obu rodzinach aur. Wybierz je poleceniem `npm run aura:new -- p32 "Nazwa aury" --effects=trail,orbit,companion` lub uzupełnij `preset.effects` w pliku wzoru.
 - **Skrzydła przesilenia** wykorzystują wszystkie mechanizmy. Rusz postacią, zmień kierunek i zatrzymaj się na około cztery sekundy. Wstęgi podążą za ruchem, a ptak przysiądzie przy ramieniu. Co 14 sekund pojawia się feniks.
 - **Lotos zimowej zorzy** łączy pięć mechanizmów z obrysem stroju. Płatki zaznaczają przebytą drogę, ognik towarzyszy postaci, a po zatrzymaniu rozchodzi się fala. Gwiazdy na mapie reagują wyłącznie na ruch właściciela. Lotos rozkwita co 12 sekund.
 - Atlas drobnych grafik jest wspólny dla danego wzoru. Historia ruchu należy do konkretnej postaci. Wcześniejsze 26 aur zachowuje wygląd i nie wymaga tych buforów.
@@ -19,7 +26,7 @@ W katalogu dostępnych jest **8 aur**. Jedyną klasyczną aurą pikselową jest 
 ## Zmiany w 0.28.0
 
 - [Schemat tworzenia aur](docs/schemat-aur.md) obejmuje wszystkie 20 aur klasycznych i 6 konturowych. Każdy wzór ma swój plik z paletą, opisem i doborem efektów.
-- Polecenie `npm run aura:new -- p22 "Nazwa aury"` tworzy szablon klasyczny. Użyj identyfikatora `c14` dla konturowego. `npm run aura:check` weryfikuje zestaw bez zapisywania wyników.
+- Polecenie `npm run aura:new -- p32 "Nazwa aury"` tworzy szablon klasyczny. Użyj identyfikatora `c14` dla konturowego. `npm run aura:check` weryfikuje zestaw bez zapisywania wyników.
 - Budowa generuje oba katalogi i przypisania efektów. Zachowano dotychczasowe ID, wygląd i ustawienia. Instalator pozostaje bez zmian.
 
 ## Zmiany w 0.27.0
@@ -80,7 +87,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.30.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.31.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -113,6 +120,16 @@ Domyślnie wszystkie cztery elementy są aktywne. Zachowana preferencja nicku ma
 | ID | Aura | Podłoże | Atmosfera właściciela |
 | --- | --- | --- | --- |
 | p01 | Dziewięć ogonów | Dziewięć ogników na bursztynowej pieczęci | Wędrujące płomienie i iskry |
+| p22 | Złoty cierń | Rozżarzone ciernie i złote kręgi | Słoneczne rozbłyski |
+| p23 | Serce lodowca | Promieniste pęknięcia lodu | Wirujące płatki śniegu |
+| p24 | Przysięga ostrzy | Miejsca uderzeń ostrzy i iskry | Deszcz mieczy |
+| p25 | Pętla pioruna | Wyładowania przy stopach | Błyskawice |
+| p26 | Oddech kniei | Zielona spirala i pędy | Liście niesione wiatrem |
+| p27 | Gwiezdny splot | Przecinające się orbity | Gwiazdozbiory i zaćmienia |
+| p28 | Błędne ogniki | Kręgi na wodzie | Ławica świetlistych ryb |
+| p29 | Serce rafy | Koralowce i muszle | Meduzy i bąbelki |
+| p30 | Straż sekund | Tarcza zegara | Krążące koła zębate |
+| p31 | Oko pustki | Wir i szczelina | Unoszące się oczy |
 
 Warstwy przed postacią i za nią powstają w Canvas 2D. Dziewięć ogonów ma niskie mocowanie i pełny wachlarz widoczny od tyłu.
 

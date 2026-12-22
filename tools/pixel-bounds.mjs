@@ -72,6 +72,8 @@ function* samples() {
   for (let n = 1; n <= 600; n++) yield n * 5113;
 }
 export function dimensions(p, draw) {
+  // Authored scenes use a fixed, clipped viewport and a common origin on all three planes.
+  if (p.art) return [112, 102, 112, 102];
   const { x, y, width, height, backWidth, backHeight } = pixelFrame;
   const padded = (v) => Math.ceil((v + 8) / 4) * 4;
   let visible = false;

@@ -6,9 +6,9 @@ import { createSky } from '../src/effects/map/sky.js';
 const palette = ['c', 'light', 'metal', 'alt', 'dark'];
 const parts = {
   ground:
-    'sun pool storm fold void compass mirror crater moon grove festival rose seal chord tide deck wake forge scarab gate',
+    'authored sun pool storm fold void compass mirror crater moon grove festival rose seal chord tide deck wake forge scarab gate',
   motif:
-    'flame fish bolt crane eclipse compass shard comet moth cap lamp rose charm prism jelly card ship hammer wing gate',
+    'sunburst snow sword leaf cog iris flame fish bolt crane eclipse compass shard comet moth cap lamp rose charm prism jelly card ship hammer wing gate',
   motion:
     'rise shoal strike fly orbit chart drift shower spore lantern petal chime deep deal fleet spark solar dream',
 };
@@ -49,7 +49,7 @@ export function validate(entries) {
       'name',
       ...palette,
       'effects',
-      ...(pixel ? ['mount', 'order'] : ['scene', 'accent']),
+      ...(pixel ? ['mount', 'order', 'art'] : ['scene', 'accent']),
     ]);
     if (p.effects !== undefined) checkEffects(p.effects, fields, check);
     check(p.kind === kind, 'kind');
@@ -94,8 +94,10 @@ export function validate(entries) {
     color(s.accent, 'scenery.accent');
     for (const [key, options] of Object.entries(parts))
       check(options.split(' ').includes(s[key]), 'scenery.' + key);
-    check(Number.isSafeInteger(s.count) && s.count > 0, 'scenery.count');
-    themes[p.id] = [s.tint, s.accent, s.ground, s.motif, s.motion, s.count];
+    if (p.art !== undefined) check(p.art === true && !p.mount, 'preset.art');
+    check((s.ground === 'authored') === !!p.art, 'scenery.ground');
+    if (!p.art) check(Number.isSafeInteger(s.count) && s.count > 0, 'scenery.count');
+    themes[p.id] = [s.tint, s.accent, s.ground, s.motif, s.motion, s.count ?? 0];
     pixels.push({ preset: p, draw });
   }
   // Resolve the actual named parts once, without a DOM, a game client or a second list of contour IDs.

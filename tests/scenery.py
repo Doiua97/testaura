@@ -20,7 +20,7 @@ with sync_playwright() as pw:
         for(const v of d)h=Math.imul(h^v,16777619);
         return h}
       for(const p of presets){
-        const f={group:{surface:null}}, seen=new Set();
+        const f={walking:true, facing:2, group:{surface:null}}, seen=new Set();
         for(let i=0;i<360;i++){
           const t=(i+.01)/30;
           r.sky(virtual,p,t,1408,792);

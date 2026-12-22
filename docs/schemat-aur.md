@@ -7,11 +7,11 @@ Każda aura ma jeden plik w `src/auras/pixel/` albo `src/auras/contour/`. Obie r
 Po `npm ci` uruchom jedno z poleceń, podstawiając wolne ID i nazwę.
 
 ```sh
-npm run aura:new -- p22 "Gwiezdny pył"
+npm run aura:new -- p32 "Gwiezdny pył"
 npm run aura:new -- c14 "Jadeitowa zima"
 ```
 
-Generator zapisze odpowiednio `src/auras/pixel/p22.js` lub `src/auras/contour/c14.js`. Chroni istniejący plik przed nadpisaniem. Podane identyfikatory są przykładami. Szablon daje działającą kompozycję startową. Dopasuj paletę, układ i animację przed wydaniem.
+Generator zapisze odpowiednio `src/auras/pixel/p32.js` lub `src/auras/contour/c14.js`. Chroni istniejący plik przed nadpisaniem. Podane identyfikatory są przykładami. Szablon daje działającą kompozycję startową. Dopasuj paletę, układ i animację przed wydaniem.
 
 | Element | Gdzie go określić | Co robi silnik |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Generator zapisze odpowiednio `src/auras/pixel/p22.js` lub `src/auras/contour/c1
 Wybierz mechanizmy podczas tworzenia wzoru. Każde polecenie poniżej tworzy osobny przykład. Użyj wolnego ID.
 
 ```sh
-npm run aura:new -- p22 "Gwiezdny pył" --effects=all
+npm run aura:new -- p32 "Gwiezdny pył" --effects=all
 npm run aura:new -- c14 "Jadeitowa zima" --effects=trail,orbit,companion
 ```
 
@@ -57,9 +57,17 @@ Zobacz [Lotos zimowej zorzy](../src/auras/contour/c13.js) z pięcioma mechanizma
 
 Silnik śledzi pozycję na mapie, więc przesunięcie kamery nie rysuje śladu. Po teleportacji, utracie widoczności lub zmianie wzoru zaczyna nową historię. Korzystaj ze wspólnego zegara i atlasu. Unikaj osobnych pętli animacji, odczytu pikseli i tworzenia płócien przy każdym kroku. W diagnostyce wybierz symulację A/B, aby zobaczyć także koszt warstw zależnych od ruchu. Profil pary warstw mierzy tylko wzór podstawowy.
 
+## Warstwy Arkana II
+
+Wzory p22–p31 używają `preset.art = true` i `scenery.ground = "authored"`. Przykładem jest [Serce lodowca](../src/auras/pixel/p23.js). Zachowaj pięć kolorów palety. Pole `c` wyznacza kolor wiodący nicku i kolorowy pas ramki dymku. Pola `motif`, `motion`, `tint` i `accent` opisują atmosferę właściciela.
+
+Funkcja `draw(z, pass, kit)` otrzymuje współrzędne względne. Początek leży 22 px nad stopami, w punkcie (56, 56) powierzchni 112 × 102 px. Warstwę `ground` rysuj pod postacią, `back` za nią, a `front` przed nią. Jeśli detal podłoża musi przechodzić przed innym elementem, uzależnij jego widoczność od `z.ground`. Silnik dodaje wspólny blask, ślad ruchu, falę po zatrzymaniu, cień, obrys i iskry.
+
+Korzystaj z czasu `z.t`, wektora ruchu `z.dx` i `z.dy`, flag `z.m`, `z.side`, `z.back` i siły impulsu `z.v`. W spoczynku `z.p` rośnie do 1,8 s i pozostaje na tej wartości do kolejnego impulsu. Używaj narzędzi [pixel-kit](../src/effects/pixel-kit.js). Warstwy są współdzielone, więc unikaj losowości zależnej od kolejności rysowania i stanu przechowywanego w module wzoru.
+
 ## Dane wspólne
 
-Eksportuj `preset` i `scenery`. Nazwa pliku odpowiada `preset.id`. Identyfikatory p02–p21 są wycofane. Nowym wzorom klasycznym nadawaj ID od p22. Stałe ID zachowaj przy zmianie nazwy, bo korzystają z niego zapisane ustawienia i przypisania. Pole `kind` to `pixel` dla p01, p02… lub `contour` dla c07, c08… Kolory zapisuj jako `#RRGGBB`. Silnik sam dodaje przezroczystość.
+Eksportuj `preset` i `scenery`. Nazwa pliku odpowiada `preset.id`. Identyfikatory p02–p21 są wycofane. Nowym wzorom klasycznym nadawaj ID od p32. Stałe ID zachowaj przy zmianie nazwy, bo korzystają z niego zapisane ustawienia i przypisania. Pole `kind` to `pixel` dla p01, p22… lub `contour` dla c07, c08… Kolory zapisuj jako `#RRGGBB`. Silnik sam dodaje przezroczystość.
 
 - `name` to nazwa w panelu. Paleta zawiera `c` (główny), `light` (światło), `metal`, `alt` i `dark`.
 - W klasycznych aurach `order` to unikalny numer od zera. Generator wybiera kolejny.

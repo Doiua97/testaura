@@ -10,10 +10,11 @@ window.verifyDirections = async () => {
   const group = { surface: null, head: 1 };
   function paint(p, facing, scale = 1, front = false) {
     const r = pix;
-    const f = { facing, scale, height: 48, self: false, group };
+    const f = { walking: true, facing, scale, height: 48, self: false, group };
     g.resetTransform();
     g.clearRect(0, 0, 320, 320);
     g.setTransform(scale, 0, 0, scale, 160, 192);
+    if (p.art && !front) r.ground(g, p, 1.72, f);
     r.paint(g, p, 1.72, front, f);
     return g.getImageData(0, 0, 320, 320).data;
   }

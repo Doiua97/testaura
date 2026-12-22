@@ -1,3 +1,5 @@
+import { createPixelEdge } from './pixel-edge.js';
+import { drawScene } from './pixel-scene.js';
 import { floorLayer, animateFloor } from '../effects/scenery/ground.js';
 import { createPixelSky } from '../effects/scenery/sky.js';
 import { configurePose, poseRoles } from './poses.js';
@@ -23,6 +25,7 @@ export function createRenderer(reserve) {
   }
   let tileClip;
   const outlines = createOutlines(buffer, reserve);
+  const edges = createPixelEdge(buffer, reserve);
   function createLayer(p, front) {
     const sizes = bounds[p.id],
       i = front ? 2 : 0;
@@ -31,6 +34,7 @@ export function createRenderer(reserve) {
     return { g: buffer(w, h), tick: -1 };
   }
   function setup(p) {
+    if (p.art) return { p, layers: [] };
     return { p, layers: [p.mount ? {} : createLayer(p, false), {}] };
   }
   function createPose(p, slot) {
@@ -181,6 +185,7 @@ export function createRenderer(reserve) {
   function ground(ctx, p, t, frame) {
     const group = frame.group;
     const active = (group.surface ??= pool.get(p.id, () => setup(p)));
+    if (p.art) return drawScene(ctx, active, t, frame, 2);
     const layer = (active.layers[2] ??= floorLayer(p));
     layer.idle = null;
     const fresh = updateLayer(active, layer, t, false, frame, animateFloor);
@@ -206,6 +211,11 @@ export function createRenderer(reserve) {
       if (group?.surface === null) group.surface = active;
     }
 
+    if (p.art) {
+      const fresh = drawScene(ctx, active, t, frame, Number(front));
+      if (!front && frame.hero) edges.draw(ctx, p, t, frame);
+      return fresh;
+    }
     const head = front ? frame.height / (spriteCell.height * frame.scale) : 0;
     // Very tall or short actors may need different cutouts in the same frame.
     // Keep an unmasked front for them instead of rebuilding it per actor.
@@ -269,7 +279,7 @@ export function createRenderer(reserve) {
     ground,
     sky: sky.paint,
     prepareSky: sky.prepare,
-    prepareActor: outlines.prepareActor,
+    prepareActor: (h, p, pack) => (p.art ? edges : outlines).prepareActor(h, p, pack),
     atlas: outlines.atlas,
     drawClassic: outline,
     stageClassic(f) {
@@ -289,10 +299,11 @@ export function createRenderer(reserve) {
       pool.clear();
       geometry.clear();
       outlines.clear();
+      edges.clear();
     },
     observe,
     fork: createRenderer,
-    geometryBytes: () => geometry.bytes() + sky.geometry(),
+    geometryBytes: () => geometry.bytes() + sky.geometry() + edges.geometry(),
     has: pool.has,
     prepare(p, time) {
       if (pool.has(p.id) || !pool.room()) return false;
@@ -309,9 +320,10 @@ export function createRenderer(reserve) {
       pool.prune(t);
       if (!pool.size()) geometry.clear();
       outlines.prune();
+      edges.prune();
     },
     bytes() {
-      return pool.bytes() + outlines.bytes() + sky.bytes();
+      return pool.bytes() + outlines.bytes() + sky.bytes() + edges.bytes();
     },
   };
 }

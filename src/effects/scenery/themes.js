@@ -2,4 +2,14 @@
 // Tint, accent, ground, motif, motion, ground symbol count.
 export const themes = {
   p01: ["#400e29","#ffae35","sun","flame","rise",9],
+  p22: ["#451519","#ff9b24","authored","sunburst","solar",0],
+  p23: ["#122a59","#7bdfff","authored","snow","drift",0],
+  p24: ["#41091c","#ff9328","authored","sword","shower",0],
+  p25: ["#171742","#6994ff","authored","bolt","strike",0],
+  p26: ["#052e24","#abef62","authored","leaf","petal",0],
+  p27: ["#231440","#ffc85e","authored","eclipse","chart",0],
+  p28: ["#04373c","#84dfff","authored","fish","shoal",0],
+  p29: ["#391431","#6affee","authored","jelly","deep",0],
+  p30: ["#361c19","#65f5d9","authored","cog","orbit",0],
+  p31: ["#21082e","#ffa887","authored","iris","rise",0],
 };

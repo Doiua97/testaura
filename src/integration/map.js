@@ -1,4 +1,5 @@
 import { paintMotion, paintReaction } from '../engine/dynamics.js';
+import { createPoseClock } from '../engine/motion.js';
 import { createFacing } from '../engine/facing.js';
 import { spriteCell } from '../engine/layout.js';
 import { samples } from '../engine/timing.js';
@@ -90,7 +91,7 @@ export function createMapAdapter({
     seen = new Set(),
     broken = new Set(),
     anchor = {};
-  const facing = createFacing();
+  const facing = createFacing(), poses = createPoseClock();
   const cadence = createCadence();
   const sample = samples(),
     cost = { scene: 0, pixel: 0, sky: 0 };
@@ -276,6 +277,7 @@ export function createMapAdapter({
     dynamics?.clear();
     dynamics = null;
     facing.clear();
+    poses.clear();
     approaches = new WeakMap();
     cadence.reset();
     slotPeak = pruneAt = 0;
@@ -491,11 +493,13 @@ export function createMapAdapter({
       if (detailed) metrics.signature = (metrics.signature + Math.imul(group.phase + 1, group.phase + 1)) | 0;
     }
     runtime.request(wanted);
+    poses.begin();
     let staged;
     const terrain = e.map.getOrder?.() ?? 0;
     for (let i = 0; i < metrics.drawn; i++) {
       const { f, back, front, ground } = slots[i];
       f.t = f.group.time;
+      if (f.p.art && !f.outlineOnly) poses.track(f, tm);
       const fx = f.p.effects;
       if (fx && !f.outlineOnly && runtime.dynamics) {
         const body = f.p.kind !== 'contour' || view.silhouette !== false;
@@ -549,7 +553,7 @@ export function createMapAdapter({
         f.pack = classicCount >= 16;
         // Only stage recognised actors. Keep unknown dynamic drawIcon sources
         // on the live path. The sprite crop always comes from drawIcon itself.
-        if (f.pack && f.renderer.stageClassic && (f.hero.img || f.hero.sprite)) f.renderer.stageClassic(f);
+        if (f.pack && !f.p.art && f.renderer.stageClassic && (f.hero.img || f.hero.sprite)) f.renderer.stageClassic(f);
         e.renderer.add(back, front);
       }
     }

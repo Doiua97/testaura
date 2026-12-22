@@ -46,6 +46,49 @@ export function symbol(g, motif, p, accent, phase) {
     box(w, x, y);
   }
   switch (motif) {
+    case 'sunburst':
+      for(let j=0;j<12;j++){
+        const u=j*Math.PI/6+f*.08,r=j%2?9:12;
+        line(b,0,0,Math.round(r*Math.sin(u)),Math.round(r*Math.cos(u)));
+      }
+      oval(b,0,0,7,7);oval(l,0,0,6,6);oval(d,0,0,5,5);gem(b,0,0,2,4);star(0,0);
+      break;
+    case 'snow':
+      for(let j=0;j<6;j++){
+        const u=j*Math.PI/3+f*.12;
+        const x=Math.round(11*Math.cos(u)),y=Math.round(11*Math.sin(u));
+        line(a,0,0,x,y);
+        for(const v of [-1,1])line(l,Math.round(.55*x),Math.round(.55*y),
+          Math.round(.82*x-v*.29*y),Math.round(.82*y+v*.29*x));
+      }
+      gem(w,0,0,2,3);
+      break;
+    case 'sword':
+      poly(d,-9,11,-4,1,3,-6,9,-2,-1,7);
+      poly(a,-9,11,-4,2,4,-6,7,-3,-2,6);
+      line(w,-8,10,5,-4);line(b,5,-5,10,-10);
+      line(l,0,-10,10,0);line(b,-1,-10,9,0);
+      gem(a,5,-5,3,3);star(3+f*3,-3+f*3);
+      break;
+    case 'leaf':
+      poly(d,-9,8,-9,-1,-5,-6,9,-10,8,2,3,7);
+      poly(a,-8,7,-7,-1,-4,-5,9,-10,-1,4);
+      poly(b,-8,7,9,-10,6,1,2,5);
+      line(l,-10,10,6,-6);line(d,0,0,5,0);line(d,-3,3,-3,-2);
+      star(5,-6+f);
+      break;
+    case 'cog':
+      for(let j=0;j<10;j++){
+        const u=j*Math.PI/5+f*.14;
+        box(a,Math.round(9*Math.cos(u))-1,Math.round(9*Math.sin(u))-1,3,3);
+      }
+      oval(a,0,0,9,9);oval(d,0,0,7,7);oval(l,0,0,6,6);oval(k,0,0,5,5);
+      line(b,0,0,3*f,-4);line(l,0,0,4,1);box(w,0,0);
+      break;
+    case 'iris':
+      gem(d,0,0,13,9);gem(a,0,0,12,7+f);gem(b,0,0,10,6+f);
+      oval(d,2*f,0,3,5+f);gem(k,2*f,0,2,5+f);box(w,2*f-2,-3,2,2);
+      break;
     case 'flame':
       poly(d, -1, 10, -8, 6, -6, -3, -4, 0, 3 * f, -12, 4, -3, 6, -6, 8, 4, 4, 9);
       poly(a, 0, 9, -6, 5, -4, -1, -2, 2, 3 * f, -9, 3, 1, 5, -1, 6, 6);
