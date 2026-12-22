@@ -8,7 +8,7 @@ import { bounds } from '../src/auras/pixel-bounds.js';
 import { contours, recipes } from '../src/auras/contours.js';
 import { themes } from '../src/effects/scenery/themes.js';
 import * as tails from '../src/auras/pixel/p01.js';
-import * as night from '../src/auras/contour/c12.js';
+import * as night from './fixture-contour.js';
 
 test('generated bindings include every source and retain its layer order', async () => {
   const data = await collect();

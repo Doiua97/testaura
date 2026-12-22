@@ -1,7 +1,7 @@
 import { collect } from './aura-schema.mjs';
 import { dimensions } from './pixel-bounds.mjs';
 import { build, transform } from 'esbuild';
-import { readFileSync as read, writeFileSync as write, mkdirSync } from 'node:fs';
+import { readFileSync as read, writeFileSync as write, mkdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
@@ -74,6 +74,7 @@ write(
 );
 mkdirSync('dist', { recursive: true });
 const files = {};
+if (!contours.length) rmSync('dist/map.js', { force: true });
 function hash(path) {
   const bytes = read(path);
   if (bytes.length > 2097152 || !bytes.length) throw Error('Size outside loader limits: ' + path);
@@ -82,8 +83,8 @@ function hash(path) {
 for (const [name, entry] of Object.entries({
   lab: 'lab/index',
   classic: 'engine/pixel',
-  map: 'engine/map',
-  pixel: 'engine/compat',
+  ...(contours.length ? { map: 'engine/map' } : {}),
+  pixel: contours.length ? 'engine/compat' : 'engine/pixel',
 })) {
   const outfile = 'dist/' + name + '.js';
   const output = await build({

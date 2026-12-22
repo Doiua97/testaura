@@ -17,7 +17,7 @@ export function validId(kind, id) {
     typeof id === 'string' &&
     (kind === 'pixel'
       ? /^p(?:0[1-9]|[1-9]\d+)$/.test(id)
-      : kind === 'contour' && /^c(?:0[1-9]|[1-9]\d+)$/.test(id))
+      : kind === 'contour' && !/^c(0[7-9]|1[0-3])$/.test(id) && /^c(?:0[1-9]|[1-9]\d+)$/.test(id))
   );
 }
 

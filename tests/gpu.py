@@ -19,10 +19,10 @@ def check(pw, enabled):
     page.goto("https://lab.invalid/")
     result = page.evaluate("""async()=>{
       const {createGpu}=await import('/src/lab/gpu.js');
-      const {contours}=await import('/src/auras/contours.js');
-      const {createMapRenderer}=await import('/src/engine/map.js');
-      const renderer=createMapRenderer();
-      const p=contours.find(p=>p.id==='c12');
+      const {presets}=await import('/src/catalog.js');
+      const {createRenderer}=await import('/src/engine/pixel.js');
+      const renderer=createRenderer();
+      const p=presets.find(p=>p.id==='p22');
       const probe=createGpu(document,()=>performance.now(),{renderer:()=>renderer,request(){}},p);
       try {
         for(let i=0;i<800;i++){

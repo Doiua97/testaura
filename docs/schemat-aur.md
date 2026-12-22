@@ -53,7 +53,7 @@ effects: {
 
 Wypełnij wszystkie ustawienia wybranego mechanizmu. Liczba obiektów musi być całkowita. Wartości dziesiętne w kodzie zapisuj z kropką. Generator i `npm run aura:check` korzystają z [tej samej specyfikacji](../tools/effects.mjs).
 
-Zobacz [Lotos zimowej zorzy](../src/auras/contour/c13.js) z pięcioma mechanizmami. Szablon z kompletem efektów tworzy opcja `--effects=all`. Paleta pochodzi z `preset`. Podstawowy wygląd mapy nadal opisuje `scenery`. Reakcja na ruch uzupełnia tę atmosferę tylko u właściciela. Wyłączenie podłoża ukrywa ślad i falę przy stopach. Tryb samego obrysu pomija wszystkie siedem efektów.
+Szablon z kompletem efektów tworzy opcja `--effects=all`. Paleta pochodzi z `preset`. Podstawowy wygląd mapy nadal opisuje `scenery`. Reakcja na ruch uzupełnia tę atmosferę tylko u właściciela. Wyłączenie podłoża ukrywa ślad i falę przy stopach. Tryb samego obrysu pomija wszystkie siedem efektów.
 
 Silnik śledzi pozycję na mapie, więc przesunięcie kamery nie rysuje śladu. Po teleportacji, utracie widoczności lub zmianie wzoru zaczyna nową historię. Korzystaj ze wspólnego zegara i atlasu. Unikaj osobnych pętli animacji, odczytu pikseli i tworzenia płócien przy każdym kroku. W diagnostyce wybierz symulację A/B, aby zobaczyć także koszt warstw zależnych od ruchu. Profil pary warstw mierzy tylko wzór podstawowy.
 
@@ -67,7 +67,7 @@ Korzystaj z czasu `z.t`, wektora ruchu `z.dx` i `z.dy`, flag `z.m`, `z.side`, `z
 
 ## Dane wspólne
 
-Eksportuj `preset` i `scenery`. Nazwa pliku odpowiada `preset.id`. Identyfikatory p02–p21 są wycofane. Nowym wzorom klasycznym nadawaj ID od p32. Stałe ID zachowaj przy zmianie nazwy, bo korzystają z niego zapisane ustawienia i przypisania. Pole `kind` to `pixel` dla p01, p22… lub `contour` dla c07, c08… Kolory zapisuj jako `#RRGGBB`. Silnik sam dodaje przezroczystość.
+Eksportuj `preset` i `scenery`. Nazwa pliku odpowiada `preset.id`. Identyfikatory p02–p21 i c07–c13 są wycofane. Nowym wzorom klasycznym nadawaj ID od p32. Stałe ID zachowaj przy zmianie nazwy, bo korzystają z niego zapisane ustawienia i przypisania. Pole `kind` to `pixel` dla p01, p22… lub `contour` dla c07, c08… Kolory zapisuj jako `#RRGGBB`. Silnik sam dodaje przezroczystość.
 
 - `name` to nazwa w panelu. Paleta zawiera `c` (główny), `light` (światło), `metal`, `alt` i `dark`.
 - W klasycznych aurach `order` to unikalny numer od zera. Generator wybiera kolejny.
@@ -109,13 +109,13 @@ Wybierz po jednej wartości z każdej kolumny. Możesz łączyć elementy różn
 
 | Przykład | Podłoże `ground` | Sylwetka `decoration` | Atmosfera `sky` |
 | --- | --- | --- | --- |
-| [Smok z jadeitu](../src/auras/contour/c07.js) | palace | dragon | jade |
-| [Spojrzenie Otchłani](../src/auras/contour/c08.js) | rift | gaze | abyss |
-| [Korona szronu](../src/auras/contour/c09.js) | winter | frost | ice |
-| [Jedwabne sny](../src/auras/contour/c10.js) | garden | silk | garden |
-| [Przysięga serafina](../src/auras/contour/c11.js) | holy | seraph | light |
-| [Książę nocy](../src/auras/contour/c12.js) | blood | nocturne | night |
-| [Lotos zimowej zorzy](../src/auras/contour/c13.js) | winter | silk | ice |
+| Smok z jadeitu (archiwalna) | palace | dragon | jade |
+| Spojrzenie Otchłani (archiwalna) | rift | gaze | abyss |
+| Korona szronu (archiwalna) | winter | frost | ice |
+| Jedwabne sny (archiwalna) | garden | silk | garden |
+| Przysięga serafina (archiwalna) | holy | seraph | light |
+| Książę nocy (archiwalna) | blood | nocturne | night |
+| Lotos zimowej zorzy (archiwalna) | winter | silk | ice |
 
 Przykładowe połączenie lodowego podłoża, motyli i jadeitowej atmosfery
 

@@ -502,7 +502,7 @@ export function createMapAdapter({
       if (f.p.art && !f.outlineOnly) poses.track(f, tm);
       const fx = f.p.effects;
       if (fx && !f.outlineOnly && runtime.dynamics) {
-        const body = f.p.kind !== 'contour' || view.silhouette !== false;
+        const body = view.silhouette !== false;
         const sky = f.self && view.atmosphere !== false && fx.atmosphere;
         if (
           sky ||
@@ -549,6 +549,7 @@ export function createMapAdapter({
           ground.order = terrain + 0.02;
           e.renderer.add(ground);
         }
+        if (view.silhouette === false) continue;
         f.unscaled = zoom === 1;
         f.pack = classicCount >= 16;
         // Only stage recognised actors. Keep unknown dynamic drawIcon sources

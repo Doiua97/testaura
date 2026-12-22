@@ -75,8 +75,7 @@ if __name__ == "__main__":
         assert sorted(expected) == sorted(pixel_ids)
         assert groups == [
             ["Aury pikselowe", expected],
-            ["Aury konturowe", contour_ids],
-        ], groups
+        ] + ([["Aury konturowe", contour_ids]] if contour_ids else []), groups
         assert select.input_value() == "p01"
         assert (
             json.loads((ROOT / "manifest.json").read_text())["version"]
@@ -244,11 +243,11 @@ if __name__ == "__main__":
         select.select_option("p01")
         verify_chat("rgb(255, 114, 48)")
         assert page.locator("html").get_attribute("data-doiua-aura-nick") == "p01"
-        select.select_option("c12")
+        select.select_option("p22")
         page.wait_for_function(READY)
         page.evaluate("render()")
         verify_chat("rgba(0, 0, 0, 0)")
-        assert "rgb(255, 89, 104)" in authors.first.evaluate("e=>getComputedStyle(e).backgroundImage")
+        assert "rgb(255, 189, 40)" in authors.first.evaluate("e=>getComputedStyle(e).backgroundImage")
         assert page.locator(".heroname .doiua-aura-nick").inner_text() == "Doiua (354p)"
         select.select_option("p01")
         verify_chat("rgb(255, 114, 48)")
@@ -271,16 +270,16 @@ if __name__ == "__main__":
         page.wait_for_function(
             "getComputedStyle(document.querySelector('#chat-main .author-section')).color==='rgb(255, 114, 48)'"
         )
-        select.select_option("c12")
+        select.select_option("p22")
         page.wait_for_function(READY)
         page.evaluate("render()")
         verify_chat("rgba(0, 0, 0, 0)")
-        assert "rgb(255, 89, 104)" in authors.first.evaluate("e=>getComputedStyle(e).backgroundImage")
+        assert "rgb(255, 189, 40)" in authors.first.evaluate("e=>getComputedStyle(e).backgroundImage")
         page.wait_for_function(READY)
         close = page.locator("#doiua-aura-lab").locator(".close")
         close.click()
         assert page.evaluate("saved.open") == False
-        assert page.evaluate("render(1).layers") == 3
+        assert page.evaluate("render(1).layers") == 4
         toggle = page.locator("#doiua-aura-lab").locator(".toggle")
         b = toggle.bounding_box()
         page.mouse.move(b["x"] + 8, b["y"] + 8)

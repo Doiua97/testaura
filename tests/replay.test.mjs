@@ -93,7 +93,7 @@ test('complete simulation has matched callbacks, a single sky, no other players 
   );
   assert.equal(
     data.breakdown.rows.length,
-    contours.length + 2 + presets.filter((p) => p.effects && p.id !== 'p01').length,
+    contours.length + 3 + presets.filter((p) => p.effects && p.id !== 'p01').length,
   );
   assert.ok(data.rows.every((row) => row.worstJS.gap === 17 && row.worstGap.frame === 1));
   const lines = [];

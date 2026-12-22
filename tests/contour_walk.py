@@ -2,7 +2,12 @@
 
 import os
 from playwright.sync_api import sync_playwright
-from browser import prepare
+from browser import prepare, contour_ids
+
+if not set(["c07","c08","c09","c10","c11","c12"]).issubset(contour_ids):
+    print("SKIP historical c07–c12 catalogue not installed")
+    raise SystemExit(0)
+
 
 CHECK = """async () => {
   const {createMapRenderer} = await import('/dist/map.js');

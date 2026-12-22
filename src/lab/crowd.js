@@ -4,7 +4,7 @@ import { regression } from './operations.js';
 import { number, mib } from './results.js';
 
 // Freeze the workload across catalogue additions. Bump the protocol if the work changes.
-const protocol = 3,
+const protocol = 4,
   warm = 24,
   frames = 48,
   runs = 3;
@@ -25,7 +25,7 @@ export function scenarios(catalog) {
   );
 }
 export function mapScenarios(catalog) {
-  const themes = ['c07', 'c08', 'c09', 'c10', 'c11', 'c12'].map((id) => catalog.get(id));
+  const themes = ['p22', 'p23', 'p24', 'p25', 'p26', 'p27'].map((id) => catalog.get(id));
   if (!themes.every(Boolean)) return [];
   return [50, 100, 200].map((count, j) => ({
     key: count + '-5',
@@ -33,7 +33,7 @@ export function mapScenarios(catalog) {
     count,
     turn: true,
     patterns: themes.slice(j * 2).concat(themes.slice(0, j * 2)),
-    label: count + ' · 6 konturów i mapa',
+    label: count + ' · 6 aur Arkana i mapa',
   }));
 }
 export function layersFor(test, canvas, runtime, sheet) {
@@ -132,10 +132,10 @@ export function layersFor(test, canvas, runtime, sheet) {
         m.own !== 1 ||
         m.painted !== count ||
         m.paintedGroups !== distinct ||
-        m.layerDraws !== 2 * count ||
+        m.layerDraws !== (mode === 5 ? 3 : 2) * count ||
         m.skipped ||
         probes !== pixelWearers ||
-        queue.length !== 2 * count + Number(mode === 5) ||
+        queue.length !== (mode === 5 ? 3 * count + 1 : 2 * count) ||
         (mode === 5 && (m.skies !== 1 || m.skyId !== people[0].pattern.id)) ||
         (walking && m.outlines.hits + m.outlines.misses !== count) ||
         m.level !== (encounter || test.compass ? 0 : 1)
@@ -163,7 +163,7 @@ function result(test, passes, generated, peak, geo) {
     p99: times.slice().sort((a, b) => a - b)[Math.ceil(times.length * 0.99) - 1],
     max: Math.max(...times),
     over: times.filter((t) => t > 1000 / 60).length,
-    draws: 2 * test.count * times.length,
+    draws: (test.mode === 5 ? 3 : 2) * test.count * times.length,
     generated: generated.reduce((a, b) => a + b, 0),
     burst: p95(generated),
     peak,
@@ -344,7 +344,7 @@ export function crowdReport(lines, rows, previous) {
       frames +
       ' klatek)',
     '1080 × 850 • zegar 60 Hz • pikselowe 100% • tempo zrównoważone • obrysy na klatkach 32 × 48 w próbie z obrotami i obrysami',
-    '6 konturów i mapa obejmuje podłoże, ruch postaci i jedną atmosferę. Licznik warstw dotyczy postaci.',
+    '6 aur Arkana i mapa obejmuje podłoże, ruch postaci i jedną atmosferę. Licznik warstw dotyczy postaci.',
     'Czas JS sceny i warstw w ms. Mediany średnich i P95, maksimum ze 144 klatek. Płótno testowe wyłączone z pamięci.',
     'Postacie i tryb | wzory | średnia (zakres) / P95 / P99 / maks. | >16,67 ms | nowe / rysowane / P95 nowych | szczyt MiB / geometria KiB',
   );

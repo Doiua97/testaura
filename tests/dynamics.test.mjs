@@ -5,7 +5,7 @@ import { paintMotion } from '../src/engine/dynamics.js';
 import { validate } from '../tools/aura-schema.mjs';
 import { template } from '../tools/effects.mjs';
 import * as pixel from '../src/auras/pixel/p01.js';
-import * as contour from '../src/auras/contour/c13.js';
+import * as contour from './fixture-contour.js';
 
 function setup(effects = template('all')) {
   const f = { hero: { d: { id: 3 } }, p: { ...pixel.preset, effects }, scale: 1, rx: 0, ry: 0, ground: true };

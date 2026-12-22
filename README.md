@@ -1,13 +1,20 @@
-# Aura Lab 0.31.0 — Margonem NI
+# Aura Lab 0.32.0 — Margonem NI
 
-W katalogu dostępnych jest **18 aur**. Dziewięć ogonów (p01) i dziesięć wzorów Arkana II (p22–p31) tworzą grupę klasyczną. Siedem aur konturowych zachowuje identyfikatory c07–c13. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+Katalog obejmuje **11 aur pikselowych**. Są to Dziewięć ogonów i dziesięć wzorów Arkana II. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+
+## Zmiany w 0.32.0
+
+- Wycofano c07–c13 z katalogu i symulacji. Zapisany wybór wycofanej aury wraca do p01. Wyłączona aura pozostaje wyłączona. Obrys dopasowany do klatki stroju pozostaje dostępny.
+- Gdy katalog konturowy jest pusty, instalator i pakiet zgodności korzystają wyłącznie z modułu pikselowego. Receptury w narzędziach do tworzenia aur pozostają dostępne do dalszych prac.
+- Próba mapy w teście tłumu używa sześciu wzorów Arkana II i zlicza osobno podłoże. Protokół 4 oddziela te wyniki od wcześniejszych prób.
 
 ## Zmiany w 0.31.0
 
 - Każda kompozycja z podglądu Arkana II ma osobne podłoże i własną atmosferę mapy. Atmosfera zależy wyłącznie od aury właściciela. Inne postacie zachowują swoje efekty lokalne i podłoża.
 - Ruch w czterech kierunkach, zatrzymanie i bieżąca klatka stroju sterują animacją. Gracze z takim samym wzorem i pozą korzystają ze wspólnych warstw. Kontur korzysta z maski stroju 32 × 48 px.
 - W nowych wzorach własny nick ma wspólny animowany gradient w HUD-zie, dymku i na czacie. Kolorowy pas ramki dymku własnej postaci przyjmuje główny kolor nicku. Po wyłączeniu tożsamości klient odzyskuje oryginalną ramkę.
-- Programy wzorów znajdują się w [katalogu klasycznym](src/auras/pixel). [Schemat tworzenia](docs/schemat-aur.md) opisuje warstwy i paletę. Test `python tests/arkana.py` sprawdza integrację przez instalator.
+- Programy wzorów znajdują się w [katalogu klasycznym](src/auras/pixel). [Schemat tworzenia](docs/schemat-aur.md) opisuje warstwy i paletę. Test `python tests/arkana.py
+python tests/retired.py` sprawdza integrację przez instalator.
 
 ## Zmiany w 0.30.0
 
@@ -87,32 +94,20 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.31.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.32.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
 - **Symulacja** przypisuje pozostałym graczom losowe wzory lub ten sam wzór co własnej postaci. Na prawym końcu suwaka uwzględnia wszystkich widocznych. Przypisania i podgląd obrysu są tymczasowe.
 - Przycisk i nagłówek okna można przeciągać. Ukryty przycisk przywrócisz z menu Tampermonkey.
 
-## Aury konturowe
-
-Wybierz wzór w grupie **Aury konturowe**. W zakładce **Symulacja** możesz również przydzielić innym graczom losowe kontury albo wzory z obu grup.
-
-| ID | Sylwetka | Efekt mapy |
-| --- | --- | --- |
-| c07 | Smok z jadeitu | Szlak smoka |
-| c08 | Spojrzenie Otchłani | Szczeliny Otchłani |
-| c09 | Korona szronu | Lodowy rozkwit |
-| c10 | Jedwabne sny | Ogród na wietrze |
-| c11 | Przysięga serafina | Katedra światła |
-| c12 | Książę nocy | Karmazynowy przypływ |
-| c13 | Lotos zimowej zorzy | Płatki zorzy |
+## Warstwy aury
 
 Domyślnie wszystkie cztery elementy są aktywne. Zachowana preferencja nicku ma pierwszeństwo.
 
 - **Sylwetka** łączy ruchomy ornament i obrys aktualnej klatki postaci. Podgląd „Sam obrys postaci” tymczasowo pomija ozdoby, podłoże i atmosferę.
 - **Podłoże** porusza się ze stopami gracza. Każdy gracz ma własne położenie, a osoby z takim samym wzorem współdzielą animację.
-- **Atmosfera** jest przypisana do własnej aury pikselowej lub konturowej. Animacja trwa również podczas zmiany klatki stroju i przesuwania kamery. Tryb samego obrysu, ukrycie postaci przez klienta i walka nadal wyłączają tę warstwę. Silnik nie przygotowuje atmosfer mijanych graczy.
+- **Atmosfera** jest przypisana do własnej aury pikselowej. Animacja trwa również podczas zmiany klatki stroju i przesuwania kamery. Tryb samego obrysu, ukrycie postaci przez klienta i walka nadal wyłączają tę warstwę. Silnik nie przygotowuje atmosfer mijanych graczy.
 - **Tożsamość** korzysta z palety wybranej aury na czacie, w HUD-zie i w dymku własnej postaci. Symulacja innych graczy dotyczy tylko mapy.
 
 ## Klasyczne aury pikselowe
@@ -232,7 +227,7 @@ Gdy `mount.back.overhead` jest włączone, warstwa `far` służy wyłącznie ozd
 
 Ten adapter jest testowany w repozytorium jako część do późniejszej integracji. Nie jest ładowany w instalatorze laboratoryjnym. Nie nawiązuje połączenia z PA ani nie zapisuje przydziałów.
 
-Punktem wejścia jest `createEngine({ loadModule, notify, requestIdle, cancelIdle, clock })`. Opcjonalne funkcje bezczynności odpowiadają metodom przeglądarki, a zegar zwraca milisekundy. Jeśli lista nadchodzących postaci jest znana wcześniej, host może wywołać `scene.prepare(actors, hero)`. Drugi argument wskazuje lokalną postać, dla której można przygotować atmosferę. Bez niego `scene.prepare(actors)` przygotowuje tylko warstwy postaci i ich pozy. Silnik ustala aktywną atmosferę z bieżącego przypisania lokalnej postaci podczas rysowania. Przy zmianie sceny wywołaj `scene.reset()`, aby anulować przygotowanie. Host mapuje klucz `pixel` na `dist/classic.js` z funkcją `createRenderer`, a klucz `map` na `dist/map.js` z funkcją `createMapRenderer`. Plik `dist/pixel.js` służy wyłącznie do zgodności ze starszymi instalatorami. Adapter mapy otrzymuje `resolve(actor, self)`. Dane przypisań są odczytywane lokalnie poza żądaniami sieciowymi podczas rysowania.
+Punktem wejścia jest `createEngine({ loadModule, notify, requestIdle, cancelIdle, clock })`. Opcjonalne funkcje bezczynności odpowiadają metodom przeglądarki, a zegar zwraca milisekundy. Jeśli lista nadchodzących postaci jest znana wcześniej, host może wywołać `scene.prepare(actors, hero)`. Drugi argument wskazuje lokalną postać, dla której można przygotować atmosferę. Bez niego `scene.prepare(actors)` przygotowuje tylko warstwy postaci i ich pozy. Silnik ustala aktywną atmosferę z bieżącego przypisania lokalnej postaci podczas rysowania. Przy zmianie sceny wywołaj `scene.reset()`, aby anulować przygotowanie. Host mapuje klucz `pixel` na `dist/classic.js` z funkcją `createRenderer`. Przy aktywnych wzorach konturowych klucz `map` wskazuje `dist/map.js` z funkcją `createMapRenderer`. Plik `dist/pixel.js` służy wyłącznie do zgodności ze starszymi instalatorami. Adapter mapy otrzymuje `resolve(actor, self)`. Dane przypisań są odczytywane lokalnie poza żądaniami sieciowymi podczas rysowania.
 
 ## Budowa i testy
 
@@ -244,7 +239,8 @@ npm run build
 npm test
 python tests/browser.py
 python tests/dynamics.py
-python tests/map_effects.py
+python tests/arkana.py
+python tests/retired.py
 python tests/scenery.py
 python tests/scenery_crowd.py
 python tests/edge.py

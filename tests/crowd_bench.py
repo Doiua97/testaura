@@ -89,13 +89,14 @@ def check(browser):
         for key, avg, low, high, p95, peak, new in entries:
             count, mode = map(int, key.split("-"))
             assert low <= avg <= high and avg > 0 and p95 > 0 and peak > 0
-            assert 0 < new < count * 288 and (mode != 0 or new == 144)
-            assert f" / {count*288} / " in report
+            draws = count * (432 if mode == 5 else 288)
+            assert 0 < new < draws and (mode != 0 or new == 144)
+            assert f" / {draws} / " in report
         if run:
             assert [(r[0], r[5], r[6]) for r in entries] == expected
         else:
             expected = [(r[0], r[5], r[6]) for r in entries]
-        assert page.evaluate("requestLog.length===4")
+        assert page.evaluate("requestLog.length===3 && !requestLog.includes('dist/map.js')")
         lab.locator("#crowd-test").click()
         page.evaluate("step()")
         lab.locator("#bench-stop").click()

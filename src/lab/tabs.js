@@ -1,3 +1,4 @@
+import { contours } from '../auras/contours.js';
 import { diagnostics } from './diagnostics.js';
 export function tabs({
   panel,
@@ -47,6 +48,7 @@ export function tabs({
     ['mixed', 'Losowe • wszystkie'],
     ['same', 'Taka jak moja'],
   ]) {
+    if (!contours.length && (key === 'contour' || key === 'mixed')) continue;
     const opt = el('option', '', text);
     opt.value = key;
     mode.append(opt);

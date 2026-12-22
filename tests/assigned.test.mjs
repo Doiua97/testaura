@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAssignedScene } from '../src/integration/assigned.js';
 import { createMapAdapter } from '../src/integration/map.js';
-import { contours } from '../src/auras/contours.js';
 import { presets } from '../src/catalog.js';
 
 const other = { ...presets[0], id: 'fixture' };
@@ -140,7 +139,7 @@ test('approaching actors warm a pattern once without fetching anything off scree
 test('only the local account controls the sky, independent of arrivals and outfit loading', () => {
   const { options, hero, others, render } = fixture();
   const skies = [], warm = [];
-  const [own, remote] = contours;
+  const [, own, remote] = presets;
   const assignments = new Map([['222', remote]]);
   const renderer = options.runtime.renderer();
   renderer.sky = (g, p, t) => skies.push([p.id, t]);
@@ -161,7 +160,7 @@ test('only the local account controls the sky, independent of arrivals and outfi
   assert.deepEqual(warm, [[[own.id], true], [[remote.id], false]]);
   render(scene);
   others[0].getCharacterLeft = () => 40;
-  assignments.set('222', contours[5]);
+  assignments.set('222', presets[5]);
   hero.imgLoaded = false;
   render(scene);
   hero.imgLoaded = true;

@@ -1,4 +1,9 @@
 from browser import prepare, ROOT, READY, contour_ids
+
+if not set(["c07","c08","c09","c10","c11","c12"]).issubset(contour_ids):
+    print("SKIP historical c07–c12 catalogue not installed")
+    raise SystemExit(0)
+
 from playwright.sync_api import sync_playwright
 import os,json
 

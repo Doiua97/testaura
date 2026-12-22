@@ -17,7 +17,7 @@ export function start(host) {
   const groups = [
     ['Aury pikselowe', presets],
     ['Aury konturowe', contours],
-  ];
+  ].filter(([, items]) => items.length);
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   const saved = host.load() || {};
   const state = {

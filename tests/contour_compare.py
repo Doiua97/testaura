@@ -4,7 +4,12 @@ import json
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from browser import ROOT
+from browser import ROOT, contour_ids
+
+if not set(["c07","c08","c09","c10","c11","c12"]).issubset(contour_ids):
+    print("SKIP historical c07–c12 catalogue not installed")
+    raise SystemExit(0)
+
 
 baseline = Path(os.environ["BASELINE"]).resolve()
 assert baseline != ROOT.resolve()

@@ -1,16 +1,15 @@
 window.verifyDynamics = async () => {
   const { createEngine } = await import('/src/engine/index.js');
   const { createMapAdapter } = await import('/src/integration/map.js');
-  const { presets } = await import('/src/catalog.js'),
-    { contours } = await import('/src/auras/contours.js');
+  const { presets } = await import('/src/catalog.js');
   const {template} = await import('/tools/effects.mjs');
   const pixel = { ...presets.find((p) => p.id === 'p01'), effects: template('all') },
-    contour = contours.find((p) => p.id === 'c13');
+    second = { ...presets.find(p => p.art), effects: {...pixel.effects, trail: {...pixel.effects.trail, count:14}} };
   const runtime = createEngine({
     loadModule: (id) => import('/dist/' + (id === 'pixel' ? 'classic' : 'map') + '.js'),
   });
-  runtime.request([pixel, contour]);
-  for (let i = 0; i < 200 && (!runtime.ready(pixel) || !runtime.ready(contour)); i++)
+  runtime.request([pixel, second]);
+  for (let i = 0; i < 200 && (!runtime.ready(pixel) || !runtime.ready(second)); i++)
     await new Promise((r) => setTimeout(r, 10));
   const check = (test, why) => {
     if (!test) throw Error(why);
@@ -70,7 +69,7 @@ window.verifyDynamics = async () => {
       return h;
     }
   }
-  const sources = [pixel, contour],
+  const sources = [pixel, second],
     keys = Object.keys(pixel.effects);
   function paint(p, effects, tick) {
     scene.reset();

@@ -121,6 +121,10 @@ for (let i=1; i<20; i++) {
   const id = "fixture" + i;
   baseline.set(id, { ...presets[0], id, c: "#" + (0xff0010+i).toString(16) });
 }
+for (let i=0; i<6; i++) {
+  const id = 'c' + (90 + i);
+  baseline.set(id, { ...presets[i + 1], kind: 'contour', id });
+}
 const cases = scenarios(baseline, 1280, 720);
 test('all declared costume sheets are actually used', () => {
   for (const c of cases.filter((c) => c.styles)) {

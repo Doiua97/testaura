@@ -23,13 +23,13 @@ test('installer and browser bundles contain no embedded images', () => {
   assert.doesNotMatch(script, /@(require|resource)\s/);
   for (const source of [
     script,
-    ...['pixel', 'classic', 'map', 'lab'].map((k) => read('dist/' + k + '.js', 'utf8')),
+    ...['pixel', 'classic', ...(contours.length ? ['map'] : []), 'lab'].map((k) => read('dist/' + k + '.js', 'utf8')),
   ]) {
     assert.doesNotMatch(source, /data:image|;base64,|\batob\(|\beval\(|new Function\(/);
   }
 });
 test('release verifies split modules and the compatibility bundle', async () => {
-  const files = ['dist/lab.js', 'dist/pixel.js', 'dist/classic.js', 'dist/map.js'];
+  const files = ['dist/lab.js', 'dist/pixel.js', 'dist/classic.js', ...(contours.length ? ['dist/map.js'] : [])];
   assert.deepEqual(Object.keys(manifest.files).sort(), files.sort());
   assert.match(manifest.revision, /^[0-9a-f]{40}$/);
   assert.equal(manifest.contract, 1);
@@ -42,11 +42,8 @@ test('release verifies split modules and the compatibility bundle', async () => 
 import { contours } from '../src/auras/contours.js';
 import { createEngine } from '../src/engine/index.js';
 import { setImmediate as tick } from 'node:timers/promises';
-test('the original contour IDs cannot shadow any classic or share their map names', () => {
-  assert.deepEqual(
-    contours.map((p) => p.id).filter((id) => /^c(0[7-9]|1[0-2])$/.test(id)),
-    ['c07', 'c08', 'c09', 'c10', 'c11', 'c12'],
-  );
+test('retired contours stay outside the active catalogue', () => {
+  assert.ok(!contours.some(p => /^c(0[7-9]|1[0-3])$/.test(p.id)));
   assert.equal(new Set([...presets, ...contours].map((p) => p.id)).size, presets.length + contours.length);
   assert.equal(new Set(contours.map((p) => p.scene)).size, contours.length);
   for (const p of contours) {
@@ -65,12 +62,13 @@ test('failed map download is isolated and retry never reloads classic effects', 
       return { createRenderer: renderer, createMapRenderer: renderer };
     },
   });
-  engine.request([presets[0], ...contours]);
+  const sample = { kind: 'contour', id: 'c98' };
+  engine.request([presets[0], sample]);
   await tick();
-  assert.ok(engine.ready(presets[0]) && engine.failed('c07') && !engine.ready(contours[0]));
+  assert.ok(engine.ready(presets[0]) && engine.failed(sample.id) && !engine.ready(sample));
   engine.retry();
   await tick();
   assert.deepEqual(requests, ['pixel', 'map', 'map']);
-  assert.ok(!engine.hasErrors() && contours.every(engine.ready));
+  assert.ok(!engine.hasErrors() && engine.ready(sample));
   engine.dispose();
 });
