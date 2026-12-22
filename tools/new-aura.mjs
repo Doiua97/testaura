@@ -11,7 +11,7 @@ const name = words
   .filter((w) => !w.startsWith('--'))
   .join(' ')
   .trim();
-if (!validId(kind, id) || !name) throw Error('npm run aura:new -- p32 "Nazwa aury" lub c14 "Nazwa aury"');
+if (!validId(kind, id) || !name) throw Error('npm run aura:new -- p42 "Nazwa aury" lub c14 "Nazwa aury"');
 const { pixels } = await collect();
 const path = 'src/auras/' + kind + '/' + id + '.js';
 const order = (pixels.at(-1)?.preset.order ?? -1) + 1;

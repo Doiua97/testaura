@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     lab = page.locator('#doiua-aura-lab')
     choose = lab.locator('#aura-select')
     keys = page.evaluate("""async () => (await import('/src/catalog.js')).presets.filter(p=>p.art).map(p=>p.id)""")
-    assert keys == ['p' + str(i) for i in range(22,32)]
+    assert keys == ['p' + str(i) for i in range(22,42)]
     images = set()
     for key in keys:
         choose.select_option(key)
@@ -29,6 +29,8 @@ with sync_playwright() as pw:
           const color = getComputedStyle(el).color;el.remove();
           const targets = ['.heroname .doiua-aura-nick','.hero-name-nick','.hero-name-suffix',
               '#own .nick .doiua-aura-nick','#chat-main .author-section','#chat-general .author-section'];
+          if(!targets.every(s=>css(s).animationName==='doiua-aura-nick-shine'))
+            throw Error(id+' missing animation');
           const gradients = targets.map(s=>css(s).backgroundImage);
           if(!gradients.every(x=>x===gradients[0]&&x.includes(color))) throw Error(id+' gradient '+gradients);
           if(!css('#own').boxShadow.includes(color)||css('#foreign').boxShadow!=='none')
@@ -51,10 +53,10 @@ with sync_playwright() as pw:
           return hashes
         }""", key)
         images.add(tuple(info))
-    assert len(images)==10
+    assert len(images)==len(keys)
     page.get_by_label("Animowany nick, poziom i profesja").uncheck()
     assert page.evaluate("""()=>getComputedStyle(document.querySelector('#own')).boxShadow==='none' &&
         getComputedStyle(document.querySelector('#chat-main .author-section')).backgroundImage==='none'""")
     assert not errors, errors
-    print('PASS 10 Arkana, 4 directions, HUD, tooltips, chat, identity cleanup')
+    print('PASS 20 Arkana, 4 directions, HUD, tooltips, chat, identity cleanup')
     browser.close()

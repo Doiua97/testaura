@@ -8,9 +8,9 @@ const parts = {
   ground:
     'authored sun pool storm fold void compass mirror crater moon grove festival rose seal chord tide deck wake forge scarab gate',
   motif:
-    'sunburst snow sword leaf cog iris flame fish bolt crane eclipse compass shard comet moth cap lamp rose charm prism jelly card ship hammer wing gate',
+    'oni whale palm catlamp cobra note wolf quasar sunburst snow sword leaf cog iris flame fish bolt crane eclipse compass shard comet moth cap lamp rose charm prism jelly card ship hammer wing gate',
   motion:
-    'rise shoal strike fly orbit chart drift shower spore lantern petal chime deep deal fleet spark solar dream',
+    'rise shoal strike fly orbit chart drift shower spore lantern petal chime deep deal fleet spark solar dream aurora',
 };
 export function validId(kind, id) {
   return (

@@ -10,6 +10,10 @@ with sync_playwright() as pw:
     data=page.evaluate("""async()=>{
       const {presets}=await import('/src/catalog.js');
       const {createRenderer}=await import('/dist/classic.js');
+      const {themes}=await import('/src/effects/scenery/themes.js');
+      const {symbol}=await import('/src/effects/scenery/symbols.js');
+      const icon=document.createElement('canvas');icon.width=icon.height=36;
+      const ctx=icon.getContext('2d',{willReadFrequently:true});
       const r=createRenderer();
       const c=document.createElement('canvas');c.width=480;c.height=270;
       const g=c.getContext('2d',{willReadFrequently:true});
@@ -20,6 +24,20 @@ with sync_playwright() as pw:
         for(const v of d)h=Math.imul(h^v,16777619);
         return h}
       for(const p of presets){
+        // The three icon frames sit side by side in the owner's sky atlas.
+        const [,accent,,motif]=themes[p.id];
+        for(let phase=0;phase<3;phase++){
+          ctx.clearRect(0,0,36,36);
+          ctx.save();ctx.translate(18,18);symbol(ctx,motif,p,accent,phase);ctx.restore();
+          const pixels=ctx.getImageData(0,0,36,36).data;
+          let count=0;
+          for(let i=3;i<pixels.length;i+=4)if(pixels[i]){
+            const x=(i>>2)%36, y=Math.floor(i/144);
+            if(x<4||x>=32||y<4||y>=32)throw Error('sky icon overflow '+p.id);
+            count++;
+          }
+          if(!count)throw Error('empty sky icon '+p.id);
+        }
         const f={walking:true, facing:2, group:{surface:null}}, seen=new Set();
         for(let i=0;i<360;i++){
           const t=(i+.01)/30;

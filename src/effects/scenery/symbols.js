@@ -46,6 +46,104 @@ export function symbol(g, motif, p, accent, phase) {
     box(w, x, y);
   }
   switch (motif) {
+    case 'oni':
+      oval(d, 0, 0, 9, 8);
+      oval(p.metal, 0, -1, 8, 6);
+      mirror(() => {
+        poly(b, 3, -5, 9, -12, 8, -4);
+        line(l, 4, -5, 9, -12);
+        poly(k, 0, -2, 8, -4, 6, 1, 2, 1);
+        line(l, 2, -1, 5, -2);
+        poly(l, 3, 4, 6, 3, 4, 8 + f);
+        line(a, 2, 9 + f, 6, 7 + f);
+      });
+      gem(b, 0, -5, 1, 2);
+      break;
+    case 'whale':
+      poly(p.alt, 1, 0, 8, f, 13, -5 + 2*f, 12, 1 + f, 13, 6 + 2*f, 5, 3);
+      oval(b, -4, 1, 9, 5);
+      poly(a, -12, 2, -7, 4, 5, 2, -2, 6, -8, 5);
+      line(l, -10, -2, -5, -4);
+      line(l, -5, -4, 0, -3);
+      poly(p.alt, -3, 2, 5, 7 + 2*f, 2, 2);
+      box(k, -8, 0, 2, 2);
+      box(w, -8, 0);
+      for (let i = -1; i <= 1; i++) line(l, -5, -5, -5 + 3*i, -9 - f + Math.abs(i));
+      break;
+    case 'palm':
+      oval(p.alt, 0, 2, 6, 7);
+      oval(a, 0, 1, 5, 6);
+      for (let j = 0; j < 4; j++) {
+        const height = [8, 11, 12, 9][j];
+        box(a, -5 + 3*j, -height, 2, height);
+        box(l, -5 + 3*j, -height, 1, height);
+      }
+      poly(a, -2, 6, -10, -3, -9, -6, -4, -2);
+      box(b, -4, 8, 9, 3);
+      box(l, -4, 8, 9);
+      gem(d, 0, 2, 3, 4);
+      gem(l, 0, 2, 2, 2 + f);
+      break;
+    case 'catlamp':
+      oval(b, 0, 1, 7, 8);
+      oval(l, 0, 1, 5, 8);
+      box(d, -5, -8, 11, 2);
+      box(d, -4, 8, 9, 2);
+      line(b, 0, 10, f, 13);
+      oval(p.alt, 0, 0, 5, 4);
+      mirror(() => {
+        poly(p.alt, 1, -3, 5, -6, 5, 0);
+        box(a, 1, -1, 2, 1 + phase % 2);
+      });
+      box(w, 0, 1);
+      break;
+    case 'cobra':
+      for (let j = 0; j < 12; j++) {
+        const x = Math.round(4 * Math.sin(j * 0.53 + f));
+        box(p.alt, x - 2, 10 - j, 5, 3);
+        box(a, x - 1, 10 - j, 2, 1);
+      }
+      oval(b, 0, -4, 8 + f, 7);
+      oval(p.alt, 0, -4, 7 + f, 6);
+      mirror(() => {
+        gem(a, 5 + f, -4, 2, 4);
+        line(l, 1, -4, 3, -6);
+        box(l, 2, -1, 1, 3);
+      });
+      gem(b, 0, -8, 1, 2);
+      break;
+    case 'note':
+      box(d, -6, -6 + f, 2, 14);
+      box(d, 5, -9 + f, 2, 14);
+      for (let i = 0; i < 4; i++) line(i ? a : b, -6, -6 + i + f, 6, -9 + i + f);
+      line(l, -6, -6 + f, -6, 6);
+      line(l, 5, -9 + f, 5, 3);
+      oval(a, -8, 7, 4, 3);
+      oval(a, 3, 4, 4, 3);
+      box(l, -10, 6, 3);
+      box(l, 1, 3, 3);
+      star(10, -3 + f);
+      break;
+    case 'wolf':
+      mirror(() => {
+        poly(p.metal, 0, -6, 10, -11, 8, -2, 12, 3, 7, 2, 8, 7, 0, 10);
+        poly(b, 4, -5, 9, -9, 7, -3);
+        poly(a, 0, 9, 3, 2, 9, 1, 4, 7);
+        line(d, 1, 0, 6, -3);
+        line(l, 2, 0, 4, -1);
+      });
+      gem(k, 0, 6, 2, 1 + phase % 2);
+      gem(l, 0, -3, 1, 3 + f);
+      break;
+    case 'quasar':
+      oval(a, 0, 0, 8, 8);
+      oval(k, 0, 0, 6, 6);
+      line(p.metal, -12, 6, 11, -5);
+      line(b, -12, 5, 11, -6);
+      line(l, -10, 4, 9, -5);
+      star(7 + 2*f, -5 - f);
+      box(w, -9, 4 + f, 2, 2);
+      break;
     case 'sunburst':
       for(let j=0;j<12;j++){
         const u=j*Math.PI/6+f*.08,r=j%2?9:12;

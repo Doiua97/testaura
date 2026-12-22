@@ -21,7 +21,10 @@ window.setupCrowd = ([mode, N, run]) => {
   const others = ids.map((_, i) => i).filter((i) => i !== heroIndex);
   const all = [heroIndex, ...others];
   // Permute the catalogue without repetitions across a group.
-  const order = (i) => (i === 0 ? heroIndex : all[(i * [13, 17, 7][run % 3]) % all.length]);
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  let stride = [13, 17, 19][run % 3];
+  while (gcd(stride, all.length) !== 1) stride++;
+  const order = (i) => all[(i * stride) % all.length];
   const cols = Math.ceil(Math.sqrt(N * 1.25)),
     rows = Math.ceil(N / cols);
   const center = Math.floor(rows / 2) * cols + Math.floor(cols / 2);

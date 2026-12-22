@@ -114,6 +114,12 @@ function make(p) {
     if (water || ['solar', 'chime', 'dream', 'fly'].includes(mode))
       for (let i = 0; i < 7; i++)
         add(s.beam, 100 + i * 205 + 45 * wave(t + seed[i]), 120, 0.1 + 0.06 * wave(t + i * 0.29), 130, 445);
+    if (mode === 'aurora') {
+      for (let i = 0; i < 23; i++) {
+        const u = i * 0.094 + t, x = i * 64 + wave(u) * 28;
+        add(s.beam, x, 45 + 60 * wave(u), 0.16 + 0.07 * wave(u + t), 110, 295 + 70 * wave(u + 0.4));
+      }
+    }
     if (mode === 'strike') {
       for (let i = 0; i < 3; i++) {
         const f = fract(t + i / 3);
@@ -203,6 +209,7 @@ function make(p) {
           alpha = 0.55 + 0.19 * v;
           break;
         case 'spore':
+        case 'aurora':
         case 'dream':
         case 'solar':
         case 'spark':

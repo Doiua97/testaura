@@ -1,6 +1,12 @@
-# Aura Lab 0.32.0 — Margonem NI
+# Aura Lab 0.33.0 — Margonem NI
 
-Katalog obejmuje **11 aur pikselowych**. Są to Dziewięć ogonów i dziesięć wzorów Arkana II. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+W katalogu jest **21 aur pikselowych**. Do Dziewięciu ogonów i dziesięciu wzorów Arkana II dołączyła kolekcja Arkana III. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+
+## Zmiany w 0.33.0
+
+- Wzory p32–p41 zachowują palety, ruch i efekty zatrzymania z podglądu Arkana III. Korzystają ze wspólnych warstw podłoża, tyłu i przodu postaci oraz maski bieżącej klatki stroju 32 × 48 px.
+- Właściciel widzi atmosferę swojej aury. U pozostałych postaci widać ich własne podłoża, obrysy i ozdoby. Nowe motywy wykorzystują ten sam atlas co pozostałe efekty mapy. Ruch `aurora` dodaje pasma światła przy górnej krawędzi mapy.
+- Własny nick ma wspólny animowany gradient na czacie, w HUD-zie i w dymku. W HUD-zie i dymku gradient obejmuje również poziom i profesję. Pas ramki dymku postaci ma główny kolor nicku. Przełącznik tożsamości przywraca domyślną ramkę i kolory gry.
 
 ## Zmiany w 0.32.0
 
@@ -25,7 +31,7 @@ python tests/retired.py` sprawdza integrację przez instalator.
 
 ## Zmiany w 0.29.0
 
-- [Siedem efektów dynamicznych](docs/schemat-aur.md#efekty-dynamiczne) można dowolnie łączyć w obu rodzinach aur. Wybierz je poleceniem `npm run aura:new -- p32 "Nazwa aury" --effects=trail,orbit,companion` lub uzupełnij `preset.effects` w pliku wzoru.
+- [Siedem efektów dynamicznych](docs/schemat-aur.md#efekty-dynamiczne) można dowolnie łączyć w obu rodzinach aur. Wybierz je poleceniem `npm run aura:new -- p42 "Nazwa aury" --effects=trail,orbit,companion` lub uzupełnij `preset.effects` w pliku wzoru.
 - **Skrzydła przesilenia** wykorzystują wszystkie mechanizmy. Rusz postacią, zmień kierunek i zatrzymaj się na około cztery sekundy. Wstęgi podążą za ruchem, a ptak przysiądzie przy ramieniu. Co 14 sekund pojawia się feniks.
 - **Lotos zimowej zorzy** łączy pięć mechanizmów z obrysem stroju. Płatki zaznaczają przebytą drogę, ognik towarzyszy postaci, a po zatrzymaniu rozchodzi się fala. Gwiazdy na mapie reagują wyłącznie na ruch właściciela. Lotos rozkwita co 12 sekund.
 - Atlas drobnych grafik jest wspólny dla danego wzoru. Historia ruchu należy do konkretnej postaci. Wcześniejsze 26 aur zachowuje wygląd i nie wymaga tych buforów.
@@ -33,7 +39,7 @@ python tests/retired.py` sprawdza integrację przez instalator.
 ## Zmiany w 0.28.0
 
 - [Schemat tworzenia aur](docs/schemat-aur.md) obejmuje wszystkie 20 aur klasycznych i 6 konturowych. Każdy wzór ma swój plik z paletą, opisem i doborem efektów.
-- Polecenie `npm run aura:new -- p32 "Nazwa aury"` tworzy szablon klasyczny. Użyj identyfikatora `c14` dla konturowego. `npm run aura:check` weryfikuje zestaw bez zapisywania wyników.
+- Polecenie `npm run aura:new -- p42 "Nazwa aury"` tworzy szablon klasyczny. Użyj identyfikatora `c14` dla konturowego. `npm run aura:check` weryfikuje zestaw bez zapisywania wyników.
 - Budowa generuje oba katalogi i przypisania efektów. Zachowano dotychczasowe ID, wygląd i ustawienia. Instalator pozostaje bez zmian.
 
 ## Zmiany w 0.27.0
@@ -94,7 +100,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.32.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.33.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
@@ -125,6 +131,16 @@ Domyślnie wszystkie cztery elementy są aktywne. Zachowana preferencja nicku ma
 | p29 | Serce rafy | Koralowce i muszle | Meduzy i bąbelki |
 | p30 | Straż sekund | Tarcza zegara | Krążące koła zębate |
 | p31 | Oko pustki | Wir i szczelina | Unoszące się oczy |
+| p32 | Maski oni | Języki ognia, iskry i rozżarzony klejnot | Maski unoszące się wśród iskier |
+| p33 | Pieśń głębin | Rozbryzgi fal, bąbelki i kręgi na wodzie | Wieloryby, smugi i promienie w wodzie |
+| p34 | Dłonie zenitu | Złote płatki i pierścień pieczęci | Świetliste dłonie i słoneczne promienie |
+| p35 | Koci zmierzch | Świecące ślady łap | Fioletowe lampiony z kocim motywem |
+| p36 | Jad bazyliszka | Splot łusek i szmaragdowy krąg | Kobry i zielone ogniki |
+| p37 | Różane scherzo | Róże, złote liście i klejnot | Nuty unoszące się w smugach światła |
+| p38 | Zew watahy | Lodowe ostrza i fale śniegu | Wilki pod zorzą polarną |
+| p39 | Pięści kuźni | Mosiężna tarcza i iskry po uderzeniu | Koła zębate i iskry |
+| p40 | Tysiąc żurawi | Kręgi tuszu i papierowe skrawki | Lecące żurawie origami |
+| p41 | Serce kwazara | Wir na ziemi i pulsujący rdzeń | Kwazary na tle konstelacji |
 
 Warstwy przed postacią i za nią powstają w Canvas 2D. Dziewięć ogonów ma niskie mocowanie i pełny wachlarz widoczny od tyłu.
 
@@ -142,17 +158,15 @@ Definicje `scenery` w poszczególnych plikach `src/auras/pixel/` wiążą ID z k
 
 ## Pomiary
 
-**Diagnostyka → Test A/B** po wybraniu wzoru konturowego sprawdza kolejno sylwetkę, sylwetkę z podłożem, komplet z atmosferą, sam obrys, grupę różnych konturów i wspólny wzór. Raport osobno pokazuje czas JS atmosfery.
-
-Dla klasycznych wzorów seria obejmuje własną aurę z podłożem i atmosferą przy 65%, 100% i 145%, sam obrys, grupę z różnymi wzorami i grupę ze wspólnym wzorem. Każda próba porównuje po 10 sekund z aurami i bez nich. Można chodzić po tej samej mapie. Raport pokazuje ruch i postój, zmienną liczbę widocznych postaci i wzorów oraz użycie buforów. Gdy w trakcie przygotowania próby grupowej widoczna jest tylko własna postać, seria dodaje lokalnie dziewięć ruchomych aur i oznacza wynik jako „Symulacja +9”. Zastępstwo działa tylko w trakcie tego scenariusza. Klient nie otrzymuje fikcyjnych graczy. Ruch w tej serii dotyczy prawdziwej własnej postaci.
+**Diagnostyka → Test A/B** obejmuje własną aurę z podłożem i atmosferą przy 65%, 100% i 145%, sam obrys, grupę z różnymi wzorami i grupę ze wspólnym wzorem. Każda próba porównuje po 10 sekund z aurami i bez nich. Można chodzić po tej samej mapie. Raport pokazuje ruch i postój, zmienną liczbę widocznych postaci i wzorów oraz użycie buforów. Gdy w trakcie przygotowania próby grupowej widoczna jest tylko własna postać, seria dodaje lokalnie dziewięć ruchomych aur i oznacza wynik jako „Symulacja +9”. Zastępstwo działa tylko w trakcie tego scenariusza. Klient nie otrzymuje fikcyjnych graczy. Ruch w tej serii dotyczy prawdziwej własnej postaci.
 
 **Diagnostyka → Silnik → Pełny test silnika** wykonuje kolejno pięć etapów. Każdy można również uruchomić oddzielnie.
 
 1. **Start i obroty** mierzą pierwsze rysowanie oraz cztery kierunki ogonów. Eksperyment WebGL 2 korzysta z osobnego płótna poza mapą.
-2. **Profil** mierzy parę podstawowych warstw każdego z 8 wzorów po rozgrzewce w trzech przebiegach po 120 chwil animacji. Oddzielnie liczy operacje rysowania. Pełny koszt ruchu i atmosfery sprawdzaj w symulacji A/B.
-3. **Spotkania i tłum** obejmują 50, 100 i 200 syntetycznych postaci. Każdą grupę sprawdzamy z jednym wzorem, z samym obrysem wokół animowanej postaci bez obrotów, z obrotami, z obrotami i obrysami oraz przy różnym wzroście. Do każdego rozmiaru tłumu dochodzi próba sześciu konturów z jedną atmosferą. Łącznie daje to 18 prób. Cztery dodatkowe sceny odtwarzają krok jednej lub dwóch postaci. Dla porównywalności protokół 3 zachowuje klasyczne próby bez dodatkowego podłoża i atmosfery. Pełne warstwy są uwzględnione w symulacji A/B.
-4. **Symulacja A/B i GPU** rysuje w osobnym podglądzie te same postacie w układzie bez/z/z/bez. Okno gry pozostaje aktywne. Symulacja obejmuje brak przypisania, postój, krok, obrys, sylwetkę, podłoże, siedem atmosfer konturowych, Dziewięć ogonów z własną atmosferą, mieszane grupy 2/5/10/20/8/50/100/200 i wspólny wzór u 10/200 osób. Próby pełnego efektu porównują 1280×720, 1920×1080 i 2560×1440. Dodatkowy rozmiar klienta jest uwzględniany od 320×200 do 4 194 304 pikseli i 4096 px na bok, o ile nie powtarza jednego z powyższych.
-5. **Pamięć** obejmuje trzy cykle po 20 sekund zmian w grupie 8 postaci i 10 sekund z jedną aurą. Raport mierzy czas powrotu do jednego zestawu, pamięć powierzchni oraz osobno tablice geometrii. Jeśli przeglądarka udostępnia orientacyjny rozmiar sterty JS, dotyczy on całej strony. Próbki co około 200 ms mogą pominąć krótkie skoki.
+2. **Profil** mierzy parę podstawowych warstw każdego wzoru w katalogu po rozgrzewce w trzech przebiegach po 120 chwil animacji. Oddzielnie liczy operacje rysowania. Pełny koszt ruchu i atmosfery sprawdzaj w symulacji A/B.
+3. **Spotkania i tłum** obejmują 50, 100 i 200 syntetycznych postaci. Każdą grupę sprawdzamy z jednym wzorem, z samym obrysem wokół animowanej postaci bez obrotów, z obrotami, z obrotami i obrysami oraz przy różnym wzroście. Do każdego rozmiaru tłumu dochodzi próba sześciu wzorów Arkana II z jedną atmosferą. Łącznie daje to 18 prób. Cztery dodatkowe sceny odtwarzają krok jednej lub dwóch postaci. Dla porównywalności protokół 4 zachowuje klasyczne próby bez dodatkowego podłoża i atmosfery. Pełne warstwy są uwzględnione w symulacji A/B.
+4. **Symulacja A/B i GPU** rysuje w osobnym podglądzie te same postacie w układzie bez/z/z/bez. Okno gry pozostaje aktywne. Symulacja obejmuje brak przypisania, postój, krok, obrys, sylwetkę, podłoże, atmosferę Złotego ciernia, Dziewięć ogonów z własną atmosferą, mieszane grupy 2/5/10/20/21/50/100/200 i wspólny wzór u 10/200 osób. Próby pełnego efektu porównują 1280×720, 1920×1080 i 2560×1440. Dodatkowy rozmiar klienta jest uwzględniany od 320×200 do 4 194 304 pikseli i 4096 px na bok, o ile nie powtarza jednego z powyższych.
+5. **Pamięć** obejmuje trzy cykle po 20 sekund zmian w grupie z jedną postacią na każdy wzór i 10 sekund z jedną aurą. Raport mierzy czas powrotu do jednego zestawu, pamięć powierzchni oraz osobno tablice geometrii. Jeśli przeglądarka udostępnia orientacyjny rozmiar sterty JS, dotyczy on całej strony. Próbki co około 200 ms mogą pominąć krótkie skoki.
 
 ### Jak czytać symulację
 
@@ -167,7 +181,7 @@ Czas JS nie obejmuje pracy GPU. Rozmiary powierzchni są szacunkowe i nie obejmu
 
 ## Jak działa optymalizacja Canvas 2D
 
-Moduł `dist/map.js` zawiera efekty konturowe i atmosferę. `src/engine/map.js` współpracuje ze wspólnym zegarem i adapterem gry. `src/engine/atmosphere.js` tworzy atlas 320 × 256 i tło gradientowe 176 × 99 z definicji w `src/effects/map/sky.js`. Dynamiczny arkusz zawiera tylko potrzebne wiersze. Przy szybkiej zmianie motywu silnik używa go ponownie. Zwalnia arkusz po pełnym okresie bez użycia lub przy resecie. Dla lodu oznacza to 280 × 128 px i 70 KiB mniej łącznie dla płótna i roboczej tablicy RGBA. Pozycje cząstek trafiają do jednej wielokrotnie wykorzystywanej tablicy. Koszt przygotowania atmosfery nie zależy od liczby graczy. Silnik nie kopiuje pełnego ekranu ani nie odczytuje obrazu mapy.
+Wydanie z samymi aurami pikselowymi zawiera atmosfery w `dist/classic.js`. Opcjonalny moduł `dist/map.js` powstaje przy dodaniu wzorów konturowych. `src/engine/map.js` współpracuje ze wspólnym zegarem i adapterem gry. `src/engine/atmosphere.js` tworzy atlas 320 × 256 i tło gradientowe 176 × 99 z definicji w `src/effects/map/sky.js`. Dynamiczny arkusz zawiera tylko potrzebne wiersze. Przy szybkiej zmianie motywu silnik używa go ponownie. Zwalnia arkusz po pełnym okresie bez użycia lub przy resecie. Dla lodu oznacza to 280 × 128 px i 70 KiB mniej łącznie dla płótna i roboczej tablicy RGBA. Pozycje cząstek trafiają do jednej wielokrotnie wykorzystywanej tablicy. Koszt przygotowania atmosfery nie zależy od liczby graczy. Silnik nie kopiuje pełnego ekranu ani nie odczytuje obrazu mapy.
 
 `src/effects/map/art.js` rysuje lokalne motywy. Gęste grupy pikseli składa w buforze RGBA z `src/effects/map/raster.js`. Pełny kolor można zapisać jednym słowem 32-bitowym. Dla półprzezroczystego prostokąta wynik mieszania można wykorzystać ponownie tylko przy identycznym kolorze i kryciu pikseli docelowych w obrębie tego samego polecenia. Kolejność nakładania pozostaje stała. Bufor roboczy podłoża jest wspólny i zwalniany po bezczynności. Przy dodawaniu wzoru sprawdź granice obu warstw w całym cyklu, przezroczystość przy nakładaniu i powrót pamięci po zmianie wzoru.
 

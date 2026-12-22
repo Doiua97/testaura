@@ -2,7 +2,7 @@
 
 import os
 from playwright.sync_api import sync_playwright
-from browser import prepare
+from browser import prepare, pixel_ids
 
 
 def check(browser):
@@ -203,7 +203,7 @@ def check(browser):
     report = series()
     assert "6/6 pomiarów" in report and page.evaluate("step()") == 0
     parts = report.split("\n\n")[1:7]
-    assert "pikselowe 14 • wzory 11 " in parts[4]
+    assert f"pikselowe 14 • wzory {min(14, len(pixel_ids))} " in parts[4]
     assert "Różne wzory w pomiarze  3–9 • średnio " in parts[4], parts[4]
     assert "wzory 1 " in parts[5]
     assert "Różne wzory w pomiarze  1 • średnio 1,00" in parts[5]

@@ -10,6 +10,16 @@ import {draw as effect7} from "./pixel/p28.js";
 import {draw as effect8} from "./pixel/p29.js";
 import {draw as effect9} from "./pixel/p30.js";
 import {draw as effect10} from "./pixel/p31.js";
+import {draw as effect11} from "./pixel/p32.js";
+import {draw as effect12} from "./pixel/p33.js";
+import {draw as effect13} from "./pixel/p34.js";
+import {draw as effect14} from "./pixel/p35.js";
+import {draw as effect15} from "./pixel/p36.js";
+import {draw as effect16} from "./pixel/p37.js";
+import {draw as effect17} from "./pixel/p38.js";
+import {draw as effect18} from "./pixel/p39.js";
+import {draw as effect19} from "./pixel/p40.js";
+import {draw as effect20} from "./pixel/p41.js";
 export const effects = {
   "p01": effect0,
   "p22": effect1,
@@ -21,5 +31,15 @@ export const effects = {
   "p28": effect7,
   "p29": effect8,
   "p30": effect9,
-  "p31": effect10
+  "p31": effect10,
+  "p32": effect11,
+  "p33": effect12,
+  "p34": effect13,
+  "p35": effect14,
+  "p36": effect15,
+  "p37": effect16,
+  "p38": effect17,
+  "p39": effect18,
+  "p40": effect19,
+  "p41": effect20
 };

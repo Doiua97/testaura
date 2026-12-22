@@ -10,6 +10,16 @@ import {preset as p7} from "./auras/pixel/p28.js";
 import {preset as p8} from "./auras/pixel/p29.js";
 import {preset as p9} from "./auras/pixel/p30.js";
 import {preset as p10} from "./auras/pixel/p31.js";
+import {preset as p11} from "./auras/pixel/p32.js";
+import {preset as p12} from "./auras/pixel/p33.js";
+import {preset as p13} from "./auras/pixel/p34.js";
+import {preset as p14} from "./auras/pixel/p35.js";
+import {preset as p15} from "./auras/pixel/p36.js";
+import {preset as p16} from "./auras/pixel/p37.js";
+import {preset as p17} from "./auras/pixel/p38.js";
+import {preset as p18} from "./auras/pixel/p39.js";
+import {preset as p19} from "./auras/pixel/p40.js";
+import {preset as p20} from "./auras/pixel/p41.js";
 export const presets = [
   p0,
   p1,
@@ -21,5 +31,15 @@ export const presets = [
   p7,
   p8,
   p9,
-  p10
+  p10,
+  p11,
+  p12,
+  p13,
+  p14,
+  p15,
+  p16,
+  p17,
+  p18,
+  p19,
+  p20
 ];
