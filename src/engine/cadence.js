@@ -21,7 +21,13 @@ export function createCadence() {
     dense = false;
     headroom = 0;
   }
-  function feedback(fps, ms, p95 = 0) {
+  function feedback(fps, ms, p95 = 0, deviation = 0) {
+    // A steady capped client (including NI mobile) is not a slow 60 Hz
+    // client. Keep absolute JS limits. Never hide irregular or costly frames.
+    if (fps >= 27 && fps <= 31.5 && p95 >= 30 && p95 <= 40 && deviation <= 3 && ms < 4) {
+      fps *= 2;
+      p95 *= 0.5;
+    }
     if (fps < 48 || ms > 6 || p95 > 32) {
       headroom = 0;
       pressure = Math.min(2, pressure + 1);

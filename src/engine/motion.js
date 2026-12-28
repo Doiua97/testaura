@@ -62,7 +62,10 @@ export function advance(s, f, now, serial, body = true, sky = false) {
       s.size--;
     if (dist > 0) deposit(s, fx.trail, dx, dy, dist, dt);
   } else s.carry = s.size = s.head = 0;
-  if (dist > 0.001) {
+  // A new wearer may already be walking on the first visible frame.
+  // Keep the original stop grace period and distance-based trails.
+  const nativeMove = f.hero.isPlayer && (f.self ? f.hero.stop === false : f.hero.inMove === true);
+  if (dist > 0.001 || nativeMove) {
     s.lastMove = now;
     s.walked = true;
   }

@@ -1,3 +1,5 @@
+import { temporaryOutfit } from './outfit.js';
+
 // A prediction may be wrong. Only warm cold surfaces when there is room.
 // Real draws never wait for the queue and can consume an unfinished entry.
 export function createPreparation({ renderer, requestIdle, cancelIdle, clock }) {
@@ -72,7 +74,7 @@ export function createPreparation({ renderer, requestIdle, cancelIdle, clock }) 
   return {
     add,
     actor(actor, p) {
-      if (!actor?.drawIcon || actor.fw !== 32 || actor.fh !== 48 || !p || p.outlineOnly) return;
+      if (!actor?.drawIcon || temporaryOutfit(actor) || actor.fw !== 32 || actor.fh !== 48 || !p || p.outlineOnly) return;
       if (actors.size < 256 || actors.has(actor)) actors.set(actor, p);
       crowded ||= actors.size >= 16;
     },

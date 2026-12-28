@@ -1,3 +1,4 @@
+import { playerCell, temporaryOutfit } from './outfit.js';
 import { createOutlineAtlas, tileBytes } from './outline-atlas.js';
 import { animationKey, stable } from './masks.js';
 import { createAuraEdge, edgePad } from './aura-edge.js';
@@ -99,7 +100,9 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
     }
     let sheet = sheets.get(image);
     if (!sheet || sheet.url !== url || sheet.animation !== animation) {
-      sheet = { url, animation, colours: new Map() };
+      const height = image.naturalHeight || image.height;
+      const stacked = (image.naturalWidth || image.width) === 128 && height > 192 && height % 192 === 0;
+      sheet = { url, animation, stacked, colours: new Map() };
       sheets.set(image, sheet);
     }
     let group = sheet.colours.get(colour);
@@ -245,6 +248,7 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
   }
   function capacity(group) {
     const grid = group.grid;
+    if (group.field && group.sheet?.stacked) return 1;
     if (grid?.rows !== 4) return grid?.rows === 1 ? grid.columns : 3;
     return group.own && group.field ? grid.columns * 4 : grid.columns + 3;
   }
@@ -286,13 +290,13 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
     });
   }
   function get(hero, p, stats, standalone = false, self = false, view) {
-    if (!hero?.drawIcon) return null;
+    if (!hero?.drawIcon || temporaryOutfit(hero)) return null;
     const timer = stats?.timer;
     const begin = timer?.now();
     probe.globalAlpha = 1;
     let group;
     try {
-      hero.drawIcon(probe, true);
+      if (!playerCell(hero, view, sprite)) hero.drawIcon(probe, true);
       if (!sprite.image) return null;
       const { image, sy, w, h } = sprite;
       let sx = sprite.sx;
@@ -307,7 +311,7 @@ export function createOutlines(buffer, reserve = 256 * 1024, shapes) {
         sprite.dh === h
       ) {
         view.iconDX = sprite.dx + Math.round(w / 2) - view.x;
-        view.iconDY = sprite.dy + h - 2 - view.y;
+        view.iconDY = sprite.dy + h - 2 - view.y - (view.sink || 0);
       }
 
       let colour = p.c;

@@ -1,3 +1,4 @@
+import { clipEdge } from './outfit.js';
 import { createPixelEdge } from './pixel-edge.js';
 import { drawScene } from './pixel-scene.js';
 import { floorLayer, animateFloor } from '../effects/scenery/ground.js';
@@ -159,6 +160,7 @@ export function createRenderer(reserve) {
     }
     if (!sprite) return null;
     if (frame.scale !== 1) ctx.scale(1 / frame.scale, 1 / frame.scale);
+    clipEdge(ctx, frame);
     ctx.globalAlpha *= standalone ? 0.74 + 0.26 * pulse(t * 3) : 0.6 + 0.32 * pulse(t * 3);
     if (sprite.page) {
       // A subrect draw can change alpha rounding in Skia. At 1:1 keep

@@ -1,6 +1,16 @@
-# Aura Lab 0.33.0 — Margonem NI
+# Aura Lab 0.34.0 — Margonem NI
 
 W katalogu jest **21 aur pikselowych**. Do Dziewięciu ogonów i dziesięciu wzorów Arkana II dołączyła kolekcja Arkana III. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+
+## Zmiany w 0.34.0
+
+- Obrys Arkana przechowuje cztery klasy pikseli po dwa bity. Jedna mapa obrysu 36 × 52 zajmuje 468 B zamiast 1872 B. Wspólny bufor roboczy ma 1872 B. Statystyki oddzielają pamięć tablic od powierzchni Canvas.
+- Dla animowanych strojów o szerokości 128 px i fazach po 192 px przechowujemy do 32 ostatnio używanych kształtów i jedną kolorowaną powierzchnię na strój i kolor. Dodatkowe kształty korzystają ze wspólnej rezerwy pamięci. Przy braku miejsca silnik zastępuje najdawniej używany kształt.
+- W zwykłym stroju gracza NI silnik pobiera krok, kierunek i fazę bez dodatkowego wywołania `drawIcon`. Przy nierozpoznanym formacie pozostaje odczyt przez `drawIcon`. Sylwetka tymczasowa i niedoładowany obraz nie tworzą obrysu.
+- W wodzie ozdoby podążają za przesunięciem ciała, obrys kończy się na linii zanurzenia, a podłoże pozostaje na pozycji mapy. Warstwy postaci dziedziczą jej przezroczystość. Prywatna atmosfera nie zależy od zanurzenia.
+- Rejestr NI korzysta z `NEW_OTHER`, `UPDATE_OTHER` i `REMOVE_OTHER`. W trybie wszystkich graczy może wcześniej przygotować obrys. Kolejka renderera nadal decyduje o widoczności. Klient bez kompletu zdarzeń zachowuje dotychczasową weryfikację graczy.
+- Stabilne tempo około 30 FPS przy niskim koszcie JS nie powoduje automatycznego spowolnienia cudzych aur. Wykrywanie opiera się na czasie klatek, P95 i odchyleniu. Nieregularne klatki i duży koszt nadal uruchamiają ochronę płynności.
+- Test `BASELINE=/ścieżka/do/0.33.0 python tests/outfit.py` porównuje skomponowane warstwy wszystkich 21 aur na sztucznym stroju, sprawdza zanurzenie, odczyty i zwalnianie pamięci. Zmienna `CHROMIUM` wskazuje lokalną przeglądarkę.
 
 ## Zmiany w 0.33.0
 
@@ -100,7 +110,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.33.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry sprawdź wersję **0.34.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.

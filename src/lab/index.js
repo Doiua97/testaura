@@ -147,7 +147,7 @@ export function start(host) {
     runtime,
     now: () => win.performance.now(),
     resolve: lab.resolve,
-    maxOthers: () => state.others,
+    maxOthers: () => doc.hidden || bench.state.running ? 0 : state.others,
     getCanvas: () => gameCanvas,
     settings: state,
     onError: fail,
@@ -252,6 +252,7 @@ export function start(host) {
     }
   }
   function detach() {
+    scene.disconnectPlayers();
     try {
       if (api && event) api.removeCallbackFromEvent(event, onDraw);
     } catch {}
@@ -288,6 +289,7 @@ export function start(host) {
     event = e.apiData.CALL_DRAW_ADD_TO_RENDERER;
     try {
       api.addCallbackToEvent(event, onDraw);
+      scene.connectPlayers(e, api);
       tipEvent = e.apiData.AFTER_CHARACTER_TIP_UPDATE || null;
       if (tipEvent) api.addCallbackToEvent(tipEvent, names.onTip);
       fault = false;

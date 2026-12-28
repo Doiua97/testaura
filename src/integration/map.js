@@ -1,3 +1,5 @@
+import { immersion } from '../engine/outfit.js';
+import { createPlayers } from './players.js';
 import { paintMotion, paintReaction } from '../engine/dynamics.js';
 import { createPoseClock } from '../engine/motion.js';
 import { createFacing } from '../engine/facing.js';
@@ -63,13 +65,6 @@ function position(h, f) {
   );
 }
 
-function isOther(e, h, actors) {
-  const id = h?.d?.id ?? h?.getId?.();
-  if (!id || !e.others) return false;
-  if (typeof e.others.getById === 'function') return e.others.getById(id) === h;
-  return actors?.[id] === h || actors?.get?.(id) === h || (Array.isArray(actors) && actors.includes(h));
-}
-
 export function createMapAdapter({
   runtime,
   now,
@@ -82,6 +77,11 @@ export function createMapAdapter({
   getCanvas = () => null,
   maxOthers = () => Infinity,
 }) {
+  const players = createPlayers(runtime, (h) => {
+    if (maxOthers() !== Infinity || settings.outlineOnly || !h.imgLoaded || trial || testView?.()) return;
+    const preset = resolve(h, false);
+    if (preset && runtime.ready(preset)) runtime.anticipateActor?.(h, preset);
+  });
   let approaches = new WeakMap();
   let mapKey = null,
     previous = null,
@@ -179,10 +179,11 @@ export function createMapAdapter({
         const before = measuring ? now() : 0;
         g.save();
         try {
-          if (f.scale === 1) g.translate(f.x, f.y);
-          else if (g.transform) g.transform(f.scale, 0, 0, f.scale, f.x, f.y);
+          const y = kind === 'ground' ? f.y : f.y + f.sink;
+          if (f.scale === 1) g.translate(f.x, y);
+          else if (g.transform) g.transform(f.scale, 0, 0, f.scale, f.x, y);
           else {
-            g.translate(f.x, f.y);
+            g.translate(f.x, y);
             g.scale(f.scale, f.scale);
           }
           if (f.opacity < 1) g.globalAlpha *= f.opacity;
@@ -358,7 +359,7 @@ export function createMapAdapter({
       if (tm - since >= 800) {
         prune(tm);
         Object.assign(metrics, sample.summary());
-        cadence.feedback(metrics.fps, metrics.ms, metrics.p95);
+        cadence.feedback(metrics.fps, metrics.ms, metrics.p95, metrics.deviation);
         sample.reset();
         since = tm;
       }
@@ -443,6 +444,7 @@ export function createMapAdapter({
       f.ground = view.ground !== false;
       f.scale = f.outlineOnly ? 1 : p.kind === 'contour' ? factor : (factor * (view.scale ?? 100)) / 100;
       const distance = hasHero && !self ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
+      immersion(e.map, h, f);
       f.self = self;
       f.facing = !f.outlineOnly && settings.directional !== false ? facing.get(h, f.rx, f.ry) : 0;
       f.group = cadence.add(p, distance, self, f);
@@ -454,6 +456,7 @@ export function createMapAdapter({
       f.renderer = runtime.renderer(p);
       f.hero = h;
       f.opacity = !self && selfDrawn && distance < 1.25 ? 0.48 + (0.52 * distance) / 1.25 : 1;
+      if (Number.isFinite(h.warShadowOpacity)) f.opacity *= Math.max(0, Math.min(1, h.warShadowOpacity));
       if (!f.outlineOnly && p.kind === 'pixel') classicCount++;
       metrics.drawn++;
       metrics.pixel++;
@@ -477,7 +480,7 @@ export function createMapAdapter({
         const h = list[i];
         if (h === e.hero || seen.has(h)) continue;
         try {
-          if (!isOther(e, h, actors)) continue;
+          if (!players.has(e, h, actors)) continue;
           seen.add(h);
           if (consider(h, false)) count++;
         } catch {
@@ -552,8 +555,7 @@ export function createMapAdapter({
         if (view.silhouette === false) continue;
         f.unscaled = zoom === 1;
         f.pack = classicCount >= 16;
-        // Only stage recognised actors. Keep unknown dynamic drawIcon sources
-        // on the live path. The sprite crop always comes from drawIcon itself.
+        // Unknown dynamic drawIcon sources stay on the live path.
         if (f.pack && !f.p.art && f.renderer.stageClassic && (f.hero.img || f.hero.sprite)) f.renderer.stageClassic(f);
         e.renderer.add(back, front);
       }
@@ -585,6 +587,8 @@ export function createMapAdapter({
     }
   }
   return {
+    connectPlayers: players.connect,
+    disconnectPlayers: players.disconnect,
     draw(e) {
       const start = now();
       dynamics?.begin();
