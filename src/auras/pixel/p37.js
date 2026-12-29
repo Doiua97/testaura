@@ -2,7 +2,7 @@ export const preset = { id: "p37", kind: "pixel", name: "Różane scherzo", orde
 export const scenery = { ground: "authored", motif: "note", motion: "chime", tint: "#3a082c", accent: "#ffe09a" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, path, halo, disc, at, mirror, alpha, glint, dash, gem, gleam, curl, blade, drift, cloud, sin, cos, A, T, gold, fr, wave } = kit;
-  const { t, d, a, b, c, h, v, dx, dy, m } = z;
+  const { t, d, a, b, c, h, v, m } = z;
   if (pass === "ground") {
     cloud(z);
     dash(0, 22, 32, 8, b, 8, t * 0.2, 0.75);
@@ -22,7 +22,7 @@ export function draw(z, pass, kit) {
   }
   if (!front) {
     mirror((s) => {
-      let x = 18 + v * 3 - dx * s * 3;
+      let x = 18 + v * 3 - z.dx * s * 3;
       at(x, 0, () => {
         let rim = [0, 19, 10, 9, 16, -7, 16, -21, 12, -27, 6, -29, 3, -26, 5, -23, 8, -24, 7, -26];
         path(d, rim, 5);
@@ -56,7 +56,7 @@ export function draw(z, pass, kit) {
       });
     }
     drift(z, 17, c, h);
-  } else if (z.ground) {
+  } else if (z.ground) kit.floor(z, () => {
     mirror((s) => {
       for (let j = 0; j < 4; j++) blade(11 + j * 5, 25 - j, 14 + j * 6, 20 - j * 2, 3, d, a, b, c);
       rose(21, 22, 4);
@@ -64,5 +64,5 @@ export function draw(z, pass, kit) {
       rose(6, 27, 3);
     });
     gem(0, 27, 4, 5, a, b, gold, h);
-  }
+  });
 }

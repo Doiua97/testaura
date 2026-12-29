@@ -2,7 +2,7 @@ export const preset = { id: "p36", kind: "pixel", name: "Jad bazyliszka", order:
 export const scenery = { ground: "authored", motif: "cobra", motion: "spore", tint: "#063027", accent: "#eaff7b" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, line, path, halo, disc, poly, at, mirror, dash, gem, blade, drift, cloud, sin, cos, PI, T, gold, white } = kit;
-  const { t, d, a, b, c, h, v, dx, dy, m } = z;
+  const { t, d, a, b, c, h, v, m } = z;
   if (pass === "ground") {
     cloud(z);
     dash(0, 21, 30, 9, b, 6, -t * 0.5, 0.92);
@@ -10,7 +10,7 @@ export function draw(z, pass, kit) {
   }
   if (!front) {
     mirror((s) => {
-      let f = t * 1.9 + s * 1.4, X = 22 + sin(f) * 6 - dx * s * 5, Y = -18 + cos(f) * 5 - v * 6 - dy * 3;
+      let f = t * 1.9 + s * 1.4, X = 22 + sin(f) * 6 - z.dx * s * 5, Y = -18 + cos(f) * 5 - v * 6 - z.dy * 3;
       for (let j = 0; j <= 34; j++) {
         let u = j / 34, x = X * u + (1 - u) * 7 + sin(u * T * 1.4 - f) * (9 + 4 * v) * sin(u * PI) + 8 * sin(u * PI), y2 = 23 + u * (Y - 23), r = 2 + 2 * u;
         disc(x, y2, r + 1, 3, d);

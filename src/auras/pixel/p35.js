@@ -2,7 +2,7 @@ export const preset = { id: "p35", kind: "pixel", name: "Koci zmierzch", order: 
 export const scenery = { ground: "authored", motif: "catlamp", motion: "lantern", tint: "#24103e", accent: "#ffae65" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, line, path, halo, disc, poly, at, mirror, alpha, stroke, dash, gem, gleam, drift, cloud, plume, sin, cos, PI, T, gold, white, fr } = kit;
-  const { t, d, a, b, c, h, v, dx, dy, m } = z;
+  const { t, d, a, b, c, h, v, m } = z;
   if (pass === "ground") {
     cloud(z);
     dash(0, 22, 32, 8, c, 7, t * 0.34, 0.6);
@@ -14,7 +14,7 @@ export function draw(z, pass, kit) {
     stroke(rope, c, a);
     gleam(rope, fr(t * 0.19), h);
     for (let j = 0; j < 5; j++) {
-      let q = t * 1.2 + j * T / 5, x = cos(q) * 32 - dx * 5, y = -22 + sin(q) * 15 - v * 3;
+      let q = t * 1.2 + j * T / 5, x = cos(q) * 32 - z.dx * 5, y = -22 + sin(q) * 15 - v * 3;
       halo(x, y, 11, "#ffb35c");
       at(x, y, () => {
         box(-1, -9, c, 1, 6);
@@ -29,9 +29,9 @@ export function draw(z, pass, kit) {
       });
     }
     mirror((s) => {
-      let x = 22 + 4 * v - 3 * dx * s, y = 6 + sin(t * 2.7 + s) * 3 - v * 5;
+      let x = 22 + 4 * v - 3 * z.dx * s, y = 6 + sin(t * 2.7 + s) * 3 - v * 5;
       at(x, y, () => {
-        let tail = [2, 10, 12, 9, 17, 5, 17, -2, 12, -7, 11, -11, 15, -16, 17 + 2 * sin(t * 4 + s) - dx * s * 2, -15 + sin(t * 3) * 4];
+        let tail = [2, 10, 12, 9, 17, 5, 17, -2, 12, -7, 11, -11, 15, -16, 17 + 2 * sin(t * 4 + s) - z.dx * s * 2, -15 + sin(t * 3) * 4];
         path(d, tail, 5);
         path(b, tail, 3);
         path(c, tail);
@@ -58,11 +58,11 @@ export function draw(z, pass, kit) {
         box(-5, 3, "#ec456f", 10, 2);
         disc(-1, 5, 2, 2, gold);
         box(-1, 4, h);
-        plume(0, -12, t, s, 7 + 5 * v, a, b, c, h, dx * s);
+        plume(0, -12, t, s, 7 + 5 * v, a, b, c, h, z.dx * s);
       });
     });
     drift(z, 12, c, h);
-  } else if (z.ground) {
+  } else if (z.ground) kit.floor(z, () => {
     for (let j = 0; j < 7; j++) {
       let u = fr(j / 7 + t * 0.18), x = -29 + u * 58, y = 24 + sin(u * PI) * 5 + 2 * (j % 2);
       alpha(sin(u * PI), () => {
@@ -70,5 +70,5 @@ export function draw(z, pass, kit) {
         for (let n = -1; n <= 1; n++) box(x + n * 2, y - 2 - (n === 0), h);
       });
     }
-  }
+  });
 }

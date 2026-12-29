@@ -1,4 +1,4 @@
-import { immersion } from '../engine/outfit.js';
+import { immersion, waterOpacity } from '../engine/outfit.js';
 import { createPlayers } from './players.js';
 import { paintMotion, paintReaction } from '../engine/dynamics.js';
 import { createPoseClock } from '../engine/motion.js';
@@ -179,7 +179,7 @@ export function createMapAdapter({
         const before = measuring ? now() : 0;
         g.save();
         try {
-          const y = kind === 'ground' ? f.y : f.y + f.sink;
+          const y = f.y + f.sink;
           if (f.scale === 1) g.translate(f.x, y);
           else if (g.transform) g.transform(f.scale, 0, 0, f.scale, f.x, y);
           else {
@@ -187,6 +187,8 @@ export function createMapAdapter({
             g.scale(f.scale, f.scale);
           }
           if (f.opacity < 1) g.globalAlpha *= f.opacity;
+          // The floor follows the feet below the waterline, even on a faded player.
+          if (kind === 'ground' && f.submerged) g.globalAlpha *= waterOpacity;
           if (kind === 'over') {
             paintMotion(g, f, kind);
             if (detailed) metrics.layerDraws++;

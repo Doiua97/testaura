@@ -1,6 +1,12 @@
-# Aura Lab 0.34.0 — Margonem NI
+# Aura Lab 0.35.0 — Margonem NI
 
 W katalogu jest **21 aur pikselowych**. Do Dziewięciu ogonów i dziesięciu wzorów Arkana II dołączyła kolekcja Arkana III. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+
+## Zmiany w 0.35.0
+
+- W wodzie podłoże przesuwa się wraz ze stopami postaci i zachowuje 25% swojej zwykłej widoczności. Podstawę Dziewięciu ogonów i pierścień można przygasić niezależnie od wachlarza. Głębokość pochodzi z mapy NI.
+- Terminy odświeżania cudzych aur są rozłożone wewnątrz kroku 1/60 s. Własny zegar i częstotliwości pozostają bez zmian. Silnik rozpoznaje, kiedy inny kierunek może wykorzystać identyczną warstwę. Wspólne operacje pikselowe ograniczają liczbę wywołań Canvas.
+- [Pomiary i odtwarzanie testu](docs/ruch-035.md) obejmują równoczesne i niezależne skręty oraz przechodzenie przez brzeg wody.
 
 ## Zmiany w 0.34.0
 
@@ -110,7 +116,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 ## Uruchomienie
 
-Po odświeżeniu gry sprawdź wersję **0.34.0** w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
+Po odświeżeniu gry porównaj wersję z manifestem z gałęzi `main` w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
 - Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.

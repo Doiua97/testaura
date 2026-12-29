@@ -1,4 +1,5 @@
-"""BASELINE points to the 0.33.0 checkout. Use only synthetic, detached canvases."""
+"""BASELINE points to the 0.33.0 or 0.34.0 checkout. Use only synthetic, detached canvases."""
+import json
 import os
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -10,7 +11,8 @@ with sync_playwright() as pw:
     page = prepare(browser, errors)
     page.route("**/reference.js", lambda route: route.fulfill(
         path=Path(os.environ["BASELINE"]).resolve() / "dist/pixel.js"))
-    print(page.evaluate("""async () => {
+    old_version = json.loads((Path(os.environ["BASELINE"]) / "manifest.json").read_text())["version"]
+    print(page.evaluate("""async oldVersion => {
       const {presets} = await import('/src/catalog.js');
       const versions = await Promise.all(['/reference.js','/dist/pixel.js'].map(u=>import(u)));
       function context(w,h) {
@@ -61,7 +63,7 @@ with sync_playwright() as pw:
         rs.forEach(r=>r.reset());
         if(budget.used || rs[1].geometryBytes() || rs[1].bytes()) throw Error('unreleased '+p.id);
       }
-      if(probes[1] || !reads[1] || reads[1]>=reads[0])throw Error([probes,reads]);
+      if(probes[1] || !reads[1] || reads[1]>reads[0] || (oldVersion==="0.33.0" && reads[1]===reads[0]))throw Error([probes,reads]);
       const {createPixelEdge}=await import('/src/engine/pixel-edge.js');
       const edge=createPixelEdge(context,budget);
       const p=presets.find(p=>p.art), g=targets[0];
@@ -79,6 +81,6 @@ with sync_playwright() as pw:
       if(edge.geometry()||edge.bytes()||budget.used)throw Error('idle release');
       edge.clear();
       return {comparisons, reads, probes};
-    }"""))
+    }""", old_version))
     assert not errors, errors
     browser.close()

@@ -13,7 +13,7 @@ export const preset = {
 export const scenery = { ground: "authored", motif: "sunburst", motion: "solar", tint: "#451519", accent: "#ff9b24" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, path, halo, arc, disc, at, mirror, stroke, dash, gem, gleam, blade, drift, cloud, plume, sin, cos, PI, R, T, white, fr, wave } = kit;
-  const { t, d, a, b, c, h, v, m, dx, dy, p } = z, y = -10 - 3 * v;
+  const { t, d, a, b, c, h, v, m, p } = z, y = -10 - 3 * v;
   if (pass === "ground") {
     cloud(z, 40);
     halo(0, y, 40, b, 0.78);
@@ -21,7 +21,7 @@ export function draw(z, pass, kit) {
   }
   if (!front) {
     if (!z.ground) halo(0, y, 40, b, 0.78);
-    at(-dx * 3, y, () => {
+    at(-z.dx * 3, y, () => {
       disc(0, 0, 20, 20, a);
       disc(0, 0, 18, 18, d);
       arc(0, 0, 18, 18, 0, T, c);
@@ -38,10 +38,10 @@ export function draw(z, pass, kit) {
         box(20 * cos(u), 20 * sin(u), white, 2, 2);
       }
     });
-    if (z.ground) for (let j = 0; j < 3; j++) dash(0, 22, 32 - 3 * j, 9 - j * 1.6, j === 1 ? c : b, 8, (j % 2 ? 1 : -1) * t * 0.55, 0.76);
+    if (z.ground) kit.floor(z, () => { for (let j = 0; j < 3; j++) dash(0, 22, 32 - 3 * j, 9 - j * 1.6, j === 1 ? c : b, 8, (j % 2 ? 1 : -1) * t * 0.55, 0.76); });
     drift(z, 26, c, h, 22, 60);
     mirror((s) => {
-      for (let j = 0; j < 4; j++) plume(16 + 4 * j, 23 - j * 2, t, j + s * 4, 7 + 2 * j + R(6 * v + sin(t * 3 + j) * 2), a, b, c, h, s * dx);
+      for (let j = 0; j < 4; j++) plume(16 + 4 * j, 23 - j * 2, t, j + s * 4, 7 + 2 * j + R(6 * v + sin(t * 3 + j) * 2), a, b, c, h, s * z.dx);
     });
   } else {
     mirror((s) => {

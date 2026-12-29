@@ -2,7 +2,7 @@ export const preset = { id: "p41", kind: "pixel", name: "Serce kwazara", order: 
 export const scenery = { ground: "authored", motif: "quasar", motion: "chart", tint: "#230842", accent: "#ffad42" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { line, path, halo, arc, disc, at, alpha, stroke, glint, dash, gem, gleam, blade, drift, cloud, sin, cos, A, T, fr } = kit;
-  const { t, d, a, b, c, h, v, dx, dy, face } = z;
+  const { t, d, a, b, c, h, v } = z;
   if (pass === "ground") {
     cloud(z);
     for (let i = 0; i < 5; i++) {
@@ -17,7 +17,7 @@ export function draw(z, pass, kit) {
     }
     return;
   }
-  const tilt = 0.22 * sin(t * 0.9) + face * 0.21 - 0.26, Y = -12 + dy * 3 - v * 4;
+  const tilt = 0.22 * sin(t * 0.9) + z.face * 0.21 - 0.26, Y = -12 + z.dy * 3 - v * 4;
   if (!front) {
     at(0, Y, () => {
       halo(0, 0, 38, b, 0.9);
@@ -61,8 +61,8 @@ export function draw(z, pass, kit) {
       halo(x, y, 5, c);
       gem(x, y, 2, 3, d, b, c, h);
     }
-  } else if (z.ground) {
+  } else if (z.ground) kit.floor(z, () => {
     dash(0, 22, 29, 8, c, 7, -t, 0.52);
     gem(0, 29, 4, 4, a, b, c, h);
-  }
+  });
 }

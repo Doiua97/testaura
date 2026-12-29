@@ -32,13 +32,13 @@ export function draw(z, pass, kit) {
       box(-1, -1, sec, 2, 2);
     });
   }
-  const { t, dx, dy, a, b, c, h, d, v, m, p } = z, te = t - (m ? 0 : 1.75 * Math.sin(PI * Math.min(p, 1.8) / 1.8) ** 2);
+  const { t, a, b, c, h, d, v, m, p } = z, te = t - (m ? 0 : 1.75 * Math.sin(PI * Math.min(p, 1.8) / 1.8) ** 2);
   if (pass === "ground") {
     cloud(z);
     return;
   }
   if (!front) {
-    at(-dx * 3, -5, () => {
+    at(-z.dx * 3, -5, () => {
       halo(0, 0, 36, b);
       disc(0, 0, 30, 30, d);
       disc(0, 0, 27, 27, "#141623");
@@ -70,12 +70,12 @@ export function draw(z, pass, kit) {
     });
     drift(z, 14, c, h);
   } else {
-    if (z.ground) {
+    if (z.ground) kit.floor(z, () => {
       mirror((s) => {
         arc(0, 22, 24, 7, 0, PI / 2, c);
         for (let i = 0; i < 5; i++) box(3 + i * 4, 29 - i * i * 0.15, i % 2 ? gold : h, 1, 2);
       });
-    }
+    });
     at(0, -34, () => {
       halo(0, 0, 10, c);
       g.rotate((m ? 0 : sat((p - 0.2) * 1.2)) * PI);

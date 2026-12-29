@@ -40,7 +40,7 @@ export function draw(z, pass, kit) {
       }
     });
   }
-  let { t, v, d, a, b, c, h, dx, dy, m } = z;
+  let { t, v, d, a, b, c, h, m } = z;
   if (pass === "ground") {
     cloud(z);
     halo(0, -14, 38, b, 0.6);
@@ -62,7 +62,7 @@ export function draw(z, pass, kit) {
       let nodes = [], ph = t * 2.35 + s * 0.53 + k * 1.3;
       for (let j = 0; j < 39; j++) {
         let u = j / 38, base = 12 + u * (8 + 5 * k) + 4 * sin(PI * u);
-        let x2 = base + u * (6 * sin(ph + 8 * u) + v * 4) - dx * s * 7 * u, y2 = 20 - u * (7 + k * 13) + 4 * sin(ph + 3 * u) * u;
+        let x2 = base + u * (6 * sin(ph + 8 * u) + v * 4) - z.dx * s * 7 * u, y2 = 20 - u * (7 + k * 13) + 4 * sin(ph + 3 * u) * u;
         if (k === 0) {
           x2 = 4 + u * 26 + sin(ph + 6 * u) * 4;
           y2 = 25 - 6 * u + sin(ph + 6 * u) * 3;

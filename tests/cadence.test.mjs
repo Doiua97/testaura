@@ -151,3 +151,29 @@ test('map adapter preserves draw order, overlap priority and unlimited visible a
   assert.equal(scene.metrics.paintedGroups, 1);
   assert.equal(scene.metrics.own, 1);
 });
+
+test('fractional deadlines keep the full rate through 57.5 Hz frame crossings', () => {
+  for (const hz of [57.5, 60, 120]) {
+    const clock = createCadence();
+    for (let i = 0; i < 20; i++) clock.add({ id: String(i) }, 9, !i);
+    const counts = Array(20).fill(0);
+    let previous, peak = 0;
+    for (let i = 0; i <= 4 * hz; i++) {
+      const ms = 1000 + ((i + 0.001) * 1000) / hz;
+      clock.schedule(ms, 20);
+      assert.equal(clock.active[0].time, ms / 1000);
+      const ticks = clock.active.map((g) => Math.floor(g.time * 30));
+      let changed = 0;
+      if (previous) ticks.forEach((v, j) => {
+        if (v !== previous[j]) {
+          changed++;
+          counts[j]++;
+        }
+      });
+      peak = Math.max(peak, changed);
+      previous = ticks;
+    }
+    assert.ok(peak <= 4);
+    assert.deepEqual(counts, [120, ...Array(19).fill(40)]);
+  }
+});

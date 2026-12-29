@@ -2,7 +2,7 @@ export const preset = { id: "p40", kind: "pixel", name: "Tysiąc żurawi", order
 export const scenery = { ground: "authored", motif: "crane", motion: "fly", tint: "#40162b", accent: "#ff4149" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, line, path, halo, arc, disc, poly, at, alpha, blade, drift, cloud, sin, cos, T, gold } = kit;
-  const { t, d, a, b, c, h, v, dx, dy, m, face } = z;
+  const { t, d, a, b, c, h, v, m } = z;
   if (pass === "ground") {
     cloud(z);
     for (let i = 0; i < 5; i++) arc(0, 22, 25 + i * 2, 5 + i * 1.2, i * 1.3 + t * 0.9, 2.5, i % 2 ? a : d, 2);
@@ -17,12 +17,12 @@ export function draw(z, pass, kit) {
     drift(z, 20, c, h);
   }
   for (let j = 0; j < 4; j++) {
-    const u = t * 1.43 + j * T / 4, x = sin(u) * 32 - dx * 5, y = (j === 0 ? -19 : -3) + cos(u) * (j === 0 ? 6 : 19) - dy * 4 - v * 4;
+    const u = t * 1.43 + j * T / 4, x = sin(u) * 32 - z.dx * 5, y = (j === 0 ? -19 : -3) + cos(u) * (j === 0 ? 6 : 19) - z.dy * 4 - v * 4;
     if (cos(u) > 0.1 !== front) continue;
     const dir = cos(u) > 0 ? 1 : -1;
     for (let i = 1; i < 6; i++) alpha(0.9 - i * 0.13, () => {
       let l = u - i * 0.11;
-      box(sin(l) * 32 - dx * 5, y + 7 * sin(l - u), i % 2 ? c : b, 2, 2);
+      box(sin(l) * 32 - z.dx * 5, y + 7 * sin(l - u), i % 2 ? c : b, 2, 2);
     });
     at(x, y, () => {
       let wing = sin(t * 6 - j * 2) * 9;
@@ -40,11 +40,11 @@ export function draw(z, pass, kit) {
       box(7, -8, d);
     }, dir);
   }
-  if (front && z.ground) {
+  if (front && z.ground) kit.floor(z, () => {
     for (let j = 0; j < 7; j++) {
       let x = sin(j * 3 + t) * 28, y = 23 + 4 * cos(j + t * 2);
       blade(x, y, x + sin(t * 4 + j) * 6, y + 4, 2, a, b, c, h);
     }
     arc(0, 22, 32, 8, 0.35, 2.1, c);
-  }
+  });
 }

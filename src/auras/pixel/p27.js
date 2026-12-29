@@ -13,8 +13,8 @@ export const preset = {
 export const scenery = { ground: "authored", motif: "eclipse", motion: "chart", tint: "#231440", accent: "#ffc85e" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, path, halo, arc, disc, at, alpha, dash, gem, blade, drift, cloud, sin, cos, PI, T, gold, milk, white, rng, wave } = kit;
-  let { t, dx, dy, m, v, a, b, c, h, d } = z;
-  const planet = (u, w, r, k) => [w * cos(u) - dx * 4, -3 + 10 * sin(u) + k * w * cos(u) + 2 * dy];
+  let { t, m, v, a, b, c, h, d } = z;
+  const planet = (u, w, r, k) => [w * cos(u) - z.dx * 4, -3 + 10 * sin(u) + k * w * cos(u) + 2 * z.dy];
   if (pass === "ground") {
     cloud(z);
     return;
@@ -33,10 +33,10 @@ export function draw(z, pass, kit) {
       const x = 26 * cos(u), y = -6 + 26 * sin(u);
       blade(x * 0.89, (y + 6) * 0.89 - 6, x * 1.27, (y + 6) * 1.27 - 6, 3, d, b, c, h);
     }
-    if (z.ground) {
+    if (z.ground) kit.floor(z, () => {
       dash(0, 23, 29, 8, b, 8, t * 0.45);
       dash(0, 23, 21, 6, c, 4, -t * 0.77);
-    }
+    });
     drift(z, 17, c, h);
   }
   for (let j = 0; j < 2; j++) {
@@ -66,7 +66,7 @@ export function draw(z, pass, kit) {
       });
     }
   }
-  if (!front) at(-dx * 3, -34 + sin(2 * t), () => {
+  if (!front) at(-z.dx * 3, -34 + sin(2 * t), () => {
     for (let j = 0; j < 8; j++) {
       let u = j * PI / 4 + sin(t) * 0.23;
       blade(0, 0, cos(u) * (j % 2 ? 7 : 11), sin(u) * (j % 2 ? 7 : 11), 2, a, b, c, h);

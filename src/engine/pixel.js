@@ -1,4 +1,4 @@
-import { clipEdge } from './outfit.js';
+import { clipEdge, waterOpacity } from './outfit.js';
 import { createPixelEdge } from './pixel-edge.js';
 import { drawScene } from './pixel-scene.js';
 import { floorLayer, animateFloor } from '../effects/scenery/ground.js';
@@ -76,7 +76,7 @@ export function createRenderer(reserve) {
         g.globalAlpha = 0.12 + 0.07 * pulse(4 * t);
         g.fillRect(-43, -62, 86, 86);
       }
-      layer.brush ??= createBrush(g, p, front, geometry);
+      layer.brush ??= createBrush(g, p, front, geometry, layer.wet ? waterOpacity : 1);
       const brush = layer.brush(t);
       if (base) {
         if (p.mount.ground) brush.under(p.mount.ground);
@@ -108,7 +108,19 @@ export function createRenderer(reserve) {
       const base = (poses[0] ??= { g: buffer(88, 88), x: 44, y: 62, tick: -1, role: 'base' });
       base.idle = null;
       fresh = updateLayer(active, base, t, false, frame, render);
+      const opacity = ctx.globalAlpha;
+      if (frame.submerged) ctx.globalAlpha = opacity * waterOpacity;
       ctx.drawImage(base.g.canvas, -44, -62);
+      if (frame.submerged) ctx.globalAlpha = opacity;
+      // The dry south view bakes the floor into the fan. In water reuse
+      // the same base as the other three rows and keep the fan unmodified.
+      if (!dir) {
+        const fan = (poses[4] ??= { ...createLayer(p, false), role: 'mount' });
+        fan.idle = null;
+        fresh = updateLayer(active, fan, t, false, frame, render) || fresh;
+        ctx.drawImage(fan.g.canvas, -X, -Y);
+        return fresh;
+      }
       if (!side && back?.nearOnly) return fresh;
       // A shared ornament stays above the head as the attachment turns below it.
       if (back?.overhead) {
@@ -226,9 +238,12 @@ export function createRenderer(reserve) {
       ((!p.mount && (frame.facing === 1 || frame.facing === 2)) ||
         (!frame.self && frame.group && Math.abs(head - frame.group.head) > 1e-8));
     const mask = clip ? 0 : head;
-    const mounted = p.mount && frame.facing;
+    const mounted = p.mount && (frame.facing || frame.submerged);
     let layer = active.layers[Number(front)];
-    if (clip) layer = active.plain ??= createLayer(p, true);
+    if (front && p.mount && frame.submerged) {
+      const poses = (active.poses ??= []);
+      layer = poses[clip ? 6 : 5] ??= { ...createLayer(p, true), wet: true };
+    } else if (clip) layer = active.plain ??= createLayer(p, true);
     else if (!layer.g && (front || !mounted)) layer = active.layers[Number(front)] = createLayer(p, front);
     if (front || !mounted) layer.idle = null;
     const derive = front && !clip && !p.mount && group?.sideView;

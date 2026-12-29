@@ -13,7 +13,7 @@ export const preset = {
 export const scenery = { ground: "authored", motif: "jelly", motion: "deep", tint: "#391431", accent: "#6affee" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, path, star, halo, arc, disc, at, mirror, alpha, stroke, glint, gem, blade, cloud, sin, cos, PI, R, F, T, fr, rng, wave } = kit;
-  const { t, d, a, b, c, h, dx, dy, m, v, face, back, side } = z;
+  const { t, d, a, b, c, h, m, v } = z;
   const aqua = "#6affee", pearl = "#fff7e2", blue = "#6642c2", violet = "#ae61ff", turq = "#248ca8";
   const beat = sin(t * 3.1), bob = sin(t * 3.1 - 0.8);
   function medusa(x, y, size, phase, big) {
@@ -24,7 +24,7 @@ export function draw(z, pass, kit) {
         const len = big ? 31 + 15 * wave(j * 4.2) : 11 + 3 * wave(j * 2.7), q = j / r;
         let strand = [];
         for (let k = 0; k <= len; k++) {
-          const f = k / len, x2 = q * w * 0.88 + q * (big ? 11 : 3) * sin(2.4 * f) + sin(phase - j * 2.6 - k * 0.28) * (1 + f * (big ? 6 : 1.5)) - dx * f * (big ? 11 : 6), y2 = k * (1 - dy * 0.18) + 2 * cos(j + phase) * f;
+          const f = k / len, x2 = q * w * 0.88 + q * (big ? 11 : 3) * sin(2.4 * f) + sin(phase - j * 2.6 - k * 0.28) * (1 + f * (big ? 6 : 1.5)) - z.dx * f * (big ? 11 : 6), y2 = k * (1 - z.dy * 0.18) + 2 * cos(j + phase) * f;
           strand.push(x2, y2);
         }
         alpha(big ? 0.88 : 0.76, () => {
@@ -75,30 +75,32 @@ export function draw(z, pass, kit) {
   }
   if (!front) {
     if (!z.ground) halo(0, 15, 37, blue, 0.58);
-    medusa(-dx * 7 + 3 * sin(t * 1.55), -30 + 2 * bob - 2 * v + dy * 2, 22, 3.1 * t, true);
-    if (z.ground) mirror((s) => {
-      for (let k = 0; k < 4; k++) {
-        let x = 14 + k * 5, y = 22 - 4 * wave(k * 5), col = k % 2 ? aqua : c;
-        const limb = [x, y, x + 2, y - 5, x + 1, y - 9, x + 5, y - 14 - k % 2 * 4];
-        stroke(limb, k % 2 ? turq : b, d, 3);
-        path(col, limb);
-        for (let j of [-1, 1]) {
-          let Y = y - 6 - j * 2, X = x + 2 + j * 4;
-          stroke([x + 2, Y, X, Y - 2, X, Y - 6], col, k % 2 ? blue : a, 2);
-          disc(X, Y - 6, 1, 1, h);
+    medusa(-z.dx * 7 + 3 * sin(t * 1.55), -30 + 2 * bob - 2 * v + z.dy * 2, 22, 3.1 * t, true);
+    if (z.ground) kit.floor(z, () => {
+      mirror((s) => {
+        for (let k = 0; k < 4; k++) {
+          let x = 14 + k * 5, y = 22 - 4 * wave(k * 5), col = k % 2 ? aqua : c;
+          const limb = [x, y, x + 2, y - 5, x + 1, y - 9, x + 5, y - 14 - k % 2 * 4];
+          stroke(limb, k % 2 ? turq : b, d, 3);
+          path(col, limb);
+          for (let j of [-1, 1]) {
+            let Y = y - 6 - j * 2, X = x + 2 + j * 4;
+            stroke([x + 2, Y, X, Y - 2, X, Y - 6], col, k % 2 ? blue : a, 2);
+            disc(X, Y - 6, 1, 1, h);
+          }
         }
-      }
+      });
     });
     for (let i = 0; i < 21; i++) {
-      const k = fr(i * 0.733 + t * (0.21 + 0.023 * (i % 5))), x = (i % 2 ? 1 : -1) * (16 + rng(i) * 25) + 3 * sin(6 * k + i) - dx * 8 * k, y = 18 - 56 * k;
+      const k = fr(i * 0.733 + t * (0.21 + 0.023 * (i % 5))), x = (i % 2 ? 1 : -1) * (16 + rng(i) * 25) + 3 * sin(6 * k + i) - z.dx * 8 * k, y = 18 - 56 * k;
       alpha(sin(PI * k), () => {
         let s = 1 + i % 3;
         arc(x, y, s, s, 0, T, i % 2 ? c : aqua);
         box(x - 1, y - s, h);
       });
     }
-    for (let s of [-1, 1]) medusa(s * (30 + 3 * sin(t * 2 + s)) - dx * 4, -11 + 4 * cos(t * 2 + s * 1.22) - 4 * v, 7, t * 3 + s * 2, false);
-  } else if (z.ground) {
+    for (let s of [-1, 1]) medusa(s * (30 + 3 * sin(t * 2 + s)) - z.dx * 4, -11 + 4 * cos(t * 2 + s * 1.22) - 4 * v, 7, t * 3 + s * 2, false);
+  } else if (z.ground) kit.floor(z, () => {
     mirror((s) => {
       at(17 + sin(t * 2 + s), 22, () => {
         for (let i = -3; i <= 3; i++) {
@@ -120,5 +122,5 @@ export function draw(z, pass, kit) {
       halo(x, y, 5, aqua, 0.5);
       star(x, y, j % 2 ? c : aqua, 1);
     }
-  }
+  });
 }

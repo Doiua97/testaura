@@ -37,6 +37,7 @@ export function playerCell(h, view, out) {
 }
 
 // The opaque part ends at the waterline. NI keeps the rest at quarter opacity.
+export const waterOpacity = 0.25;
 export function immersion(map, actor, f) {
   f.sink = f.submerged = 0;
   if (!actor.isPlayer || !map.water) return;

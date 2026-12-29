@@ -13,7 +13,7 @@ export const preset = {
 export const scenery = { ground: "authored", motif: "fish", motion: "shoal", tint: "#04373c", accent: "#84dfff" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, halo, arc, disc, mirror, alpha, dash, blade, drift, cloud, plume, sin, cos, PI, A, T, fr, rng } = kit;
-  let { t, dx, dy, m, v, a, b, c, h, d } = z;
+  let { t, m, v, a, b, c, h, d } = z;
   if (pass === "ground") {
     cloud(z);
     disc(0, 22, 32, 8, d);
@@ -35,7 +35,7 @@ export function draw(z, pass, kit) {
   for (let s of [-1, 1]) {
     let point = function(j) {
       const w = u - j * 0.052, r = rad + 2.6 * cos(j * 0.24 - t * 4.5) * (j / 26);
-      return [r * cos(w) - dx * j * 0.23, -4 + 24 * sin(w) + 6 * sin(2 * w) - dy * j * 0.2];
+      return [r * cos(w) - z.dx * j * 0.23, -4 + 24 * sin(w) + 6 * sin(2 * w) - z.dy * j * 0.2];
     };
     let u = t * 1.34 + (s > 0 ? 0 : PI), rad = 26 + v * 5;
     let near = sin(u) > 0.46 && A(cos(u)) < 0.9;
@@ -72,7 +72,7 @@ export function draw(z, pass, kit) {
   }
   if (!front) {
     mirror((s) => {
-      plume(18 + sin(t * 3 + s) * 3, -13 + 3 * cos(t * 2 + s), t, s, 10, d, b, c, h, dx * s);
+      plume(18 + sin(t * 3 + s) * 3, -13 + 3 * cos(t * 2 + s), t, s, 10, d, b, c, h, z.dx * s);
     });
   }
 }

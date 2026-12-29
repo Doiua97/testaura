@@ -13,7 +13,7 @@ export const preset = {
 export const scenery = { ground: "authored", motif: "leaf", motion: "petal", tint: "#052e24", accent: "#abef62" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, line, path, star, halo, disc, poly, at, mirror, stroke, curl, blade, drift, cloud, sin, cos, PI, R, T, gold, milk, white, shade, wave } = kit;
-  let { d, a, b, c, h, t, v, dx, dy, side } = z;
+  let { d, a, b, c, h, t, v } = z;
   if (pass === "ground") {
     cloud(z);
     disc(0, 22, 28, 8, a);
@@ -28,12 +28,12 @@ export function draw(z, pass, kit) {
     drift(z, 29, c, h);
     return;
   }
-  let q = side ? -z.face : 1;
+  let q = z.side ? -z.face : 1;
   at(0, 0, () => {
     let nod = 2.2 * sin(t * 2.6) - 3 * v, X = 13 - 4 * v + 1.5 * cos(t * 2), Y = -28 + nod;
     function pos(f) {
       let u = f * T * 1.35 - 1.23, r = 25 + 5 * sin(f * PI);
-      return [r * cos(u) + 1.5 * sin(f * 19 + t * 3) - dx * q * 5 * f, (Y + 3) * (1 - f) + 27 * f + 6 * sin(3 * PI * f) + 1.2 * sin(f * 12 + t * 2)];
+      return [r * cos(u) + 1.5 * sin(f * 19 + t * 3) - z.dx * q * 5 * f, (Y + 3) * (1 - f) + 27 * f + 6 * sin(3 * PI * f) + 1.2 * sin(f * 12 + t * 2)];
     }
     for (let j = 112; j >= 0; j--) {
       let f = j / 112;

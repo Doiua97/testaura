@@ -82,12 +82,21 @@ export function createCadence() {
   // Every existing period divides 24. Reserve the hero's even ticks first.
   // Stable groups keep their slots when actors move, arrive or leave.
   const due = new Uint32Array(24);
+  // Split each nominal tick into 16 deadlines. A 57 Hz client crosses
+  // two whole 60 Hz ticks periodically, but only 1–2 extra subslots.
+  // Bit-reversed insertion keeps even very small groups spread out.
+  const phases = [0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15];
+  const load = new Uint16Array(24 * 16);
   let turn = 0;
   function reserve(group) {
-    for (let i = group.slot; i < 24; i += group.period) due[i]++;
+    for (let i = group.slot; i < 24; i += group.period) {
+      due[i]++;
+      load[i * 16 + group.offset]++;
+    }
   }
   function distribute() {
     due.fill(0);
+    load.fill(0);
     for (const g of active) if (g.slot >= 0) reserve(g);
     for (const g of active) {
       if (g.slot >= 0) continue;
@@ -100,6 +109,16 @@ export function createCadence() {
           g.slot = slot;
         }
       }
+      min = Infinity;
+      for (const phase of phases) {
+        let score = 0;
+        for (let i = g.slot; i < 24; i += g.period) score += load[i * 16 + phase];
+        if (score < min) {
+          g.offset = phase;
+          min = score;
+          if (!score) break;
+        }
+      }
       reserve(g);
     }
   }
@@ -108,13 +127,13 @@ export function createCadence() {
     if (dense && active.length <= 8 && count <= 28) dense = false;
     if (!dense) headroom = 0;
     const level = Math.max(pressure, dense && headroom < 3 ? 1 : 0);
-    const frame = Math.floor(ms * 0.06);
+    const clock = ms * 0.06;
     turn++;
     // A hero-only group already has a clock and a fixed slot. Preserve
     // its transition state so another wearer can join or leave at any time.
     if (active.length === 1 && active[0].closest < 0) {
       const own = active[0];
-      own.band = own.slot = 0;
+      own.band = own.slot = own.offset = 0;
       own.period = 2;
       own.hero = true;
       own.turn = turn;
@@ -129,7 +148,7 @@ export function createCadence() {
       else if (d > 6.5 || (d > 6 && group.band === 2)) group.band = 2;
       else if (d > 3.5 || group.band !== 0) group.band = 1;
       const period = d < 0 || (!level && active.length <= 4) ? 2 : periods[level][group.band];
-      if (d < 0) group.slot = 0;
+      if (d < 0) group.slot = group.offset = 0;
       else if (group.hero || group.period !== period || group.turn !== turn - 1) {
         group.slot = -1;
         choose = true;
@@ -142,6 +161,7 @@ export function createCadence() {
     for (const group of active) {
       if (group.hero) group.time = ms / 1000;
       else {
+        const frame = Math.max(0, Math.floor(clock - group.offset / 16));
         const tick = Math.max(0, frame - ((frame + group.period - group.slot) % group.period));
         // Keep both layers on the same instant even when a group changes speed.
         group.time = Math.max(group.time, (tick + 0.001) / 60);

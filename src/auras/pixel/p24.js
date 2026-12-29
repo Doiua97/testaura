@@ -13,7 +13,7 @@ export const preset = {
 export const scenery = { ground: "authored", motif: "sword", motion: "shower", tint: "#41091c", accent: "#ff9328" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, line, path, star, halo, arc, disc, poly, at, mirror, alpha, stroke, glint, dash, gem, gleam, blade, drift, cloud, sin, cos, PI, R, A, T, gold, milk, white, shade, sat, fr, rng } = kit;
-  const { d, a, b, c, h, t, p, m, dx, dy, v, side, face, back } = z;
+  const { d, a, b, c, h, t, p, m, v } = z;
   const iron = "#524059", steel = "#bdc9db", ruby = "#fb172f", amber = "#ff8d38";
   if (pass === "ground") {
     cloud(z, 35);
@@ -33,7 +33,7 @@ export function draw(z, pass, kit) {
   }
   if (!front) {
     if (!z.ground) drift(z, 29, c, h, 25, 53);
-    at(-dx * 3, -32 + sin(t * 3) * 1.5 - 2 * v, () => {
+    at(-z.dx * 3, -32 + sin(t * 3) * 1.5 - 2 * v, () => {
       halo(0, 0, 20, b, 0.86);
       mirror(() => {
         const cap = [0, 4, 8, 3, 14, -4, 9, -2, 7, -6, 5, -1, 0, 1];
@@ -63,11 +63,11 @@ export function draw(z, pass, kit) {
     const j = (s > 0 ? 1 : 0) + row * 2, ph = t * 3 + j * 1.7;
     const pulse = p - 0.27 - j * 0.105, down = m ? 0 : sat(pulse * 8) * (1 - sat((pulse - 0.57) * 2.65));
     const resting = row ? 28 : 18;
-    let x = s * (row ? 20 : 33) + 1.5 * sin(ph * 0.62) + 4 * dx, y = resting - (row ? 8 : 13) * (1 - down) + 2 * cos(ph) * (1 - down) - 3 * dy;
-    const lean = (s * (row ? -0.04 : -0.12) - dx * 0.26) * (1 - down), len = row ? 24 : 34;
+    let x = s * (row ? 20 : 33) + 1.5 * sin(ph * 0.62) + 4 * z.dx, y = resting - (row ? 8 : 13) * (1 - down) + 2 * cos(ph) * (1 - down) - 3 * z.dy;
+    const lean = (s * (row ? -0.04 : -0.12) - z.dx * 0.26) * (1 - down), len = row ? 24 : 34;
     const X = (u, q2) => R(x + u + q2 * lean), Y = (u, q2) => R(y - q2 + u * lean);
     halo(x, y - 1, 12 + down * 4, ruby, 0.55);
-    if (z.ground && pulse > 0.105 && pulse < 0.68 && !m) {
+    if (z.ground && pulse > 0.105 && pulse < 0.68 && !m) kit.floor(z, () => {
       let u = sat((pulse - 0.105) * 1.8);
       alpha(1 - u, () => {
         arc(x, resting, 4 + 10 * u, 2 + 2 * u, 0, T, h);
@@ -76,7 +76,7 @@ export function draw(z, pass, kit) {
           line(x + k * 12 * u, resting - (17 - 7 * A(k)) * sin(PI * u), x + k * 9 * u, resting - (13 - 6 * A(k)) * sin(PI * u), i % 2 ? gold : h);
         }
       });
-    }
+    });
     const bevel = [0, 0, -4, 8, -3, len - 6, -5, len - 2, 0, len + 2, 5, len - 2, 3, len - 6, 4, 8, 0, 0];
     faceOf(d, bevel);
     edge(a, bevel, 2);

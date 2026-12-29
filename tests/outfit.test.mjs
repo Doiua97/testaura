@@ -52,7 +52,7 @@ test('skip the NI placeholder and incomplete images, keep probe for nonstandard 
   assert.equal(r.bytes(),0);
 });
 
-test('NI depth and fade are per wearer, floor stays anchored and pooled views reset', () => {
+test('NI depth and fade are per wearer, floor follows submerged feet and pooled views reset', () => {
   const h=player(), list=[], samples=[];
   const p={id:'p22',kind:'pixel',art:true};
   const e={hero:h, map:{getDrawable:()=>true,water:[]},
@@ -73,7 +73,7 @@ test('NI depth and fade are per wearer, floor stays anchored and pooled views re
     ms+=16;
     scene.draw(e);
     for(const layer of list.slice(1))layer.draw({save(){},restore(){},translate(x,y){this.y=y;},globalAlpha:1});
-    assert.deepEqual(samples,[[94,alpha],[94+sink,alpha],[94+sink,alpha]]);
+    assert.deepEqual(samples,[[94+sink,alpha*(crop ? .25 : 1)],[94+sink,alpha],[94+sink,alpha]]);
   }
 });
 

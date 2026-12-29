@@ -2,7 +2,7 @@ export const preset = { id: "p38", kind: "pixel", name: "Zew watahy", order: 17,
 export const scenery = { ground: "authored", motif: "wolf", motion: "aurora", tint: "#111d52", accent: "#47fdef" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, line, path, halo, arc, disc, poly, at, mirror, alpha, dash, gem, blade, drift, cloud, sin, cos, white, fr, wave } = kit;
-  const { t, d, a, b, c, h, v, dx, dy, m } = z;
+  const { t, d, a, b, c, h, v, m } = z;
   if (pass === "ground") {
     cloud(z);
     return;
@@ -21,7 +21,7 @@ export function draw(z, pass, kit) {
       });
     }
     mirror((s) => {
-      let X = 21 + dx * s * 5 + 3 * sin(t * 2 + s), Y = 4 - v * 13 + 2 * cos(t * 4 + s) - dy * 4;
+      let X = 21 + z.dx * s * 5 + 3 * sin(t * 2 + s), Y = 4 - v * 13 + 2 * cos(t * 4 + s) - z.dy * 4;
       at(X, Y, () => {
         for (let j = 0; j < 7; j++) {
           let x = 4 - j * 2;
@@ -45,7 +45,7 @@ export function draw(z, pass, kit) {
       });
     });
     drift(z, 24, c, h, 24, 64);
-  } else if (z.ground) {
+  } else if (z.ground) kit.floor(z, () => {
     mirror((s) => {
       for (let i = 0; i < 4; i++) {
         let x = i * 7 + 7;
@@ -53,5 +53,5 @@ export function draw(z, pass, kit) {
       }
     });
     for (let i = 0; i < 2; i++) dash(0, 23, 25 + i * 6, 6 + 3 * i, i ? b : h, 8, -t * 0.47, 0.65);
-  }
+  });
 }

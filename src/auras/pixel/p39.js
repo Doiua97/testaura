@@ -2,7 +2,7 @@ export const preset = { id: "p39", kind: "pixel", name: "Pięści kuźni", order
 export const scenery = { ground: "authored", motif: "cog", motion: "spark", tint: "#3a1518", accent: "#68efff" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, line, path, halo, arc, disc, poly, at, mirror, alpha, beam, dash, gem, drift, cloud, sin, cos, PI, A, T, gold, white, sat, fr, wave } = kit;
-  const { t, d, a, b, c, h, v, dx, dy, m, p } = z;
+  const { t, d, a, b, c, h, v, m, p } = z;
   if (pass === "ground") {
     cloud(z);
     dash(0, 22, 36, 9, c, 16, t * 0.3, 0.7);
@@ -29,7 +29,7 @@ export function draw(z, pass, kit) {
     }
     mirror((s) => {
       let age = p - (s === 1 ? 0.83 : 0.35), smash = m ? 0 : age < 0 ? -sat(1 + age * 4) : age < 0.13 ? age / 0.065 - 1 : Math.max(0, 1 - (age - 0.13) * 2.5);
-      let X = 28 + dx * s * 6 + sin(t * 3 + s) * 2, Y = m ? -1 + s * 6 * sin(t * 7) : smash * 11 + sin(t * 3 + s);
+      let X = 28 + z.dx * s * 6 + sin(t * 3 + s) * 2, Y = m ? -1 + s * 6 * sin(t * 7) : smash * 11 + sin(t * 3 + s);
       for (let i = 0; i < 6; i++) {
         let u = i / 5, x = 9 + u * (X - 9), y = -15 + u * (Y + 4) - 11 * sin(PI * u);
         at(x, y, () => {
@@ -73,7 +73,7 @@ export function draw(z, pass, kit) {
         gem(1, -3, 3, 4, a, "#1799ba", h, white);
         halo(1, -3, 7, h);
       });
-      if (z.ground && age > 0.1 && age < 0.6 && !m) {
+      if (z.ground && age > 0.1 && age < 0.6 && !m) kit.floor(z, () => {
         let q = (age - 0.1) * 2;
         alpha(1 - q, () => {
           arc(X, 20, 6 + 15 * q, 3 + 6 * q, 0, T, h);
@@ -82,14 +82,14 @@ export function draw(z, pass, kit) {
             line(X + cos(l) * q * 10, 19 - A(sin(l)) * q * 15, X + cos(l) * q * 20, 20 - A(sin(l)) * q * 24 - q * 8, j % 2 ? c : h);
           }
         });
-      }
+      });
     });
     drift(z, 13, c, h, 25, 44);
-  } else if (z.ground) {
+  } else if (z.ground) kit.floor(z, () => {
     for (let j = -4; j <= 4; j++) {
       let x = j * 5;
       box(x, 29 - A(j), a, 4, 2);
       box(x, 28 - A(j), wave(t * 5 + j) > 0.6 ? h : c, 3);
     }
-  }
+  });
 }

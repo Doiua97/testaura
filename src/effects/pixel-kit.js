@@ -6,12 +6,17 @@ export function createKit(g) {
     g.fillStyle = c;
     g.fillRect(R(x), R(y), w, h);
   }
-  function line(x, y, X, Y, c, n = 1) {
+  function segment(x, y, X, Y, n) {
     const l = Math.ceil(Math.max(A(X - x), A(Y - y))) || 1;
-    for (let i = 0; i <= l; i++) box(x + (X - x) * i / l, y + (Y - y) * i / l, c, n, n);
+    for (let i = 0; i <= l; i++) g.fillRect(R(x + (X - x) * i / l), R(y + (Y - y) * i / l), n, n);
+  }
+  function line(x, y, X, Y, c, n = 1) {
+    g.fillStyle = c;
+    segment(x, y, X, Y, n);
   }
   function path(c, a, n = 1) {
-    for (let i = 2; i < a.length; i += 2) line(a[i - 2], a[i - 1], a[i], a[i + 1], c, n);
+    g.fillStyle = c;
+    for (let i = 2; i < a.length; i += 2) segment(a[i - 2], a[i - 1], a[i], a[i + 1], n);
   }
   function star(x, y, c, r = 2) {
     box(x - r, y, c, 2 * r + 1);
@@ -28,20 +33,43 @@ export function createKit(g) {
     g.restore();
   }
   function arc(x, y, w, h, ang, len, c, n = 1, tilt = 0) {
-    let a = [];
-    for (let i = 0; i <= Math.ceil(len * w * 1.35); i++) {
-      let b = ang + len * i / Math.ceil(len * w * 1.35);
-      a.push(x + w * cos(b), y + h * sin(b) + w * tilt * cos(b));
+    const steps = Math.ceil(len * w * 1.35);
+    if (steps <= 0) return;
+    g.fillStyle = c;
+    // Arc samples lie on the integer pixel grid. Merge touching runs only
+    // for opaque ink. With alpha each overlapping hit changes the result.
+    const merge = n === 1 && c.length === 7 && c[0] === "#" && g.globalAlpha === 1;
+    let px, py, left, right, row;
+    for (let i = 0; i <= steps; i++) {
+      const b = ang + len * i / steps, u = cos(b);
+      const X = x + w * u, Y = y + h * sin(b) + w * tilt * u;
+      if (i && merge) {
+        const l = Math.ceil(Math.max(A(X - px), A(Y - py))) || 1;
+        for (let j = 0; j <= l; j++) {
+          const u = R(px + (X - px) * j / l), v = R(py + (Y - py) * j / l);
+          if (v === row && u >= left - 1 && u <= right + 1) {
+            left = Math.min(left, u);
+            right = Math.max(right, u);
+          } else {
+            if (row !== undefined) g.fillRect(left, row, right - left + 1, 1);
+            left = right = u;
+            row = v;
+          }
+        }
+      } else if (i) segment(px, py, X, Y, n);
+      px = X;
+      py = Y;
     }
-    path(c, a, n);
+    if (row !== undefined) g.fillRect(left, row, right - left + 1, 1);
   }
   function disc(x, y, w, h, c) {
     x = R(x);
     y = R(y);
     h = Math.max(0, R(h));
+    g.fillStyle = c;
     for (let j = -h; j <= h; j++) {
       let i = R(w * Math.sqrt(1 - (j / (h + 0.35)) ** 2));
-      box(x - i, y + j, c, i * 2 + 1);
+      g.fillRect(x - i, y + j, i * 2 + 1, 1);
     }
   }
   function poly(c, v) {
@@ -50,14 +78,25 @@ export function createKit(g) {
       a = Math.min(a, v[j]);
       b = Math.max(b, v[j]);
     }
+    g.fillStyle = c;
+    // Most scanlines have exactly two intersections. Keep parity for concave shapes.
     for (let y = Math.ceil(a); y <= b; y++) {
-      let arr = [];
+      let left, right, crossings;
       for (let k = 0, j = v.length - 2; k < v.length; j = k, k += 2) {
-        let y1 = v[j + 1], y2 = v[k + 1];
-        if (y1 > y !== y2 > y) arr.push(v[j] + (v[k] - v[j]) * (y - y1) / (y2 - y1));
+        const y1 = v[j + 1], y2 = v[k + 1];
+        if ((y1 > y) === (y2 > y)) continue;
+        const x = R(v[j] + (v[k] - v[j]) * (y - y1) / (y2 - y1));
+        if (left === undefined) left = x;
+        else if (right === undefined) right = x;
+        else (crossings ??= [left, right]).push(x);
       }
-      arr.sort((l, r) => l - r);
-      for (let j = 0; j < arr.length; j += 2) box(R(arr[j]), y, c, R(arr[j + 1]) - R(arr[j]) + 1);
+      if (right === undefined) continue;
+      if (!crossings) g.fillRect(Math.min(left, right), y, A(right - left) + 1, 1);
+      else {
+        crossings.sort((l, r) => l - r);
+        for (let j = 0; j < crossings.length; j += 2)
+          g.fillRect(crossings[j], y, crossings[j + 1] - crossings[j] + 1, 1);
+      }
     }
   }
   function at(x, y, fn, s = 1) {
@@ -75,6 +114,11 @@ export function createKit(g) {
     g.globalAlpha *= sat(a);
     fn();
     g.restore();
+  }
+  // Decorations composed inside a body pass can still belong to the floor.
+  function floor(z, fn) {
+    if (z.floorOpacity < 1) alpha(z.floorOpacity, fn);
+    else fn();
   }
   function stroke(p, c, d, n = 2) {
     path(d, p, n);
@@ -169,5 +213,5 @@ export function createKit(g) {
     const r = 18 + 26 * sat(p/1.76);
     alpha(.64*v, () => dash(0,22,r,r*.32,c,8,t*.3,.47));
   }
-  return { ripple, g, box, line, path, star, halo, arc, disc, poly, at, mirror, alpha, stroke, glint, beam, dash, gem, gleam, curl, bolt, blade, drift, cloud, plume, sin, cos, PI, R, A, F, T, gold, milk, ink, white, shade, silver, sat, fr, rng, wave };
+  return { floor, ripple, g, box, line, path, star, halo, arc, disc, poly, at, mirror, alpha, stroke, glint, beam, dash, gem, gleam, curl, bolt, blade, drift, cloud, plume, sin, cos, PI, R, A, F, T, gold, milk, ink, white, shade, silver, sat, fr, rng, wave };
 }

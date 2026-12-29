@@ -13,7 +13,7 @@ export const preset = {
 export const scenery = { ground: "authored", motif: "snow", motion: "drift", tint: "#122a59", accent: "#7bdfff" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { line, path, star, halo, mirror, stroke, gem, gleam, blade, drift, cloud, sin, cos, T, white, fr } = kit;
-  const { t, d, a, b, c, h, v, dx, dy, m } = z;
+  const { t, d, a, b, c, h, v, m } = z;
   if (pass === "ground") {
     cloud(z);
     for (let j = 0; j < 9; j++) {
@@ -27,7 +27,7 @@ export function draw(z, pass, kit) {
   }
   if (!front) {
     mirror((s) => {
-      let xx = 2 * v - dx * s * 3;
+      let xx = 2 * v - z.dx * s * 3;
       const antler = [6, -14, 14, -19, 22, -23, 27 + xx, -31, 26 + xx, -39];
       for (let v1 of [antler, [18, -21, 17, -30, 19, -34], [22, -23, 31 + xx, -24, 36 + xx, -29], [26 + xx, -31, 32 + xx, -36]]) {
         path(a, v1, 3);
@@ -36,7 +36,7 @@ export function draw(z, pass, kit) {
       }
       for (let j = 0; j < 3; j++) gem(13 + j * 8 + xx, -18 - j * 4 + sin(t * 2 + j) * 2, 2, 4, a, b, c, h);
       for (let j = 4; j >= 0; j--) {
-        let u = j / 4, x = 13 + u * 13, y = 22 - j * 0.6, Y = -15 + u * 17 - 6 * v + 3 * sin(j * 2 + t * 2.7), X = 18 + u * 20 - dx * s * 3 + sin(t * 1.8 + j) * 2;
+        let u = j / 4, x = 13 + u * 13, y = 22 - j * 0.6, Y = -15 + u * 17 - 6 * v + 3 * sin(j * 2 + t * 2.7), X = 18 + u * 20 - z.dx * s * 3 + sin(t * 1.8 + j) * 2;
         halo(X, Y, 12, b);
         blade(x, y, X, Y, 5, a, b, c, h);
         line(x, y, X * 0.55 + x * 0.45, Y * 0.55 + y * 0.45, c);

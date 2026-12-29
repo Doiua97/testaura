@@ -2,7 +2,7 @@ import { watchTools } from '../engine/surface.js';
 import { createGeometry } from './geometry.js';
 import { PI, sin, cos, sqrt, round, max, min, abs, TAU, white, fract, rand, sat, peak, mix } from './math.js';
 // Gradients are local to the layer. Coordinate tables are shared by its renderer.
-export function createBrush(g, p, front, geometry = createGeometry()) {
+export function createBrush(g, p, front, geometry = createGeometry(), floorOpacity = 1) {
   let t,
     placed = 0;
   const gradients = new Map();
@@ -303,10 +303,10 @@ export function createBrush(g, p, front, geometry = createGeometry()) {
     for (let i = 0; i < 3; i++) ring(0, 0, r + 3, r * 0.3 + 1, H, 0.85, t * 1.5 + (i * TAU) / 3, 1);
   }
   function splash(x, y, f, col = H, rad = 23) {
-    ring(x, y, f * rad, f * rad * 0.28, col, 1 - f);
+    ring(x, y, f * rad, f * rad * 0.28, col, (1 - f) * floorOpacity);
     for (let i = 0; i < 12; i++) {
       const u = (rand(i) - 0.5) * rad * 2;
-      pt(x + u * f, y - (9 + rand(i + 10) * 60) * f * (1 - f), col, 1 - f);
+      pt(x + u * f, y - (9 + rand(i + 10) * 60) * f * (1 - f), col, (1 - f) * floorOpacity);
     }
   }
   function each(side) {
