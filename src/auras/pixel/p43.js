@@ -2,6 +2,7 @@ import { art } from '../../effects/living-art.js';
 export const preset = {
   "id": "p43",
   "kind": "pixel",
+  "baseScale": 100,
   "name": "Krew zmierzchu",
   "order": 2,
   "art": true,

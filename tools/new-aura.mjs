@@ -26,7 +26,7 @@ const base = {
   dark: '#39217a',
 };
 const preset =
-  kind === 'pixel' ? { ...base, order } : { ...base, accent: '#8f75ef', scene: name + ' · niebo' };
+  kind === 'pixel' ? { ...base, order, baseScale: 100 } : { ...base, accent: '#8f75ef', scene: name + ' · niebo' };
 if (flags.length) preset.effects = template(flags[0].slice(10));
 const scenery =
   kind === 'pixel'

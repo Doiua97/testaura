@@ -3,7 +3,7 @@ import { createPlayers } from './players.js';
 import { paintMotion, paintReaction } from '../engine/dynamics.js';
 import { createPoseClock } from '../engine/motion.js';
 import { createFacing } from '../engine/facing.js';
-import { spriteCell } from '../engine/layout.js';
+import { auraScale, spriteCell } from '../engine/layout.js';
 import { samples } from '../engine/timing.js';
 import { createCadence } from '../engine/cadence.js';
 
@@ -403,10 +403,11 @@ export function createMapAdapter({
       // Retain partially visible rings and ornaments at the edges.
       const p = self ? current : choose(h, false);
       if (!p || broken.has(p.id)) return false;
-      const pad =
-        p.kind === 'contour'
-          ? Math.ceil(180 * factor) + 20
-          : Math.max(136, Math.ceil((126 * factor * (view.scale ?? 85)) / 100) + 20);
+      f.outlineOnly = !!(p.outlineOnly || view.outlineOnly);
+      f.scale = f.outlineOnly ? 1 : p.kind === 'contour' ? factor : factor * auraScale(p, view.scale);
+      const pad = p.kind === 'contour'
+        ? Math.ceil(180 * factor) + 20
+        : Math.max(136, Math.ceil(126 * f.scale) + 20);
       if (
         f.x + pad < 0 ||
         f.x - pad > width ||
@@ -443,11 +444,9 @@ export function createMapAdapter({
         approaches.delete(h);
         runtime.arrived?.(h);
       }
-      f.outlineOnly = !!(p.outlineOnly || view.outlineOnly);
       f.ground = view.ground !== false;
       f.underlay = false;
       f.silhouette = view.silhouette !== false;
-      f.scale = f.outlineOnly ? 1 : p.kind === 'contour' ? factor : (factor * (view.scale ?? 85)) / 100;
       const distance = hasHero && !self ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
       immersion(e.map, h, f);
       f.self = self;

@@ -52,6 +52,7 @@ test('complete simulation has matched callbacks, a single sky, no other players 
               save() {},
               restore() {},
               translate() {},
+              scale() {},
               canvas: { width: 1280, height: 720 },
             }
           : null,

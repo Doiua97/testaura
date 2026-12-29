@@ -1,6 +1,7 @@
 export const preset = {
   "id": "p49",
   "kind": "pixel",
+  "baseScale": 100,
   "name": "Widmo błyskawicy",
   "order": 8,
   "art": true,

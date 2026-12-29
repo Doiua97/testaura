@@ -98,7 +98,7 @@ export function benchReport(reports, version) {
     const ranked = ranking(profile);
     lines.push(
       '',
-      'Profil aur • ' + ranked.length + '/' + profile.length + ' • pikselowe 100%',
+      'Profil aur • ' + ranked.length + '/' + profile.length + ' • 100% skali bazowej',
       '3 × 120 chwil po rozgrzewce. Mediany z trzech prób dla podstawowej pary warstw. Ruch postaci, efekty dynamiczne i atmosferę mierzy symulacja A/B. Maksimum z 360 próbek.',
       'Powtórzenie uwzględnia rysowanie bezpośrednie. Dla Pięści Tytana, Widma błyskawicy i Ducha Pradawnej Bestii generowanie obejmuje też rysowanie.',
       'Wzór | nowa z rysowaniem | generowanie (śr. / P95 / P99 / maks.) | powtórzenie | bufory | zakres średnich nowej pary',

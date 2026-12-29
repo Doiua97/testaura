@@ -69,6 +69,12 @@ W kolekcji 0.37.0 pole `live` wybiera jedną z dziesięciu zatwierdzonych kompoz
 
 Pięści Tytana, Widmo błyskawicy i Duch Pradawnej Bestii korzystają z bezpośredniego rysowania w [living.js](../src/effects/living.js). Punktem odniesienia są tam stopy. Pozostałe siedem wzorów łączy [wspólne warstwy](../src/effects/living-art.js) z efektami w układzie stóp. W [living.js](../src/engine/living.js) historia przechowuje tylko próbki współrzędnych mapy i odwołania do klatek potrzebnych dla powidoków. Własną atmosferę wybiera adapter mapy.
 
+## Rozmiar bazowy
+
+Każdy wzór pikselowy ma w `preset` dodatnią liczbę `baseScale` wyrażoną w procentach. Generator wpisuje `100`. Dla Dziewięciu ogonów wartość wynosi `85`. Rozmiar ustawiaj w definicji wzoru, a w funkcjach rysujących korzystaj z transformacji przekazanej przez silnik.
+
+Przy standardowej klatce 32 × 48 suwak 100% daje rozmiar bazowy. Dla bazy 85 i suwaka 90 wynik wynosi 76,5%. Adapter mapy uwzględnia rozmiar postaci i stosuje ten sam mnożnik do ozdoby, podłoża oraz sprawdzania widoczności. Obrys zachowuje rozmiar klatki stroju, a atmosferę wyznacza obszar mapy. Adapter przydziałów z panelu używa neutralnej wartości suwaka 100%.
+
 ## Dane wspólne
 
 Eksportuj `preset` i `scenery`. Nazwa pliku odpowiada `preset.id`. Identyfikatory p02–p41 i c07–c13 są wycofane. Nowym wzorom klasycznym nadawaj ID od p52. Stałe ID zachowaj przy zmianie nazwy, bo korzystają z niego zapisane ustawienia i przypisania. Pole `kind` to `pixel` dla p01, p42… lub `contour` dla c07, c08… Kolory zapisuj jako `#RRGGBB`. Silnik sam dodaje przezroczystość.

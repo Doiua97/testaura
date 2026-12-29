@@ -49,7 +49,7 @@ export function validate(entries) {
       'name',
       ...palette,
       'effects',
-      ...(pixel ? ['mount', 'order', 'art', 'live', 'staticGround'] : ['scene', 'accent']),
+      ...(pixel ? ['mount', 'order', 'baseScale', 'art', 'live', 'staticGround'] : ['scene', 'accent']),
     ]);
     if (p.effects !== undefined) checkEffects(p.effects, fields, check);
     check(p.kind === kind, 'kind');
@@ -68,6 +68,7 @@ export function validate(entries) {
       continue;
     }
     check(typeof draw === 'function' && draw.constructor.name === 'Function', 'draw');
+    check(Number.isFinite(p.baseScale) && p.baseScale > 0, 'preset.baseScale');
     check(Number.isSafeInteger(p.order) && p.order >= 0 && !orders.has(p.order), 'order');
     orders.add(p.order);
     if (p.mount !== undefined) {

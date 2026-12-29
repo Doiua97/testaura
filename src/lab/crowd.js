@@ -4,7 +4,7 @@ import { regression } from './operations.js';
 import { number, mib } from './results.js';
 
 // Freeze the workload across catalogue additions. Bump the protocol if the work changes.
-const protocol = 5,
+const protocol = 6,
   warm = 24,
   frames = 48,
   runs = 3;
@@ -343,7 +343,7 @@ export function crowdReport(lines, rows, previous) {
       ' rozgrzewki + ' +
       frames +
       ' klatek)',
-    '1080 × 850 • zegar 60 Hz • pikselowe 100% • tempo zrównoważone • obrysy na klatkach 32 × 48 w próbie z obrotami i obrysami',
+    '1080 × 850 • zegar 60 Hz • 100% skali bazowej • tempo zrównoważone • obrysy na klatkach 32 × 48 w próbie z obrotami i obrysami',
     '6 żywych aur i mapa obejmuje podłoże, ruch postaci i jedną atmosferę. Licznik warstw dotyczy postaci.',
     'Czas JS sceny i warstw w ms. Mediany średnich i P95, maksimum ze 144 klatek. Płótno testowe wyłączone z pamięci.',
     'Postacie i tryb | wzory | średnia (zakres) / P95 / P99 / maks. | >16,67 ms | nowe / rysowane / P95 nowych | szczyt MiB / geometria KiB',

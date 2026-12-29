@@ -2,6 +2,7 @@ import { art } from '../../effects/living-art.js';
 export const preset = {
   "id": "p44",
   "kind": "pixel",
+  "baseScale": 100,
   "name": "Lodowe ostrza",
   "order": 3,
   "art": true,

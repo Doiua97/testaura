@@ -1,6 +1,7 @@
 export const preset = {
   "id": "p46",
   "kind": "pixel",
+  "baseScale": 100,
   "name": "Pięści Tytana",
   "order": 5,
   "art": true,

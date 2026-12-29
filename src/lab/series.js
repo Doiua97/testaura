@@ -200,6 +200,7 @@ export function createSeries({ doc, now, catalog, settings, runtime }) {
           height: canvas?.height,
           dpr: doc?.defaultView?.devicePixelRatio ?? 1,
           scale: profile.scale,
+          baseScale: profile.outlineOnly ? undefined : profile.hero.baseScale,
           hero: profile.hero.name,
           buffers: stats.buffers,
           total: stats.total,

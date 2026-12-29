@@ -2,6 +2,7 @@ import { art } from '../../effects/living-art.js';
 export const preset = {
   "id": "p50",
   "kind": "pixel",
+  "baseScale": 100,
   "name": "Pawi majestat",
   "order": 9,
   "art": true,

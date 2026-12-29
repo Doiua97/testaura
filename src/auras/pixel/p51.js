@@ -1,6 +1,7 @@
 export const preset = {
   "id": "p51",
   "kind": "pixel",
+  "baseScale": 100,
   "name": "Duch Pradawnej Bestii",
   "order": 10,
   "art": true,

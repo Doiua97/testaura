@@ -1,6 +1,13 @@
-# Aura Lab 0.37.0 — Margonem NI
+# Aura Lab 0.38.0 — Margonem NI
 
 W katalogu jest **11 aur pikselowych**. Z poprzedniej kolekcji pozostało Dziewięć ogonów. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+
+## Zmiany w 0.38.0
+
+- Każda aura ma własny rozmiar bazowy. Przy suwaku **100%** Dziewięć ogonów ma rozmiar **85%** z wydania 0.37.0, a pozostałe dziesięć aur ma rozmiar **100%**. Gracze na tej samej mapie mogą mieć różne rozmiary bazowe.
+- Wielkość ozdoby i podłoża zależy od wybranej aury. Obrys nadal pasuje do postaci, a atmosfera obejmuje widok właściciela.
+- Po przejściu ze starszej wersji suwak startuje od 100%. Dodatek zapamiętuje kolejne ręczne zmiany. Przycisk 100% przywraca rozmiar bazowy każdej aury.
+- Raport A/B podaje ustawienie suwaka, bazę i skalę własnej aury. Profil pomija porównania wzorów o zmienionej bazie. Próby tłumu mają protokół 6.
 
 ## Zmiany w 0.37.0
 
@@ -50,6 +57,7 @@ W katalogu jest **11 aur pikselowych**. Z poprzedniej kolekcji pozostało Dziewi
 - Ruch w czterech kierunkach, zatrzymanie i bieżąca klatka stroju sterują animacją. Gracze z takim samym wzorem i pozą korzystają ze wspólnych warstw. Kontur korzysta z maski stroju 32 × 48 px.
 - W nowych wzorach własny nick ma wspólny animowany gradient w HUD-zie, dymku i na czacie. Kolorowy pas ramki dymku własnej postaci przyjmuje główny kolor nicku. Po wyłączeniu tożsamości klient odzyskuje oryginalną ramkę.
 - Programy wzorów znajdują się w [katalogu klasycznym](src/auras/pixel). [Schemat tworzenia](docs/schemat-aur.md) opisuje warstwy i paletę. Test `python tests/arkana.py
+BASELINE=/ścieżka/do/0.37.0 python tests/base_scale.py
 python tests/retired.py` sprawdza integrację przez instalator.
 
 ## Zmiany w 0.30.0
@@ -132,7 +140,7 @@ Wzory 07–12 korzystają z ośmiosekundowej animacji podłoża i trzech planów
 
 Po odświeżeniu gry porównaj wersję z manifestem z gałęzi `main` w oknie **✦ Aury**. [Instalator 0.6.2 dla Tampermonkey](https://raw.githubusercontent.com/Doiua97/testaura/main/aura.user.js) pobiera panel, a następnie tylko potrzebne moduły. Starszy instalator z obsługą dwóch plików nadal działa dzięki zbiorczemu modułowi zgodności. Każdy moduł pochodzi z wersji wskazanej w manifeście i podlega kontroli SHA-256. Efekty powstają lokalnie bez pobierania grafik.
 
-- Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz skalę klasycznych aur 65–145%. Kontury są dopasowane do klatki postaci.
+- Dodatek zapisuje wybraną aurę, pozycję panelu, przełączniki warstw oraz pozycję suwaka 65–145% względem rozmiaru bazowego. Kontury są dopasowane do klatki postaci.
 - **Sam obrys postaci** tworzy świetlistą otoczkę w trzech kolorach wybranej aury. Tuż przy ciele biegnie jasna linia, za nią pas koloru, a dalej dwie coraz rzadsze warstwy pikseli. Całość pulsuje w rytmie animacji. Działa też w symulacji. Suwak rozmiaru znika na czas podglądu i wraca z poprzednią wartością. Po odświeżeniu gry wraca normalna animacja.
 - **Symulacja** przypisuje pozostałym graczom losowe wzory lub ten sam wzór co własnej postaci. Na prawym końcu suwaka uwzględnia wszystkich widocznych. Przypisania i podgląd obrysu są tymczasowe.
 - Przycisk i nagłówek okna można przeciągać. Ukryty przycisk przywrócisz z menu Tampermonkey.
@@ -178,7 +186,7 @@ Definicje `scenery` w poszczególnych plikach `src/auras/pixel/` wiążą ID z k
 
 ## Pomiary
 
-**Diagnostyka → Test A/B** obejmuje własną aurę z podłożem i atmosferą przy 65%, 100% i 145%, sam obrys, grupę z różnymi wzorami i grupę ze wspólnym wzorem. Każda próba porównuje po 10 sekund z aurami i bez nich. Można chodzić po tej samej mapie. Raport pokazuje ruch i postój, zmienną liczbę widocznych postaci i wzorów oraz użycie buforów. Gdy w trakcie przygotowania próby grupowej widoczna jest tylko własna postać, seria dodaje lokalnie dziewięć ruchomych aur i oznacza wynik jako „Symulacja +9”. Zastępstwo działa tylko w trakcie tego scenariusza. Klient nie otrzymuje fikcyjnych graczy. Ruch w tej serii dotyczy prawdziwej własnej postaci.
+**Diagnostyka → Test A/B** obejmuje własną aurę z podłożem i atmosferą przy ustawieniach suwaka 65%, 100% i 145%, sam obrys, grupę z różnymi wzorami i grupę ze wspólnym wzorem. Każda próba porównuje po 10 sekund z aurami i bez nich. Można chodzić po tej samej mapie. Raport pokazuje ruch i postój, zmienną liczbę widocznych postaci i wzorów oraz użycie buforów. Gdy w trakcie przygotowania próby grupowej widoczna jest tylko własna postać, seria dodaje lokalnie dziewięć ruchomych aur i oznacza wynik jako „Symulacja +9”. Zastępstwo działa tylko w trakcie tego scenariusza. Klient nie otrzymuje fikcyjnych graczy. Ruch w tej serii dotyczy prawdziwej własnej postaci.
 
 **Diagnostyka → Silnik → Pełny test silnika** wykonuje kolejno pięć etapów. Każdy można również uruchomić oddzielnie.
 
@@ -274,6 +282,7 @@ npm test
 python tests/browser.py
 python tests/dynamics.py
 python tests/arkana.py
+BASELINE=/ścieżka/do/0.37.0 python tests/base_scale.py
 python tests/retired.py
 python tests/scenery.py
 python tests/scenery_crowd.py

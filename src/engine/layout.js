@@ -1,3 +1,8 @@
+// The slider is relative to each preset. Keep fractional sizes through composition.
+export function auraScale(p, slider = 100) {
+  return ((p.baseScale ?? 100) * slider) / 10000;
+}
+
 export const spriteCell = { width: 32, height: 48 };
 
 // Integer origin preserves the sampling of gradients and transformed edges.

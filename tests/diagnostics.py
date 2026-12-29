@@ -102,6 +102,8 @@ def check(browser):
     assert "Pamięć" in report and "100%" in report
     assert "NaN" not in report and "undefined" not in report
     parts = report.split("\n\n")[1:7]
+    assert "baza 85% • skala własnej aury 55,25%" in parts[0], parts[0]
+    assert "baza 85% • skala własnej aury 85%" in parts[1]
     assert "65%" in parts[0] and "100%" in parts[1] and "145%" in parts[2]
     assert "Sam obrys postaci" in parts[3] and "bez obrysu 0" in parts[3]
     assert "Grupa pikselowa" in parts[4] and "pikselowe 3" in parts[4] and "wzory 3 " in parts[4]

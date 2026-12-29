@@ -1,3 +1,4 @@
+import { auraScale } from '../engine/layout.js';
 import { summarize } from './probe.js';
 
 export const traceFrames = 12;
@@ -24,7 +25,7 @@ export function createTrace(doc, renderer, p) {
   const target = doc.createElement('canvas');
   target.width = target.height = 256;
   const g = target.getContext('2d');
-  const frame = { self: true, height: 48, scale: 1 };
+  const frame = { self: true, height: 48, scale: auraScale(p) };
   let counts = {};
   function wrap(obj, names) {
     for (const name of names) {
@@ -85,6 +86,7 @@ export function consolidate(p, sets, stats) {
   return {
     ...runs[0],
     id: p.id,
+    baseScale: p.baseScale ?? 100,
     total: totals[1],
     low: totals[0],
     high: totals[2],
@@ -102,6 +104,7 @@ export function reference(profile, version) {
   if (!profile?.length || profile.some((r) => r.error || !r.ops || !(r.total > 0))) return;
   return {
     format: 1,
+    scales: profile.map((r) => r.baseScale ?? 100),
     ranges: profile.map((r) => [r.low, r.high, r.p95]),
     version,
     rows: profile.map((r) => [r.id, r.total, r.generate, r.bytes, r.ops.fillRect ?? 0]),
@@ -123,6 +126,7 @@ export function differences(rows, previous) {
     const range = previous.ranges?.[i];
     if (
       !ref ||
+      (previous.scales?.[i] ?? 100) !== (r.baseScale ?? 100) ||
       !r.ops ||
       !ref.slice(1).every(Number.isFinite) ||
       ref.length !== 5 ||

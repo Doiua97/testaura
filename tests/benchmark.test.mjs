@@ -47,6 +47,8 @@ test('crowd comparisons require a compatible complete sample and a measurable cl
 test('profile accepts v14, distinguishes a slowdown from a small or noisy difference', () => {
   const r = { id: 'a', name: 'A', total: 0.25, low: 0.23, p95: 0.4, generate: 0.2, bytes: 400, ops: {} };
   const base = { format: 1, version: '0.14.0', rows: [['a', 0.2, 0.17, 500, 12]] };
+  assert.deepEqual(differences([{ ...r, baseScale: 85 }], base), []);
+  assert.equal(differences([{ ...r, baseScale: 85 }], { ...base, scales: [85] }).length, 1);
   const d = differences([r], base)[0];
   assert.equal(d.slower, false);
   assert.equal(d.high, null);

@@ -54,7 +54,7 @@ test('skip the NI placeholder and incomplete images, keep probe for nonstandard 
 
 test('NI depth and fade are per wearer, floor follows submerged feet and pooled views reset', () => {
   const h=player(), list=[], samples=[];
-  const p={id:'p42',kind:'pixel',art:true};
+  const p={id:'p42',kind:'pixel',art:true,baseScale:85};
   const e={hero:h, map:{getDrawable:()=>true,water:[]},
     renderer:{getList:()=>list,add:(...args)=>list.push(...args)}};
   let ms=0;

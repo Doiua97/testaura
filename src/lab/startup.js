@@ -1,3 +1,4 @@
+import { auraScale } from '../engine/layout.js';
 import { pairedTrial, pairedReport } from './reference.js';
 import { createTurns, turnsReport } from './turns.js';
 import { createHybrid } from './hybrid.js';
@@ -78,7 +79,7 @@ export function createStartup(doc, now, catalog, runtime, monitor) {
       const f = {
         x: 128,
         y: 160,
-        scale: 1,
+        scale: auraScale(p),
         height: 48,
         self: false,
         p,

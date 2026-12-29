@@ -4,7 +4,7 @@ import { createAssignedScene } from '../src/integration/assigned.js';
 import { createMapAdapter } from '../src/integration/map.js';
 import { presets } from '../src/catalog.js';
 
-const other = { ...presets[0], id: 'fixture' };
+const other = presets[1];
 const pixel = presets.find((p) => p.kind === 'pixel');
 
 function fixture() {
@@ -69,7 +69,7 @@ test('the panel supplies one current preset per account, with no character fallb
   const scene = createAssignedScene({ ...options, assignments });
   assert.deepEqual(render(scene), [
     [1, other.id, 1],
-    [2, pixel.id, 1],
+    [2, pixel.id, 0.85],
     [3, other.id, 1],
   ]);
   assert.deepEqual(requested.at(-1), [other.id, pixel.id]);
@@ -78,8 +78,8 @@ test('the panel supplies one current preset per account, with no character fallb
   assignments.set('111', pixel);
   assignments.delete('222');
   assert.deepEqual(render(scene), [
-    [27, pixel.id, 1],
-    [3, pixel.id, 1],
+    [27, pixel.id, 0.85],
+    [3, pixel.id, 0.85],
   ]);
   assert.deepEqual(requested.at(-1), [pixel.id]);
   others[0].d.account = '0';
@@ -95,14 +95,14 @@ test('the lab scales the effect for the hero and other players at any saved slid
   const scene = createMapAdapter({ ...options, settings, resolve: (h, self) => (self ? pixel : other) });
   assert.deepEqual(
     render(scene).map((a) => a[2]),
-    [1.45, 1.45, 1.45, 1.45],
+    [1.2325, 1.45, 1.45, 1.45],
   );
   settings.scale = 65;
   hero.fh = 60;
   others[0].fh = 60;
   assert.deepEqual(
     render(scene).map((a) => a[2]),
-    [0.8125, 0.8125, 0.65, 0.65],
+    [0.690625, 0.8125, 0.65, 0.65],
   );
 });
 
@@ -172,4 +172,20 @@ test('only the local account controls the sky, independent of arrivals and outfi
   render(scene);
   assert.equal(skies.length, 3);
   assert.equal(scene.metrics.skyId, null);
+});
+
+test('each wearer uses its own base once, while standalone outlines ignore both scales', () => {
+  const { options, render } = fixture();
+  const settings = { scale: 100 };
+  let preset;
+  const scene = createMapAdapter({ ...options, settings, resolve: (h,self) => self ? preset : pixel });
+  for (const p of presets) {
+    preset = p;
+    const base = p.id === 'p01' ? 85 : 100;
+    assert.equal(p.baseScale, base);
+    assert.deepEqual(render(scene).map(a => a[2]), [base/100, .85, .85, .85]);
+  }
+  settings.scale = 65;
+  settings.outlineOnly = true;
+  assert.deepEqual(render(scene).map(a => a[2]), [1,1,1,1]);
 });

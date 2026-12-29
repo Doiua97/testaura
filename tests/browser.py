@@ -58,7 +58,7 @@ if __name__ == "__main__":
             args=["--disable-gpu", "--disable-dev-shm-usage"],
         )
         errors = []
-        page = prepare(browser, errors, initial="p22",settings={"scale":145})
+        page = prepare(browser, errors, initial="p22", settings={"scale": 85, "collection": 37})
         assert sorted(page.evaluate("requestLog")) == sorted(
             [
                 "manifest.json",
@@ -82,7 +82,15 @@ if __name__ == "__main__":
             in page.locator("#doiua-aura-lab").locator(".head strong").inner_text()
         )
         scale = page.locator("#doiua-aura-lab").locator("#aura-size")
-        assert scale.input_value() == "85"
+        assert scale.input_value() == "100"
+        size = page.locator('#doiua-aura-lab').locator('.size')
+        assert 'baza 85%' in size.inner_text()
+        scale.press("ArrowRight")
+        assert page.evaluate("saved.relativeScale && saved.scale === 105")
+        select.select_option("p42")
+        assert scale.input_value() == "105" and 'baza 100%' in size.inner_text()
+        size.locator('.reset').click()
+        assert scale.input_value() == "100" and page.evaluate("saved.scale === 100")
         stats = []
         for id in expected:
             select.select_option(id)

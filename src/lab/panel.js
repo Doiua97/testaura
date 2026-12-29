@@ -149,8 +149,8 @@ export function createPanel({
     sizeRow.hidden = catalog.get(state.id)?.kind !== 'pixel' || state.outlineOnly;
     scaleInput.hidden = scaleInput.disabled = sizeRow.hidden;
     if (sizeRow.hidden) return;
-    state.scale = clamp(Number(v) || 85, 65, 145);
-    sizeText.textContent = 'Wielkość: ' + state.scale + '%';
+    state.scale = clamp(Number(v) || 100, 65, 145);
+    sizeText.textContent = 'Wielkość ' + state.scale + '% · baza ' + catalog.get(state.id).baseScale + '%';
     scaleInput.value = String(state.scale);
     if (persist) save();
   }
@@ -210,7 +210,7 @@ export function createPanel({
     sizeRow = el('div', 'size');
     sizeText = el('label');
     sizeText.htmlFor = 'aura-size';
-    scaleReset = button('reset', '85%', 'Przywróć wielkość 85%');
+    scaleReset = button('reset', '100%', 'Przywróć rozmiar bazowy aury');
     sizeRow.append(sizeText, scaleReset);
     scaleInput = el('input');
     scaleInput.type = 'range';
@@ -254,7 +254,7 @@ export function createPanel({
       setOpen(!state.open);
     });
     reset.addEventListener('click', resetPosition);
-    scaleReset.addEventListener('click', () => setScale(85, true));
+    scaleReset.addEventListener('click', () => setScale(100, true));
     select.addEventListener('change', () => {
       state.id = catalog.has(select.value) ? select.value : 'none';
       if (state.id === 'none' || catalog.get(state.id)?.kind === 'contour') state.outlineOnly = false;

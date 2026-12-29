@@ -2,6 +2,7 @@ import { art } from '../../effects/living-art.js';
 export const preset = {
   "id": "p45",
   "kind": "pixel",
+  "baseScale": 100,
   "name": "Jad skorpiona",
   "order": 4,
   "art": true,

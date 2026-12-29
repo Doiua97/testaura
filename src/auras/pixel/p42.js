@@ -2,6 +2,7 @@ import { art } from '../../effects/living-art.js';
 export const preset = {
   "id": "p42",
   "kind": "pixel",
+  "baseScale": 100,
   "name": "Żar feniksa",
   "order": 1,
   "art": true,

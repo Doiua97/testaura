@@ -2,6 +2,7 @@ import { art } from '../../effects/living-art.js';
 export const preset = {
   "id": "p48",
   "kind": "pixel",
+  "baseScale": 100,
   "name": "Świt serafina",
   "order": 7,
   "art": true,

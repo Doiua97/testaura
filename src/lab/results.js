@@ -59,9 +59,10 @@ export function formatReport(state, version) {
     lines.push(
       (c.synthetic ? 'Symulacja +9 • ' : '') +
         c.hero +
-        ' • skala ' +
-        c.scale +
-        '%' +
+        (c.baseScale == null
+          ? ' • skala ' + c.scale + '%'
+          : ' • suwak ' + c.scale + '% • baza ' + c.baseScale + '% • skala własnej aury ' +
+            String(Math.round(c.scale * c.baseScale) / 100).replace('.', ',') + '%') +
         ' • mapa ' +
         Math.round(r.zoom * 100) +
         '%',

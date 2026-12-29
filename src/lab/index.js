@@ -22,7 +22,8 @@ export function start(host) {
   const saved = host.load() || {};
   const state = {
     id: saved.id === 'none' || catalog.has(saved.id) ? saved.id : 'p01',
-    scale: saved.collection === 37 ? clamp(Number(saved.scale) || 85, 65, 145) : 85,
+    // Older versions stored absolute sizes. Start the relative slider at neutral once.
+    scale: saved.relativeScale === true ? clamp(Number(saved.scale) || 100, 65, 145) : 100,
     silhouette: saved.silhouette !== false,
     ground: saved.ground !== false,
     atmosphere: saved.atmosphere !== false,
@@ -39,7 +40,7 @@ export function start(host) {
     try {
       const { id, scale, nick, silhouette, ground, atmosphere, open, hidden, pos } = state;
       host.save({
-        collection: 37,
+        relativeScale: true,
         id,
         scale,
         nick,
