@@ -1,6 +1,11 @@
-# Aura Lab 0.38.0 — Margonem NI
+# Aura Lab 0.38.1 — Margonem NI
 
 W katalogu jest **11 aur pikselowych**. Z poprzedniej kolekcji pozostało Dziewięć ogonów. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+
+## Zmiany w 0.38.1
+
+- Test tłumu uwzględnia obrysy Pięści Tytana, Widma błyskawicy i Ducha Pradawnej Bestii. Mierzy jeden obrys aktualnej postaci. Powidoki nie zwiększają liczby postaci.
+- W razie niezgodności komunikat podaje scenariusz, sprawdzany licznik i stosunek wyniku do wartości oczekiwanej. Symulacja A/B pobiera nazwę aury z katalogu.
 
 ## Zmiany w 0.38.0
 
@@ -192,8 +197,8 @@ Definicje `scenery` w poszczególnych plikach `src/auras/pixel/` wiążą ID z k
 
 1. **Start i obroty** mierzą pierwsze rysowanie oraz cztery kierunki ogonów. Eksperyment WebGL 2 korzysta z osobnego płótna poza mapą.
 2. **Profil** mierzy parę podstawowych warstw każdego wzoru w katalogu po rozgrzewce w trzech przebiegach po 120 chwil animacji. Oddzielnie liczy operacje rysowania. Pełny koszt ruchu i atmosfery sprawdzaj w symulacji A/B.
-3. **Spotkania i tłum** obejmują 50, 100 i 200 syntetycznych postaci. Każdą grupę sprawdzamy z jednym wzorem, z samym obrysem wokół animowanej postaci bez obrotów, z obrotami, z obrotami i obrysami oraz przy różnym wzroście. Do każdego rozmiaru tłumu dochodzi próba sześciu wzorów Arkana II z jedną atmosferą. Łącznie daje to 18 prób. Cztery dodatkowe sceny odtwarzają krok jednej lub dwóch postaci. Dla porównywalności protokół 4 zachowuje klasyczne próby bez dodatkowego podłoża i atmosfery. Pełne warstwy są uwzględnione w symulacji A/B.
-4. **Symulacja A/B i GPU** rysuje w osobnym podglądzie te same postacie w układzie bez/z/z/bez. Okno gry pozostaje aktywne. Symulacja obejmuje brak przypisania, postój, krok, obrys, sylwetkę, podłoże, atmosferę Złotego ciernia, Dziewięć ogonów z własną atmosferą, mieszane grupy 2/5/10/20/21/50/100/200 i wspólny wzór u 10/200 osób. Próby pełnego efektu porównują 1280×720, 1920×1080 i 2560×1440. Dodatkowy rozmiar klienta jest uwzględniany od 320×200 do 4 194 304 pikseli i 4096 px na bok, o ile nie powtarza jednego z powyższych.
+3. **Spotkania i tłum** obejmują 50, 100 i 200 syntetycznych postaci. Każdą grupę sprawdzamy z jednym wzorem, z samym obrysem wokół animowanej postaci bez obrotów, z obrotami, z obrotami i obrysami oraz przy różnym wzroście. Do każdego rozmiaru tłumu dochodzi próba sześciu wzorów p42–p47 z jedną atmosferą. Łącznie daje to 18 prób. Cztery dodatkowe sceny odtwarzają krok jednej lub dwóch postaci. Dla porównywalności protokół 6 zachowuje klasyczne próby bez dodatkowego podłoża i atmosfery. Pełne warstwy są uwzględnione w symulacji A/B.
+4. **Symulacja A/B i GPU** rysuje w osobnym podglądzie te same postacie w układzie bez/z/z/bez. Okno gry pozostaje aktywne. Symulacja obejmuje brak przypisania, postój, krok, obrys, sylwetkę, podłoże, atmosferę Żaru feniksa, Dziewięć ogonów z własną atmosferą, mieszane grupy 2/5/10/11/20/50/100/200 i wspólny wzór u 10/200 osób. Próby pełnego efektu porównują 1280×720, 1920×1080 i 2560×1440. Dodatkowy rozmiar klienta jest uwzględniany od 320×200 do 4 194 304 pikseli i 4096 px na bok, o ile nie powtarza jednego z powyższych.
 5. **Pamięć** obejmuje trzy cykle po 20 sekund zmian w grupie z jedną postacią na każdy wzór i 10 sekund z jedną aurą. Raport mierzy czas powrotu do jednego zestawu, pamięć powierzchni oraz osobno tablice geometrii. Jeśli przeglądarka udostępnia orientacyjny rozmiar sterty JS, dotyczy on całej strony. Próbki co około 200 ms mogą pominąć krótkie skoki.
 
 ### Jak czytać symulację

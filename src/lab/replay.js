@@ -19,9 +19,12 @@ const targets = {
   100: [3.5, 5],
   200: [5, 7],
 };
+function primaryAura(catalog) {
+  return catalog.get('p42') ?? [...catalog.values()].find((p) => p !== catalog.get('p01')) ?? catalog.get('p01');
+}
 export function scenarios(catalog, w, h) {
   const cases = [],
-    hero = catalog.get('p42') ?? [...catalog.values()].find(p => p !== catalog.get('p01')) ?? catalog.get('p01'),
+    hero = primaryAura(catalog),
     pixel = catalog.get('p01');
   const mix = [hero, pixel, ...[...catalog.values()].filter((p) => p !== hero && p !== pixel)];
   function add(title, count = 1, patterns = [hero], settings = {}, move = true, width = 1280, height = 720) {
@@ -94,7 +97,7 @@ export function createReplay(doc, now, catalog, runtime, preview) {
     all = [...catalog.values()],
     rows = [];
   const start = now(),
-    result = { rows, w, h, dpr: doc.defaultView?.devicePixelRatio ?? 1 };
+    result = { rows, w, h, heroName: primaryAura(catalog)?.name, dpr: doc.defaultView?.devicePixelRatio ?? 1 };
   runtime.setTrial(true);
   runtime.request(all);
   const total = tests.reduce((n, x) => n + x.rounds, 0);
@@ -344,11 +347,11 @@ export function createReplay(doc, now, catalog, runtime, preview) {
     },
   };
 }
-export function replayReport(lines, { rows, w, h, dpr, gpu, atlas, breakdown: parts }) {
+export function replayReport(lines, { rows, w, h, dpr, heroName, gpu, atlas, breakdown: parts }) {
   lines.push(
     '',
     'Symulacja A/B • ' + rows.length + ' scen • Canvas klienta ' + w + '×' + h + ' • DPR ' + dpr,
-    'A/B/B/A • 8 klatek rozgrzewki + 60 próbek na etap. Ten sam ruch i postacie 32×48. Mix 20, mieszane grupy 200 i 1080p po 3 serie. Różne fazy przesuwają krok i zwrot w czasie. Stroje korzystają z niezależnych arkuszy. Animacja 60 Hz. Pełna aura = Książę nocy.',
+    'A/B/B/A • 8 klatek rozgrzewki + 60 próbek na etap. Ten sam ruch i postacie 32×48. Mix 20, mieszane grupy 200 i 1080p po 3 serie. Różne fazy przesuwają krok i zwrot w czasie. Stroje korzystają z niezależnych arkuszy. Animacja 60 Hz.' + (heroName ? ' Pełna aura • ' + heroName + '.' : ''),
     'Odstępy wywołań klienta z podglądem symulacji obejmują całą grę. JS obejmuje obsługę sceny i warstw. Bez kosztu sortowania, postaci i transferu GPU.',
     'Cel JS • pierwszy próg / dopuszczalny w ms. Ostrzeżenie przy spadku >1 FPS lub wzroście P95 >0,5 ms. Powtórz próbę przed oceną.',
   );

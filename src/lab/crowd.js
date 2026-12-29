@@ -42,6 +42,12 @@ export function layersFor(test, canvas, runtime, sheet) {
   const distinct = new Set(patterns).size;
   const walking = encounter || mode === 1 || mode === 3 || mode === 5;
   const pixelWearers = walking ? count : 0;
+  // Check counters after the timed section and format only the failed measurement.
+  function check(name, actual, expected) {
+    if (actual === expected) return;
+    const label = test.label ?? test.key ?? count;
+    throw Error('Niepełna scena tłumu • ' + label + ' • ' + name + ' ' + actual + '/' + expected);
+  }
   let probes = 0,
     pose = 0;
   function drawIcon(g) {
@@ -127,20 +133,20 @@ export function layersFor(test, canvas, runtime, sheet) {
     pixelWearers,
     verify() {
       const m = scene.metrics;
-      if (
-        fault ||
-        m.own !== 1 ||
-        m.painted !== count ||
-        m.paintedGroups !== distinct ||
-        m.layerDraws !== (mode === 5 ? 3 : 2) * count ||
-        m.skipped ||
-        probes !== pixelWearers ||
-        queue.length !== (mode === 5 ? 3 * count + 1 : 2 * count) ||
-        (mode === 5 && (m.skies !== 1 || m.skyId !== people[0].pattern.id)) ||
-        (walking && m.outlines.hits + m.outlines.misses !== count) ||
-        m.level !== (encounter || test.compass ? 0 : 1)
-      )
-        throw Error('Niepełna scena tłumu');
+      const skies = Number(mode === 5);
+      const layers = (2 + skies) * count;
+      check('błąd rysowania', Number(fault), 0);
+      check('własna postać', m.own, 1);
+      check('postacie', m.painted, count);
+      check('wzory', m.paintedGroups, distinct);
+      check('warstwy', m.layerDraws, layers);
+      check('pominięte', m.skipped, 0);
+      check('odczyty stroju', probes, pixelWearers);
+      check('kolejka', queue.length, layers + skies);
+      check('atmosfery', m.skies, skies);
+      if (skies) check('atmosfera właściciela', m.skyId, people[0].pattern.id);
+      if (walking) check('obrysy', m.outlines.hits + m.outlines.misses, count);
+      check('tempo', m.level, encounter || test.compass ? 0 : 1);
       return m.generated;
     },
   };

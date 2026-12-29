@@ -111,6 +111,7 @@ def check(browser, real):
             trial = report.split("Pola na stronę |")[-1].split("\n\n")[0].splitlines()[1:]
             assert len(trial) == 5 and all(line.endswith(" | 0") for line in trial[1:]), trial
             assert "niepełna próbka czasu" not in report
+            assert "Pełna aura • Żar feniksa" in report and "Książę nocy" not in report
             assert "Sama atmosfera" in report and "Stroje 200 ×200" in report
             assert report.count("Wejście po przygotowaniu") == 3 and "360/" in report
             assert "Różne fazy 200 ×200" in report and "Fale wejść" in report

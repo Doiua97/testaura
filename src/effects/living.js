@@ -577,13 +577,22 @@ export function createLiving() {
     return a;
   }
   const masks = [];
-  function echo(sprite, c) {
+  // Only the current outfit contributes an outline. Historical afterimages share
+  // the mask cache but must not be counted as additional wearers.
+  function echo(sprite, c, stats) {
+    const timer = stats?.timer;
+    const begin = timer?.now();
     const { image, sx, sy } = sprite;
     const key = image.currentSrc || image.src;
     const n = masks.findIndex((m) => m.image === image && m.sx === sx && m.sy === sy && m.key === key && m.c === c);
     const item = n < 0 ? { image, key, sx, sy, c, tile: ghost(sprite, c) } : masks.splice(n, 1)[0];
     item.used = serial;
     masks.push(item);
+    if (stats) {
+      if (n < 0) stats.misses++;
+      else stats.hits++;
+      if (timer) timer.ms += timer.now() - begin;
+    }
     if (masks.length > 64) masks.shift();
     return item.tile;
   }
@@ -639,7 +648,7 @@ export function createLiving() {
       if (sprite) {
         unscale();
         clipEdge(g, frame);
-        alpha(0.75 + 0.23 * S(t * 5), () => g.drawImage(echo(sprite, p.c), -18, -48));
+        alpha(0.75 + 0.23 * S(t * 5), () => g.drawImage(echo(sprite, p.c, frame.outlines), -18, -48));
       }
       return;
     }
