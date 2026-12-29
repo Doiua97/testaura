@@ -7,11 +7,11 @@ Każda aura ma jeden plik w `src/auras/pixel/` albo `src/auras/contour/`. Obie r
 Po `npm ci` uruchom jedno z poleceń, podstawiając wolne ID i nazwę.
 
 ```sh
-npm run aura:new -- p42 "Gwiezdny pył"
+npm run aura:new -- p52 "Gwiezdny pył"
 npm run aura:new -- c14 "Jadeitowa zima"
 ```
 
-Generator zapisze odpowiednio `src/auras/pixel/p42.js` lub `src/auras/contour/c14.js`. Chroni istniejący plik przed nadpisaniem. Podane identyfikatory są przykładami. Szablon daje działającą kompozycję startową. Dopasuj paletę, układ i animację przed wydaniem.
+Generator zapisze odpowiednio `src/auras/pixel/p52.js` lub `src/auras/contour/c14.js`. Chroni istniejący plik przed nadpisaniem. Podane identyfikatory są przykładami. Szablon daje działającą kompozycję startową. Dopasuj paletę, układ i animację przed wydaniem.
 
 | Element | Gdzie go określić | Co robi silnik |
 | --- | --- | --- |
@@ -25,7 +25,7 @@ Generator zapisze odpowiednio `src/auras/pixel/p42.js` lub `src/auras/contour/c1
 Wybierz mechanizmy podczas tworzenia wzoru. Każde polecenie poniżej tworzy osobny przykład. Użyj wolnego ID.
 
 ```sh
-npm run aura:new -- p42 "Gwiezdny pył" --effects=all
+npm run aura:new -- p52 "Gwiezdny pył" --effects=all
 npm run aura:new -- c14 "Jadeitowa zima" --effects=trail,orbit,companion
 ```
 
@@ -57,17 +57,21 @@ Szablon z kompletem efektów tworzy opcja `--effects=all`. Paleta pochodzi z `pr
 
 Silnik śledzi pozycję na mapie, więc przesunięcie kamery nie rysuje śladu. Po teleportacji, utracie widoczności lub zmianie wzoru zaczyna nową historię. Korzystaj ze wspólnego zegara i atlasu. Unikaj osobnych pętli animacji, odczytu pikseli i tworzenia płócien przy każdym kroku. W diagnostyce wybierz symulację A/B, aby zobaczyć także koszt warstw zależnych od ruchu. Profil pary warstw mierzy tylko wzór podstawowy.
 
-## Warstwy Arkana II i III
+## Warstwy żywych aur
 
-Wzory p22–p41 używają `preset.art = true` i `scenery.ground = "authored"`. Przykładem jest [Serce lodowca](../src/auras/pixel/p23.js). Zachowaj pięć kolorów palety. Pole `c` wyznacza kolor wiodący nicku i kolorowy pas ramki dymku. Pola `motif`, `motion`, `tint` i `accent` opisują atmosferę właściciela.
+Wzory p42–p51 używają `preset.art = true` i `scenery.ground = "authored"`. Przykładem jest [Żar feniksa](../src/auras/pixel/p42.js). Zachowaj pięć kolorów palety. Pole `c` wyznacza kolor wiodący nicku i kolorowy pas ramki dymku. Pola `motif`, `motion`, `tint` i `accent` opisują atmosferę właściciela.
 
 Funkcja `draw(z, pass, kit)` otrzymuje współrzędne względne. Początek leży 22 px nad stopami, w punkcie (56, 56) powierzchni 112 × 102 px. Warstwę `ground` rysuj pod postacią, `back` za nią, a `front` przed nią. Jeśli detal podłoża musi przechodzić przed innym elementem, uzależnij jego widoczność od `z.ground`. Silnik dodaje wspólny blask, ślad ruchu, falę po zatrzymaniu, cień, obrys i iskry.
 
 Korzystaj z czasu `z.t`, wektora ruchu `z.dx` i `z.dy`, flag `z.m`, `z.side`, `z.back` i siły impulsu `z.v`. W spoczynku `z.p` rośnie do 1,8 s i pozostaje na tej wartości do kolejnego impulsu. Używaj narzędzi [pixel-kit](../src/effects/pixel-kit.js). Warstwy są współdzielone, więc unikaj losowości zależnej od kolejności rysowania i stanu przechowywanego w module wzoru.
 
+W kolekcji 0.37.0 pole `live` wybiera jedną z dziesięciu zatwierdzonych kompozycji. Wspólny zegar udostępnia `z.act.run` (przejście między postojem i ruchem), `bend` (impuls po skręcie) i `q` (od −1 poza animacją do zakresu 0–1 w jej trakcie). Podczas zmiany kierunku zachowaj historię ruchu. Przy zmianie mapy, teleportacji lub zmianie wzoru rozpocznij nową.
+
+Pięści Tytana, Widmo błyskawicy i Duch Pradawnej Bestii korzystają z bezpośredniego rysowania w [living.js](../src/effects/living.js). Punktem odniesienia są tam stopy. Pozostałe siedem wzorów łączy [wspólne warstwy](../src/effects/living-art.js) z efektami w układzie stóp. W [living.js](../src/engine/living.js) historia przechowuje tylko próbki współrzędnych mapy i odwołania do klatek potrzebnych dla powidoków. Własną atmosferę wybiera adapter mapy.
+
 ## Dane wspólne
 
-Eksportuj `preset` i `scenery`. Nazwa pliku odpowiada `preset.id`. Identyfikatory p02–p21 i c07–c13 są wycofane. Nowym wzorom klasycznym nadawaj ID od p42. Stałe ID zachowaj przy zmianie nazwy, bo korzystają z niego zapisane ustawienia i przypisania. Pole `kind` to `pixel` dla p01, p22… lub `contour` dla c07, c08… Kolory zapisuj jako `#RRGGBB`. Silnik sam dodaje przezroczystość.
+Eksportuj `preset` i `scenery`. Nazwa pliku odpowiada `preset.id`. Identyfikatory p02–p41 i c07–c13 są wycofane. Nowym wzorom klasycznym nadawaj ID od p52. Stałe ID zachowaj przy zmianie nazwy, bo korzystają z niego zapisane ustawienia i przypisania. Pole `kind` to `pixel` dla p01, p42… lub `contour` dla c07, c08… Kolory zapisuj jako `#RRGGBB`. Silnik sam dodaje przezroczystość.
 
 - `name` to nazwa w panelu. Paleta zawiera `c` (główny), `light` (światło), `metal`, `alt` i `dark`.
 - W klasycznych aurach `order` to unikalny numer od zera. Generator wybiera kolejny.

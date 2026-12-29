@@ -21,7 +21,7 @@ const targets = {
 };
 export function scenarios(catalog, w, h) {
   const cases = [],
-    hero = catalog.get('p22') ?? [...catalog.values()].find(p => p !== catalog.get('p01')) ?? catalog.get('p01'),
+    hero = catalog.get('p42') ?? [...catalog.values()].find(p => p !== catalog.get('p01')) ?? catalog.get('p01'),
     pixel = catalog.get('p01');
   const mix = [hero, pixel, ...[...catalog.values()].filter((p) => p !== hero && p !== pixel)];
   function add(title, count = 1, patterns = [hero], settings = {}, move = true, width = 1280, height = 720) {
@@ -147,7 +147,7 @@ export function createReplay(doc, now, catalog, runtime, preview) {
         }
       }
       state.label = 'GPU • składanie warstw WebGL 2';
-      gpu ??= createGpu(doc, now, runtime, catalog.get('p22'));
+      gpu ??= createGpu(doc, now, runtime, catalog.get('p42'));
       result.gpu = gpu.next();
       if (result.gpu) return result;
       return;

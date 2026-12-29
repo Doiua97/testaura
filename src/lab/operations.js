@@ -35,6 +35,7 @@ export function createTrace(doc, renderer, p) {
       };
     }
   }
+  if (p.live) wrap(g, methods);
   const observer = {
     canvas(c) {
       counts.canvases = (counts.canvases ?? 0) + 1;

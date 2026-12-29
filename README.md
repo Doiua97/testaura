@@ -1,6 +1,13 @@
-# Aura Lab 0.36.0 — Margonem NI
+# Aura Lab 0.37.0 — Margonem NI
 
-W katalogu jest **21 aur pikselowych**. Do Dziewięciu ogonów i dziesięciu wzorów Arkana II dołączyła kolekcja Arkana III. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+W katalogu jest **11 aur pikselowych**. Z poprzedniej kolekcji pozostało Dziewięć ogonów. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+
+## Zmiany w 0.37.0
+
+- Dziesięć nowych kompozycji z podglądu „Żywe aury” reaguje na ruch w czterech kierunkach i postój. Dziewięć z nich ma czterosekundową animację specjalną w cyklu 16 s. Tylko Widmo błyskawicy tworzy powidoki na trasie postaci.
+- Przy pierwszym uruchomieniu tej kolekcji skala wynosi **85%**. Przycisk obok suwaka przywraca 85%. Poprzedni wybór wycofanej aury przechodzi na Dziewięć ogonów. Wyłączony podgląd pozostaje wyłączony.
+- Kolory nicku w HUD-zie, na czacie i w dymku pochodzą z palety aury. Ramka dymku postaci korzysta z jej koloru wiodącego. Atmosfera jest widoczna wyłącznie u właściciela.
+- Protokół 5 rozdziela wyniki symulacji tłumu od prób na wcześniejszej kolekcji. Profil mierzy także powtórne rysowanie warstw zależnych od pozycji postaci.
 
 ## Zmiany w 0.36.0
 
@@ -54,7 +61,7 @@ python tests/retired.py` sprawdza integrację przez instalator.
 
 ## Zmiany w 0.29.0
 
-- [Siedem efektów dynamicznych](docs/schemat-aur.md#efekty-dynamiczne) można dowolnie łączyć w obu rodzinach aur. Wybierz je poleceniem `npm run aura:new -- p42 "Nazwa aury" --effects=trail,orbit,companion` lub uzupełnij `preset.effects` w pliku wzoru.
+- [Siedem efektów dynamicznych](docs/schemat-aur.md#efekty-dynamiczne) można dowolnie łączyć w obu rodzinach aur. Wybierz je poleceniem `npm run aura:new -- p52 "Nazwa aury" --effects=trail,orbit,companion` lub uzupełnij `preset.effects` w pliku wzoru.
 - **Skrzydła przesilenia** wykorzystują wszystkie mechanizmy. Rusz postacią, zmień kierunek i zatrzymaj się na około cztery sekundy. Wstęgi podążą za ruchem, a ptak przysiądzie przy ramieniu. Co 14 sekund pojawia się feniks.
 - **Lotos zimowej zorzy** łączy pięć mechanizmów z obrysem stroju. Płatki zaznaczają przebytą drogę, ognik towarzyszy postaci, a po zatrzymaniu rozchodzi się fala. Gwiazdy na mapie reagują wyłącznie na ruch właściciela. Lotos rozkwita co 12 sekund.
 - Atlas drobnych grafik jest wspólny dla danego wzoru. Historia ruchu należy do konkretnej postaci. Wcześniejsze 26 aur zachowuje wygląd i nie wymaga tych buforów.
@@ -62,7 +69,7 @@ python tests/retired.py` sprawdza integrację przez instalator.
 ## Zmiany w 0.28.0
 
 - [Schemat tworzenia aur](docs/schemat-aur.md) obejmuje wszystkie 20 aur klasycznych i 6 konturowych. Każdy wzór ma swój plik z paletą, opisem i doborem efektów.
-- Polecenie `npm run aura:new -- p42 "Nazwa aury"` tworzy szablon klasyczny. Użyj identyfikatora `c14` dla konturowego. `npm run aura:check` weryfikuje zestaw bez zapisywania wyników.
+- Polecenie `npm run aura:new -- p52 "Nazwa aury"` tworzy szablon klasyczny. Użyj identyfikatora `c14` dla konturowego. `npm run aura:check` weryfikuje zestaw bez zapisywania wyników.
 - Budowa generuje oba katalogi i przypisania efektów. Zachowano dotychczasowe ID, wygląd i ustawienia. Instalator pozostaje bez zmian.
 
 ## Zmiany w 0.27.0
@@ -141,29 +148,19 @@ Domyślnie wszystkie cztery elementy są aktywne. Zachowana preferencja nicku ma
 
 ## Klasyczne aury pikselowe
 
-| ID | Aura | Podłoże | Atmosfera właściciela |
-| --- | --- | --- | --- |
-| p01 | Dziewięć ogonów | Dziewięć ogników na bursztynowej pieczęci | Wędrujące płomienie i iskry |
-| p22 | Złoty cierń | Rozżarzone ciernie i złote kręgi | Słoneczne rozbłyski |
-| p23 | Serce lodowca | Promieniste pęknięcia lodu | Wirujące płatki śniegu |
-| p24 | Przysięga ostrzy | Miejsca uderzeń ostrzy i iskry | Deszcz mieczy |
-| p25 | Pętla pioruna | Wyładowania przy stopach | Błyskawice |
-| p26 | Oddech kniei | Zielona spirala i pędy | Liście niesione wiatrem |
-| p27 | Gwiezdny splot | Przecinające się orbity | Gwiazdozbiory i zaćmienia |
-| p28 | Błędne ogniki | Kręgi na wodzie | Ławica świetlistych ryb |
-| p29 | Serce rafy | Koralowce i muszle | Meduzy i bąbelki |
-| p30 | Straż sekund | Tarcza zegara | Krążące koła zębate |
-| p31 | Oko pustki | Wir i szczelina | Unoszące się oczy |
-| p32 | Maski oni | Języki ognia, iskry i rozżarzony klejnot | Maski unoszące się wśród iskier |
-| p33 | Pieśń głębin | Rozbryzgi fal, bąbelki i kręgi na wodzie | Wieloryby, smugi i promienie w wodzie |
-| p34 | Dłonie zenitu | Złote płatki i pierścień pieczęci | Świetliste dłonie i słoneczne promienie |
-| p35 | Koci zmierzch | Świecące ślady łap | Fioletowe lampiony z kocim motywem |
-| p36 | Jad bazyliszka | Splot łusek i szmaragdowy krąg | Kobry i zielone ogniki |
-| p37 | Różane scherzo | Róże, złote liście i klejnot | Nuty unoszące się w smugach światła |
-| p38 | Zew watahy | Lodowe ostrza i fale śniegu | Wilki pod zorzą polarną |
-| p39 | Pięści kuźni | Mosiężna tarcza i iskry po uderzeniu | Koła zębate i iskry |
-| p40 | Tysiąc żurawi | Kręgi tuszu i papierowe skrawki | Lecące żurawie origami |
-| p41 | Serce kwazara | Wir na ziemi i pulsujący rdzeń | Kwazary na tle konstelacji |
+| ID | Aura | Animacja specjalna lub ruch |
+| --- | --- | --- |
+| p01 | Dziewięć ogonów | Wachlarz ogonów zgodny z kierunkiem postaci |
+| p42 | Żar feniksa | Odrodzenie |
+| p43 | Krew zmierzchu | Lot nietoperzy |
+| p44 | Lodowe ostrza | Rozprysk lodu |
+| p45 | Jad skorpiona | Uderzenie żądła |
+| p46 | Pięści Tytana | Wstrząs |
+| p47 | Smok przypływu | Wodny smok |
+| p48 | Świt serafina | Blask serafina |
+| p49 | Widmo błyskawicy | Dwa powidoki podczas ruchu |
+| p50 | Pawi majestat | Fala barw |
+| p51 | Duch Pradawnej Bestii | Wycie bestii |
 
 Warstwy przed postacią i za nią powstają w Canvas 2D. Dziewięć ogonów ma niskie mocowanie i pełny wachlarz widoczny od tyłu.
 

@@ -22,7 +22,7 @@ def check(pw, enabled):
       const {presets}=await import('/src/catalog.js');
       const {createRenderer}=await import('/src/engine/pixel.js');
       const renderer=createRenderer();
-      const p=presets.find(p=>p.id==='p22');
+      const p=presets.find(p=>p.id==='p42');
       const probe=createGpu(document,()=>performance.now(),{renderer:()=>renderer,request(){}},p);
       try {
         for(let i=0;i<800;i++){

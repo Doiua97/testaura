@@ -49,7 +49,7 @@ export function validate(entries) {
       'name',
       ...palette,
       'effects',
-      ...(pixel ? ['mount', 'order', 'art', 'staticGround'] : ['scene', 'accent']),
+      ...(pixel ? ['mount', 'order', 'art', 'live', 'staticGround'] : ['scene', 'accent']),
     ]);
     if (p.effects !== undefined) checkEffects(p.effects, fields, check);
     check(p.kind === kind, 'kind');
@@ -94,6 +94,7 @@ export function validate(entries) {
     color(s.accent, 'scenery.accent');
     for (const [key, options] of Object.entries(parts))
       check(options.split(' ').includes(s[key]), 'scenery.' + key);
+    if (p.live !== undefined) check(p.art === true && Number.isInteger(p.live) && p.live >= 1 && p.live <= 10,'preset.live');
     if (p.staticGround !== undefined) check(p.art === true && p.staticGround === true, 'preset.staticGround');
     if (p.art !== undefined) check(p.art === true && !p.mount, 'preset.art');
     check((s.ground === 'authored') === !!p.art, 'scenery.ground');

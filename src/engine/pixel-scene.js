@@ -54,6 +54,7 @@ export function pose(p, frame, tick) {
   const z = new Direction(frame.facing ?? 0);
   z.t = tick / 30;
   z.m = m;
+  z.act = frame.action ?? {run:m, bend:0, q:-1};
   z.p = phase;
   z.v = m ? 0 : Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, phase / 1.8))), 1.35);
   z.floorOpacity = frame.submerged ? waterOpacity : 1;
@@ -118,7 +119,8 @@ export function drawScene(ctx, active, t, frame, index) {
   let free, layer;
   for (let i = index * slots; i < (index + 1) * slots; i++) {
     const item = poses[i];
-    if (item && (item.tick === tick || fixed) && (item.mask & 511) === state && (item.z.compatible & (1 << row))) {
+    if (item && item.progress === (frame.action?.q ?? -1) &&
+        item.run === frame.action?.run && item.bend === frame.action?.bend && (item.tick === tick || fixed) && (item.mask & 511) === state && (item.z.compatible & (1 << row))) {
       if (fixed) item.tick = tick;
       layer = item;
       break;
@@ -134,6 +136,11 @@ export function drawScene(ctx, active, t, frame, index) {
       poses[at] = { g, kit: createKit(g), tick: -1, pass: ["back", "front", "ground"][index] };
     }
     layer = poses[at];
+    layer.progress = frame.action?.q ?? -1;
+    layer.run = frame.action?.run;
+    layer.bend = frame.action?.bend;
+    // A pose slot can be reused by different actors even within a single tick.
+    layer.tick = -1;
     layer.z = pose(active.p, frame, tick);
     fresh = updateLayer(active, layer, t, index === 1, frame, render, row * 512 + state);
   }

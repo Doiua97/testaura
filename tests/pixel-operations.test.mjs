@@ -54,7 +54,16 @@ test('a gradient hit requires identical center, radius, color and context', () =
 
 test('every declared static floor has invariant resting commands in all four rows', () => {
   const fixed=presets.filter(p=>p.staticGround);
-  assert.ok(fixed.length);
+  // The current collection has animated floors. Check their cache policy too.
+  for(const p of presets.filter(p=>p.live&&!([5,8,10].includes(p.live)))){
+    const ground=tick=>{
+      const {kit,calls}=recorder();
+      effects[p.id](pose(p,{facing:0,walking:false},tick),'ground',kit);
+      return calls;
+    };
+    assert.notDeepEqual(ground(0),ground(15),p.id);
+    assert.ok(!p.staticGround);
+  }
   for(const p of fixed){
     let expected;
     for(const facing of [0,1,2,3]) for(const tick of [0,1,16,50,59,80,109,115,602]){

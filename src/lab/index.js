@@ -22,7 +22,7 @@ export function start(host) {
   const saved = host.load() || {};
   const state = {
     id: saved.id === 'none' || catalog.has(saved.id) ? saved.id : 'p01',
-    scale: clamp(Number(saved.scale) || 100, 65, 145),
+    scale: saved.collection === 37 ? clamp(Number(saved.scale) || 85, 65, 145) : 85,
     silhouette: saved.silhouette !== false,
     ground: saved.ground !== false,
     atmosphere: saved.atmosphere !== false,
@@ -39,6 +39,7 @@ export function start(host) {
     try {
       const { id, scale, nick, silhouette, ground, atmosphere, open, hidden, pos } = state;
       host.save({
+        collection: 37,
         id,
         scale,
         nick,

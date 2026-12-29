@@ -1,4 +1,4 @@
-"""All Arkana presets through the userscript, including NI's recycled tooltip."""
+"""All living presets through the userscript, including NI's recycled tooltip."""
 import os
 from playwright.sync_api import sync_playwright
 from browser import prepare
@@ -6,7 +6,7 @@ from browser import prepare
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM"), args=["--disable-gpu"])
     errors = []
-    page = prepare(browser, errors, initial="p22")
+    page = prepare(browser, errors, initial="p42")
     page.evaluate("""() => {
       say(); say(41, 12, 'Doiua');
       document.body.insertAdjacentHTML('beforeend',
@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     lab = page.locator('#doiua-aura-lab')
     choose = lab.locator('#aura-select')
     keys = page.evaluate("""async () => (await import('/src/catalog.js')).presets.filter(p=>p.art).map(p=>p.id)""")
-    assert keys == ['p' + str(i) for i in range(22,42)]
+    assert keys == ['p' + str(i) for i in range(42,52)]
     images = set()
     for key in keys:
         choose.select_option(key)
@@ -58,5 +58,5 @@ with sync_playwright() as pw:
     assert page.evaluate("""()=>getComputedStyle(document.querySelector('#own')).boxShadow==='none' &&
         getComputedStyle(document.querySelector('#chat-main .author-section')).backgroundImage==='none'""")
     assert not errors, errors
-    print('PASS 20 Arkana, 4 directions, HUD, tooltips, chat, identity cleanup')
+    print('PASS 10 living auras, 4 directions, HUD, tooltips, chat, identity cleanup')
     browser.close()

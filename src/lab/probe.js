@@ -17,11 +17,13 @@ export function createProbe(doc, now) {
     const front = renderer.paint(g, p, t, true, frame);
     const end = now();
     if (!back || !front) throw Error('Brak nowej pary warstw');
+    const generate = probe.ms;
+    const direct = !!renderer.directLayer?.(p);
     for (let i = 0; i < 4; i++) {
-      if (renderer.paint(g, p, t, false, frame) || renderer.paint(g, p, t, true, frame))
+      if (renderer.paint(g, p, t, false, frame) !== direct || renderer.paint(g, p, t, true, frame) !== direct)
         throw Error('Brak współdzielenia');
     }
-    return { generate: probe.ms, ready: (now() - end) / 4, total: end - start };
+    return { generate, ready: (now() - end) / 4, total: end - start };
   }
   return {
     sample,

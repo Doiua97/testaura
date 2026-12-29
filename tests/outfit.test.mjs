@@ -54,7 +54,7 @@ test('skip the NI placeholder and incomplete images, keep probe for nonstandard 
 
 test('NI depth and fade are per wearer, floor follows submerged feet and pooled views reset', () => {
   const h=player(), list=[], samples=[];
-  const p={id:'p22',kind:'pixel',art:true};
+  const p={id:'p42',kind:'pixel',art:true};
   const e={hero:h, map:{getDrawable:()=>true,water:[]},
     renderer:{getList:()=>list,add:(...args)=>list.push(...args)}};
   let ms=0;
@@ -72,7 +72,7 @@ test('NI depth and fade are per wearer, floor follows submerged feet and pooled 
     list.push(h);
     ms+=16;
     scene.draw(e);
-    for(const layer of list.slice(1))layer.draw({save(){},restore(){},translate(x,y){this.y=y;},globalAlpha:1});
+    for(const layer of list.slice(1))layer.draw({save(){},restore(){},scale(x,y){assert.deepEqual([x,y],[.85,.85])},translate(x,y){this.y=y;},globalAlpha:1});
     assert.deepEqual(samples,[[94+sink,alpha*(crop ? .25 : 1)],[94+sink,alpha],[94+sink,alpha]]);
   }
 });

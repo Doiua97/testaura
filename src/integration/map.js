@@ -248,7 +248,7 @@ export function createMapAdapter({
     slotPeak = Math.max(slotPeak, metrics.drawn);
     for (let i = 0; i < metrics.drawn; i++) {
       const f = slots[i].f;
-      f.motion = f.prepared = f.hero = f.group = f.renderer = null;
+      f.action = f.motion = f.prepared = f.hero = f.group = f.renderer = null;
     }
     metrics.paintedGroups = metrics.paintedSignature = metrics.painted = metrics.own = 0;
     metrics.layerDraws = metrics.generated = 0;
@@ -406,7 +406,7 @@ export function createMapAdapter({
       const pad =
         p.kind === 'contour'
           ? Math.ceil(180 * factor) + 20
-          : Math.max(136, Math.ceil((126 * factor * (view.scale ?? 100)) / 100) + 20);
+          : Math.max(136, Math.ceil((126 * factor * (view.scale ?? 85)) / 100) + 20);
       if (
         f.x + pad < 0 ||
         f.x - pad > width ||
@@ -445,7 +445,9 @@ export function createMapAdapter({
       }
       f.outlineOnly = !!(p.outlineOnly || view.outlineOnly);
       f.ground = view.ground !== false;
-      f.scale = f.outlineOnly ? 1 : p.kind === 'contour' ? factor : (factor * (view.scale ?? 100)) / 100;
+      f.underlay = false;
+      f.silhouette = view.silhouette !== false;
+      f.scale = f.outlineOnly ? 1 : p.kind === 'contour' ? factor : (factor * (view.scale ?? 85)) / 100;
       const distance = hasHero && !self ? Math.sqrt((f.x - anchor.x) ** 2 + (f.y - anchor.y) ** 2) / 32 : 0;
       immersion(e.map, h, f);
       f.self = self;

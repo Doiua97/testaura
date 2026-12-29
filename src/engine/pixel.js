@@ -1,3 +1,5 @@
+import { createLiving, directLayer } from '../effects/living.js';
+import { cloak } from '../effects/living-phase.js';
 import { clipEdge, waterOpacity } from './outfit.js';
 import { createPixelEdge } from './pixel-edge.js';
 import { drawScene } from './pixel-scene.js';
@@ -17,6 +19,7 @@ import { createPool } from './pool.js';
 import { animationKey, stable } from './masks.js';
 import { createOutlines } from './outlines.js';
 export function createRenderer(reserve) {
+  const living = createLiving();
   const geometry = createGeometry(),
     sky = createPixelSky();
   const pool = createPool(24, 4 * 1024 * 1024);
@@ -199,6 +202,12 @@ export function createRenderer(reserve) {
   function ground(ctx, p, t, frame) {
     const group = frame.group;
     const active = (group.surface ??= pool.get(p.id, () => setup(p)));
+    if (directLayer(p)) return living.layer(ctx, p, t, frame, 'ground', effects[p.id]);
+    if (p.live && frame.silhouette !== false && !frame.submerged) {
+      // The preview draws the ambient particles beneath the ground disc.
+      living.layer(ctx, p, t, frame, 'back');
+      frame.underlay = true;
+    }
     if (p.art) return drawScene(ctx, active, t, frame, 2);
     const layer = (active.layers[2] ??= floorLayer(p));
     layer.idle = null;
@@ -226,8 +235,18 @@ export function createRenderer(reserve) {
     }
 
     if (p.art) {
+      const pass = front ? 'front' : 'back';
+      if (directLayer(p)) return living.layer(ctx, p, t, frame, pass, effects[p.id]);
+      if (!front && p.live) {
+        if (!frame.underlay) living.layer(ctx, p, t, frame, pass);
+        frame.underlay = false;
+      }
+      const opacity = ctx.globalAlpha;
+      if (p.live && frame.action) ctx.globalAlpha *= cloak(p.live, frame.action);
       const fresh = drawScene(ctx, active, t, frame, Number(front));
       if (!front && frame.hero) edges.draw(ctx, p, t, frame);
+      ctx.globalAlpha = opacity;
+      if (front && p.live) living.layer(ctx, p, t, frame, pass);
       return fresh;
     }
     const head = front ? frame.height / (spriteCell.height * frame.scale) : 0;
@@ -293,9 +312,15 @@ export function createRenderer(reserve) {
   }
   return {
     paint,
+    directLayer,
     ground,
-    sky: sky.paint,
-    prepareSky: sky.prepare,
+    sky(ctx, p, t, w, h) {
+      if (directLayer(p)) return living.weather(ctx, p.live, p, t, w, h);
+      return sky.paint(ctx, p, t, w, h);
+    },
+    prepareSky(p, ...args) {
+      return directLayer(p) ? false : sky.prepare(p, ...args);
+    },
     prepareActor: (h, p, pack) => (p.art ? edges : outlines).prepareActor(h, p, pack),
     atlas: outlines.atlas,
     drawClassic: outline,
@@ -313,6 +338,7 @@ export function createRenderer(reserve) {
     },
     reset() {
       sky.clear();
+      living.clear();
       pool.clear();
       geometry.clear();
       outlines.clear();
@@ -323,9 +349,9 @@ export function createRenderer(reserve) {
     geometryBytes: () => geometry.bytes() + sky.geometry() + edges.geometry(),
     has: pool.has,
     prepare(p, time) {
-      if (pool.has(p.id) || !pool.room()) return false;
+      if (directLayer(p) || pool.has(p.id) || !pool.room()) return false;
       const frame = { scale: 1, height: 48, self: false, isolated: true };
-      const sink = { drawImage() {}, imageSmoothingEnabled: false };
+      const sink = p.live ? buffer(1, 1) : { drawImage() {}, imageSmoothingEnabled: false };
       paint(sink, p, time, false, frame);
       paint(sink, p, time, true, frame);
       return true;
@@ -334,13 +360,14 @@ export function createRenderer(reserve) {
     setActiveCount: pool.setActiveCount,
     prune(t) {
       sky.prune();
+      living.prune();
       pool.prune(t);
       if (!pool.size()) geometry.clear();
       outlines.prune();
       edges.prune();
     },
     bytes() {
-      return pool.bytes() + outlines.bytes() + sky.bytes() + edges.bytes();
+      return pool.bytes() + outlines.bytes() + living.bytes() + sky.bytes() + edges.bytes();
     },
   };
 }

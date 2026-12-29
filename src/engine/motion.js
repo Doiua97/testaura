@@ -1,3 +1,4 @@
+import { actionFor } from './living.js';
 // Distance samples in map space survive camera movement and zoom. Store only
 // the last marks of each moving wearer in a circular buffer.
 const tile = 32, empty = {};
@@ -108,6 +109,7 @@ export function createPoseClock() {
       const state = advance(actors.get(f.hero), f, ms / 1000, serial, false, false);
       actors.set(f.hero, state);
       f.walking = state.stage === 'move';
+      f.action = f.p.live ? actionFor(state, f, ms / 1000) : null;
       f.idleSince = state.walked ? state.lastMove + 0.115 : state.start;
     },
   };

@@ -10,7 +10,7 @@ const script = read('aura.user.js', 'utf8');
 test('each preset has a renderer and a unique stable ID', () => {
   assert.equal(Object.keys(pixel).length, presets.length);
   assert.ok(pixel.p01);
-  for (let n = 2; n <= 21; n++) assert.ok(!pixel['p' + String(n).padStart(2, '0')]);
+  for (let n = 2; n <= 41; n++) assert.ok(!pixel['p' + String(n).padStart(2, '0')]);
   assert.equal(new Set(presets.map((p) => p.id)).size, presets.length);
   for (const p of presets) {
     assert.equal(p.kind, 'pixel');
