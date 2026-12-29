@@ -142,3 +142,8 @@ export const scenery = { ground: 'winter', decoration: 'silk', sky: 'jade' };
 - Czytaj `z.dx`, `z.dy`, `z.face`, `z.side`, `z.back` i `z.dir` tam, gdzie zmieniają rysunek. Odczyt wszystkich składowych na początku funkcji niepotrzebnie ogranicza współdzielenie. Silnik sam sprawdza, dla których kierunków odczytane wartości są identyczne. Używaj publicznych właściwości obiektu pozy bez kopiowania go operatorem spread.
 - Główne podłoże rysuj w przebiegu `ground`. Adapter mapy stosuje zanurzenie i przezroczystość przy nakładaniu tego bufora. W przebiegach `back` i `front` fragmenty przy stopach zapisuj jako `if (z.ground) kit.floor(z, () => { /* rysowanie */ });`. Nie stosuj tego drugi raz w przebiegu `ground`.
 - Łączenie nieprzezroczystych próbek łuku wymaga siatki pikseli. Korzystaj z `at` i `mirror` do zmiany położenia. Pod obrotem o dowolny kąt użyj ścieżki z dokładną kolejnością próbek.
+
+## Ponowne użycie warstw od 0.36.0
+
+- Wzór Arkana może deklarować `staticGround: true`, gdy obraz całego przebiegu `ground` podczas postoju jest stały. Nie używaj tej flagi dla animacji, pulsowania, reakcji po zatrzymaniu lub zmian palety w czasie. Zmiany kierunku są sprawdzane oddzielnie. Wspólny ślad w ruchu nadal jest animowany. Test w `tests/pixel-operations.test.mjs` porównuje polecenia w czterech kierunkach i różnych chwilach.
+- Używaj `kit.rotate(kąt)` wewnątrz `kit.at`, aby silnik wyłączył łączenie próbek na czas obrotu. Używaj kolorów w formacie `#rrggbb` dla nieprzezroczystych linii. Nie zaokrąglaj ruchomych poświat w celu dopasowania do pamięci gradientów.

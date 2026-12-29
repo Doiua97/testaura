@@ -4,6 +4,7 @@ export const preset = {
   name: "Gwiezdny splot",
   order: 6,
   art: true,
+  staticGround: true,
   dark: "#170d41",
   alt: "#352297",
   metal: "#8b55fe",

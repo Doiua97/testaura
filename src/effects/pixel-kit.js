@@ -6,71 +6,118 @@ export function createKit(g) {
     g.fillStyle = c;
     g.fillRect(R(x), R(y), w, h);
   }
+  // Joining adjacent squares is exact only on the pixel grid with opaque
+  // source-over ink. At fractional rotations preserve every coverage sample.
+  let rotated = false, merge, left, top, width, height;
+  function rotate(angle) {
+    if (angle) rotated = true;
+    g.rotate(angle);
+  }
+  function start(c, n) {
+    g.fillStyle = c;
+    width = 0;
+    merge = !rotated && Number.isInteger(n) && n > 0 &&
+      c.length === 7 && c[0] === "#" && g.globalAlpha === 1;
+  }
+  function flush() {
+    if (width) g.fillRect(left, top, width, height);
+  }
+  function square(u, v, n) {
+    if (width) {
+      if (top === v && height === n && u <= left + width && u + n >= left) {
+        const end = Math.max(left + width, u + n);
+        left = Math.min(left, u);
+        width = end - left;
+        return;
+      }
+      if (left === u && width === n && v <= top + height && v + n >= top) {
+        const end = Math.max(top + height, v + n);
+        top = Math.min(top, v);
+        height = end - top;
+        return;
+      }
+      flush();
+    }
+    left = u;
+    top = v;
+    width = height = n;
+  }
   function segment(x, y, X, Y, n) {
     const l = Math.ceil(Math.max(A(X - x), A(Y - y))) || 1;
-    for (let i = 0; i <= l; i++) g.fillRect(R(x + (X - x) * i / l), R(y + (Y - y) * i / l), n, n);
+    for (let i = 0; i <= l; i++) {
+      const u = R(x + (X - x) * i / l), v = R(y + (Y - y) * i / l);
+      if (merge) square(u, v, n);
+      else g.fillRect(u, v, n, n);
+    }
   }
   function line(x, y, X, Y, c, n = 1) {
-    g.fillStyle = c;
+    start(c, n);
     segment(x, y, X, Y, n);
+    flush();
   }
   function path(c, a, n = 1) {
-    g.fillStyle = c;
+    start(c, n);
     for (let i = 2; i < a.length; i += 2) segment(a[i - 2], a[i - 1], a[i], a[i + 1], n);
+    flush();
   }
   function star(x, y, c, r = 2) {
     box(x - r, y, c, 2 * r + 1);
     box(x, y - r, c, 1, r * 2 + 1);
     box(x, y, "#ffffff");
   }
+  // Direct-mapped entries belong to this canvas and expire with its pose.
+  // Non-integral animation samples bypass the cache without creating keys.
+  const lights = [];
+  function light(x, y, r, c) {
+    let slot;
+    if (Number.isInteger(x) && Number.isInteger(y) && Number.isInteger(r)) {
+      slot = (x * 3 + y * 5 + r) & 7;
+      const hit = lights[slot];
+      if (hit && hit.x === x && hit.y === y && hit.r === r && hit.c === c) return hit.q;
+    }
+    const q = g.createRadialGradient(x, y, 0, x, y, r);
+    q.addColorStop(0, c);
+    q.addColorStop(1, c + "00");
+    if (slot !== undefined) lights[slot] = { x, y, r, c, q };
+    return q;
+  }
   function halo(x, y, r, c, a = 0.55) {
     g.save();
     g.globalAlpha *= a;
-    let q = g.createRadialGradient(x, y, 0, x, y, r);
-    q.addColorStop(0, c);
-    q.addColorStop(1, c + "00");
+    const q = light(x, y, r, c);
     box(x - r, y - r, q, r * 2, r * 2);
     g.restore();
   }
   function arc(x, y, w, h, ang, len, c, n = 1, tilt = 0) {
     const steps = Math.ceil(len * w * 1.35);
     if (steps <= 0) return;
-    g.fillStyle = c;
-    // Arc samples lie on the integer pixel grid. Merge touching runs only
-    // for opaque ink. With alpha each overlapping hit changes the result.
-    const merge = n === 1 && c.length === 7 && c[0] === "#" && g.globalAlpha === 1;
-    let px, py, left, right, row;
+    start(c, n);
+    let px, py;
     for (let i = 0; i <= steps; i++) {
       const b = ang + len * i / steps, u = cos(b);
       const X = x + w * u, Y = y + h * sin(b) + w * tilt * u;
-      if (i && merge) {
-        const l = Math.ceil(Math.max(A(X - px), A(Y - py))) || 1;
-        for (let j = 0; j <= l; j++) {
-          const u = R(px + (X - px) * j / l), v = R(py + (Y - py) * j / l);
-          if (v === row && u >= left - 1 && u <= right + 1) {
-            left = Math.min(left, u);
-            right = Math.max(right, u);
-          } else {
-            if (row !== undefined) g.fillRect(left, row, right - left + 1, 1);
-            left = right = u;
-            row = v;
-          }
-        }
-      } else if (i) segment(px, py, X, Y, n);
+      if (i) segment(px, py, X, Y, n);
       px = X;
       py = Y;
     }
-    if (row !== undefined) g.fillRect(left, row, right - left + 1, 1);
+    flush();
   }
   function disc(x, y, w, h, c) {
     x = R(x);
     y = R(y);
     h = Math.max(0, R(h));
     g.fillStyle = c;
+    let first = -h, span;
     for (let j = -h; j <= h; j++) {
-      let i = R(w * Math.sqrt(1 - (j / (h + 0.35)) ** 2));
-      g.fillRect(x - i, y + j, i * 2 + 1, 1);
+      const i = R(w * Math.sqrt(1 - (j / (h + 0.35)) ** 2));
+      if (rotated) g.fillRect(x - i, y + j, i * 2 + 1, 1);
+      else if (i !== span) {
+        if (j > first) g.fillRect(x - span, y + first, span * 2 + 1, j - first);
+        span = i;
+        first = j;
+      }
     }
+    if (!rotated) g.fillRect(x - span, y + first, span * 2 + 1, h - first + 1);
   }
   function poly(c, v) {
     let a = 100, b = -100;
@@ -103,8 +150,11 @@ export function createKit(g) {
     g.save();
     g.translate(R(x), R(y));
     if (s < 0) g.scale(-1, 1);
-    fn();
-    g.restore();
+    const previous = rotated;
+    try { fn(); } finally {
+      rotated = previous;
+      g.restore();
+    }
   }
   function mirror(fn) {
     for (let s of [-1, 1]) at(0, 0, () => fn(s), s);
@@ -213,5 +263,5 @@ export function createKit(g) {
     const r = 18 + 26 * sat(p/1.76);
     alpha(.64*v, () => dash(0,22,r,r*.32,c,8,t*.3,.47));
   }
-  return { floor, ripple, g, box, line, path, star, halo, arc, disc, poly, at, mirror, alpha, stroke, glint, beam, dash, gem, gleam, curl, bolt, blade, drift, cloud, plume, sin, cos, PI, R, A, F, T, gold, milk, ink, white, shade, silver, sat, fr, rng, wave };
+  return { rotate, floor, ripple, g, box, line, path, star, halo, arc, disc, poly, at, mirror, alpha, stroke, glint, beam, dash, gem, gleam, curl, bolt, blade, drift, cloud, plume, sin, cos, PI, R, A, F, T, gold, milk, ink, white, shade, silver, sat, fr, rng, wave };
 }

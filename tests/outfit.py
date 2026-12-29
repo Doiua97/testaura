@@ -1,4 +1,4 @@
-"""BASELINE points to the 0.33.0 or 0.34.0 checkout. Use only synthetic, detached canvases."""
+"""BASELINE points to the 0.33.0, 0.34.0 or 0.35.0 checkout. Use only synthetic, detached canvases."""
 import json
 import os
 from pathlib import Path
@@ -38,17 +38,18 @@ with sync_playwright() as pw:
       for(const p of presets) {
         const rs=versions.map((v,i)=>v.createRenderer(i?budget:undefined));
         const count=p.art?120:32;
-        for(let i=0;i<count;i++){
+        for(const depth of (oldVersion==="0.35.0"?[0,16]:[0]))for(let i=0;i<count;i++){
           hero.frame=(i>>1)%4; hero.row=Math.floor(i/10)%4; hero.activeFrame=i%4;
           const images=rs.map((r,j)=>{
             const g=targets[j], stats={reads:0,hits:0,misses:0};
-            const f={hero,self:true,scale:1,isolated:true,height:48,x:96,y:120,
+            const f={hero,self:true,scale:1,isolated:true,height:48,x:96,y:120,submerged:depth,sink:depth,
               group:{surface:null,head:1},facing:hero.row,walking:i%19<12,idleSince:0,outlines:stats};
             const t=(i+0.001)/30;
             hero.probes=0;
             g.clearRect(0,0,192,192);
             for(const pass of [0,1,2]){
-              g.save();g.translate(f.x,f.y);
+              g.save();g.translate(f.x,f.y+depth);
+              if(pass===0 && depth)g.globalAlpha=.25;
               if(pass===0)r.ground(g,p,t,f);else r.paint(g,p,t,pass===2,f);
               g.restore();
             }
@@ -57,7 +58,7 @@ with sync_playwright() as pw:
             return new Uint32Array(g.getImageData(0,0,192,192).data.buffer);
           });
           for(let k=0;k<images[0].length;k++) if(images[0][k]!==images[1][k])
-            throw Error([p.id,i,k,images[0][k],images[1][k]]);
+            throw Error([p.id,i,depth,k,images[0][k],images[1][k]]);
           comparisons++;
         }
         rs.forEach(r=>r.reset());

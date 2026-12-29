@@ -1,5 +1,6 @@
 import { spriteCell } from './layout.js';
 // Periods in 1/60 s. A reused effect follows its closest wearer.
+const densePatterns = 12;
 const periods = [
   [2, 3, 4], // 30, 20, 15
   [3, 4, 6], // 20, 15, 10
@@ -46,6 +47,13 @@ export function createCadence() {
   }
   function begin() {
     for (const group of active) {
+      // Learn only from samples already taken by the adapter. A single stall
+      // must not dominate the plan when this group enters another band.
+      const cost = group.sampleMs;
+      if (cost > 0) {
+        group.weight = group.weight ? group.weight * 0.75 + Math.min(cost, 3 * group.weight) * 0.25 : cost;
+        group.sampleMs = 0;
+      }
       group.painted = false;
       group.closest = Infinity;
       group.reference = group.surface = null;
@@ -55,7 +63,7 @@ export function createCadence() {
   function add(p, distance, self, frame) {
     let group = groups.get(p.id);
     if (!group) {
-      group = { p, phase: serial++, closest: Infinity, band: 1, time: 0, period: 2, surface: null };
+      group = { p, phase: serial++, sampleMs: 0, weight: 0, closest: Infinity, band: 1, time: 0, period: 2, surface: null };
       groups.set(p.id, group);
     }
     if (group.closest === Infinity) {
@@ -82,6 +90,7 @@ export function createCadence() {
   // Every existing period divides 24. Reserve the hero's even ticks first.
   // Stable groups keep their slots when actors move, arrive or leave.
   const due = new Uint32Array(24);
+  const work = new Float64Array(24);
   // Split each nominal tick into 16 deadlines. A 57 Hz client crosses
   // two whole 60 Hz ticks periodically, but only 1–2 extra subslots.
   // Bit-reversed insertion keeps even very small groups spread out.
@@ -91,21 +100,41 @@ export function createCadence() {
   function reserve(group) {
     for (let i = group.slot; i < 24; i += group.period) {
       due[i]++;
+      work[i] += group.weight;
       load[i * 16 + group.offset]++;
     }
   }
+  const pending = [];
   function distribute() {
     due.fill(0);
+    work.fill(0);
     load.fill(0);
-    for (const g of active) if (g.slot >= 0) reserve(g);
+    // Rank only new assignments. Never reshuffle the renderer or advance
+    // an existing animation just because its measured cost changed.
+    // With few patterns, ranking by cost can increase the 60 Hz tail.
+    const weighted = active.length >= densePatterns;
+    let known = 0;
     for (const g of active) {
-      if (g.slot >= 0) continue;
-      let min = Infinity;
+      if (g.slot >= 0) reserve(g);
+      else {
+        pending.push(g);
+        if (g.weight) known++;
+      }
+    }
+    if (weighted && known >= 2) pending.sort((a, b) => b.weight - a.weight);
+    for (const g of pending) {
+      let min = Infinity, lightest = Infinity;
       for (let slot = 0; slot < g.period; slot++) {
-        let score = 0;
-        for (let i = slot; i < 24; i += g.period) score += due[i];
-        if (score < min) {
+        let score = 0, cost = 0;
+        for (let i = slot; i < 24; i += g.period) {
+          score += due[i];
+          if (weighted) cost += work[i];
+        }
+        // Preserve the count bound. Break ties with measured work so that
+        // expensive newcomers prefer slots with cheap resident animations.
+        if (score < min || (score === min && cost < lightest)) {
           min = score;
+          lightest = cost;
           g.slot = slot;
         }
       }
@@ -121,9 +150,10 @@ export function createCadence() {
       }
       reserve(g);
     }
+    pending.length = 0;
   }
   function schedule(ms, count) {
-    if (!dense && (active.length >= 12 || count >= 40)) dense = true;
+    if (!dense && (active.length >= densePatterns || count >= 40)) dense = true;
     if (dense && active.length <= 8 && count <= 28) dense = false;
     if (!dense) headroom = 0;
     const level = Math.max(pressure, dense && headroom < 3 ? 1 : 0);

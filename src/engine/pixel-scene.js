@@ -109,13 +109,17 @@ const slots = 6;
 export function drawScene(ctx, active, t, frame, index) {
   const tick = Math.floor(t * 30);
   const row = frame.facing ?? 0;
+  // Only an explicitly time-independent floor at rest can cross ticks.
+  // Movement always adds a live trail. The same surface is recycled.
+  const fixed = index === 2 && active.p.staticGround && !frame.walking;
   // Whole ground surfaces are dimmed at composition and remain shareable.
-  const state = (index !== 2 && frame.submerged ? 256 : 0) + (frame.ground === false ? 128 : 0) + (frame.walking ? 114 : ageAt(frame, tick));
+  const state = (index !== 2 && frame.submerged ? 256 : 0) + (frame.ground === false ? 128 : 0) + (frame.walking ? 114 : fixed ? 115 : ageAt(frame, tick));
   const poses = active.poses ??= [];
   let free, layer;
   for (let i = index * slots; i < (index + 1) * slots; i++) {
     const item = poses[i];
-    if (item?.tick === tick && (item.mask & 511) === state && (item.z.compatible & (1 << row))) {
+    if (item && (item.tick === tick || fixed) && (item.mask & 511) === state && (item.z.compatible & (1 << row))) {
+      if (fixed) item.tick = tick;
       layer = item;
       break;
     }

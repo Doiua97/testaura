@@ -4,6 +4,7 @@ export const preset = {
   name: "Pętla pioruna",
   order: 4,
   art: true,
+  staticGround: true,
   dark: "#151234",
   alt: "#35219d",
   metal: "#5056ff",

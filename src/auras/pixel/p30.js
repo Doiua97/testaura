@@ -4,6 +4,7 @@ export const preset = {
   name: "Straż sekund",
   order: 9,
   art: true,
+  staticGround: true,
   dark: "#291427",
   alt: "#6b3428",
   metal: "#bd692b",
@@ -12,7 +13,7 @@ export const preset = {
 };
 export const scenery = { ground: "authored", motif: "cog", motion: "orbit", tint: "#361c19", accent: "#65f5d9" };
 export function draw(z, pass, kit) {
-  const front = pass === "front", { g, box, line, path, halo, arc, disc, poly, at, mirror, beam, gem, blade, drift, cloud, sin, cos, PI, T, gold, milk, ink, shade, sat } = kit;
+  const front = pass === "front", { rotate, box, line, path, halo, arc, disc, poly, at, mirror, beam, gem, blade, drift, cloud, sin, cos, PI, T, gold, milk, ink, shade, sat } = kit;
   function gear(x, y, r, u, br, ac, hi, sec) {
     at(x, y, () => {
       disc(0, 0, r, r, ink);
@@ -78,7 +79,7 @@ export function draw(z, pass, kit) {
     });
     at(0, -34, () => {
       halo(0, 0, 10, c);
-      g.rotate((m ? 0 : sat((p - 0.2) * 1.2)) * PI);
+      rotate((m ? 0 : sat((p - 0.2) * 1.2)) * PI);
       poly("#173846", [-5, -6, 5, -6, -5, 6, 5, 6]);
       path(h, [-5, -6, 5, -6, -5, 6, 5, 6, -5, -6]);
       box(-6, -7, gold, 13, 2);

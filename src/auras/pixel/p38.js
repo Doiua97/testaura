@@ -1,4 +1,4 @@
-export const preset = { id: "p38", kind: "pixel", name: "Zew watahy", order: 17, art: true, dark: "#101d44", alt: "#25458b", metal: "#538dfe", c: "#a5f5ff", light: "#ffffe5" };
+export const preset = { id: "p38", kind: "pixel", name: "Zew watahy", order: 17, art: true, staticGround: true, dark: "#101d44", alt: "#25458b", metal: "#538dfe", c: "#a5f5ff", light: "#ffffe5" };
 export const scenery = { ground: "authored", motif: "wolf", motion: "aurora", tint: "#111d52", accent: "#47fdef" };
 export function draw(z, pass, kit) {
   const front = pass === "front", { box, line, path, halo, arc, disc, poly, at, mirror, alpha, dash, gem, blade, drift, cloud, sin, cos, white, fr, wave } = kit;

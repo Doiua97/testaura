@@ -177,3 +177,42 @@ test('fractional deadlines keep the full rate through 57.5 Hz frame crossings', 
     assert.deepEqual(counts, [120, ...Array(19).fill(40)]);
   }
 });
+
+test('measured costs rank new assignments only and preserve scene order and stable deadlines', () => {
+  const clock=createCadence();
+  const patterns=Array.from({length:20},(_,i)=>({id:String(i)}));
+  const enter=()=>patterns.map((p,i)=>clock.add(p,9,!i));
+  const list=enter();
+  list[8].sampleMs=8;
+  list[9].sampleMs=9;
+  clock.begin();
+  const entries=enter();
+  clock.schedule(1000,20);
+  assert.deepEqual(clock.active.map(g=>g.p),patterns);
+  assert.equal(entries[9].slot,1);
+  assert.equal(entries[8].slot,3);
+  const old=entries.map(g=>[g.slot,g.offset]);
+  entries[1].sampleMs=19;
+  clock.begin();
+  enter();
+  clock.schedule(1017,20);
+  assert.deepEqual(entries.map(g=>[g.slot,g.offset]),old);
+  assert.equal(entries[0].time,1.017);
+  clock.reset();
+  assert.ok(enter().every(g=>!g.weight));
+});
+
+test('smaller sets keep their original slots even with cost history',()=>{
+  const plan = trained=>{
+    const c=createCadence();
+    const ps=Array.from({length:10},(_,i)=>({id:String(i)}));
+    if(trained){
+      ps.forEach((p,i)=>c.add(p,8,!i).sampleMs=i+1);
+      c.begin();
+    }
+    ps.forEach((p,i)=>c.add(p,8,!i));
+    c.schedule(1000,10);
+    return c.active.map(g=>[g.period,g.slot,g.offset]);
+  };
+  assert.deepEqual(plan(true),plan(false));
+});

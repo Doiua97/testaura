@@ -1,6 +1,13 @@
-# Aura Lab 0.35.0 — Margonem NI
+# Aura Lab 0.36.0 — Margonem NI
 
 W katalogu jest **21 aur pikselowych**. Do Dziewięciu ogonów i dziesięciu wzorów Arkana II dołączyła kolekcja Arkana III. Laboratorium działa lokalnie i pozostaje niezależne od panelu DA i Cloudflare.
+
+## Zmiany w 0.36.0
+
+- Linie, ścieżki, łuki i dyski Arkana łączą zgodne fragmenty przed rysowaniem. Przy półprzezroczystych liniach i obrotach zachowujemy kolejność próbek.
+- Cztery nieruchome podłoża ponownie wykorzystują gotową warstwę podczas postoju. Poruszenie postaci od razu przywraca ślad. Pamięć gradientów ma osiem miejsc na kontekst warstwy.
+- Przy co najmniej 12 aktywnych wzorach harmonogram wykorzystuje dotychczasowe pomiary do przydzielania nowych terminów. Zegar własnej postaci i liczba widocznych aur pozostają bez zmian.
+- [Wyniki sześciu eksperymentów i ograniczenia pomiarów](docs/optymalizacja-036.md). Worker i rasteryzator programowy pozostają w testach. Wydanie zawiera też zmiany z gałęzi 0.35.0, w tym zanurzenie podłoża.
 
 ## Zmiany w 0.35.0
 

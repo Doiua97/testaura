@@ -177,6 +177,7 @@ export function createMapAdapter({
       draw(g) {
         if (!f.hero || broken.has(f.p.id)) return;
         const before = measuring ? now() : 0;
+        let fresh;
         g.save();
         try {
           const y = f.y + f.sink;
@@ -194,7 +195,6 @@ export function createMapAdapter({
             if (detailed) metrics.layerDraws++;
             return;
           }
-          let fresh;
           if (f.motion) g.save();
           try {
             fresh =
@@ -231,6 +231,7 @@ export function createMapAdapter({
           if (measuring) {
             const dt = now() - before;
             cost.pixel += dt;
+            if (fresh && dt > 0) f.group.sampleMs += dt;
           }
         }
       },
